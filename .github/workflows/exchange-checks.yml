@@ -1,0 +1,21 @@
+name: exchange-checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: فحص الأسرار
+        run: node scripts/oex check-secrets --all
+      - name: تثبيت
+        run: npm ci --no-audit --no-fund
+      - name: أنواع
+        run: npm run typecheck --if-present
+      - name: اختبارات
+        run: npm test --if-present
