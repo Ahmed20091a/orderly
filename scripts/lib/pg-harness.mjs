@@ -1,0 +1,160 @@
+/**
+ * Real PostgreSQL harness (not PGlite). Starts a throw-away PostgreSQL server
+ * from the `embedded-postgres` package (real PG binaries, many connections),
+ * or uses DATABASE_URL (a superuser URL) if one is given.
+ *
+ * Supabase pieces that do not exist in plain Postgres are stubbed the way
+ * Supabase defines them: auth.users, auth.uid(), auth.jwt(), and the three API
+ * roles anon / authenticated / service_role. Everything else (tables, triggers,
+ * policies, grants, functions) is the real migration set, including pgcrypto.
+ */
+import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import pg from "pg";
+
+const MIGRATIONS = [
+  "0001_init.sql",
+  "0002_seed.sql",
+  "0003_security_hardening.sql",
+  "0004_round2_hardening.sql",
+  "0005_round3_hardening.sql",
+  "0006_round4_audit_nonempty.sql",
+  "0007_storefront_customers.sql",
+];
+
+const migrationSql = (name) =>
+  readFileSync(new URL(`../../supabase/migrations/${name}`, import.meta.url), "utf8");
+
+const AUTH_STUBS = `
+  create schema if not exists auth;
+  create table if not exists auth.users (
+    id uuid primary key,
+    email text,
+    raw_user_meta_data jsonb default '{}'::jsonb
+  );
+  create unique index if not exists users_email_unique on auth.users (lower(email));
+  create or replace function auth.jwt() returns jsonb language sql stable as $$
+    select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb);
+  $$;
+  create or replace function auth.uid() returns uuid language sql stable as $$
+    select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid;
+  $$;
+  grant usage on schema auth to anon, authenticated, service_role;
+  grant execute on function auth.jwt() to anon, authenticated, service_role;
+  grant execute on function auth.uid() to anon, authenticated, service_role;
+  grant usage on schema public to anon, authenticated, service_role;
+`;
+
+let server = null;
+let adminUrl = process.env.DATABASE_URL ?? null;
+let counter = 0;
+
+export async function startServer() {
+  if (adminUrl) return { url: adminUrl, version: "external" };
+  const { default: EmbeddedPostgres } = await import("embedded-postgres");
+  const dir = mkdtempSync(join(tmpdir(), "orderly-pg-"));
+  const port = 54000 + Math.floor(Math.random() * 3000);
+  const instance = new EmbeddedPostgres({
+    databaseDir: dir,
+    user: "postgres",
+    password: "postgres",
+    port,
+    persistent: false,
+    onLog: () => {},
+    onError: () => {},
+  });
+  await instance.initialise();
+  await instance.start();
+  server = { instance, dir };
+  adminUrl = `postgres://postgres:postgres@127.0.0.1:${port}/postgres`;
+  const client = new pg.Client({ connectionString: adminUrl });
+  await client.connect();
+  const version = (await client.query("show server_version")).rows[0].server_version;
+  const maxConn = (await client.query("show max_connections")).rows[0].max_connections;
+  await client.query(`
+    do $$ begin
+      if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+      if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+      if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+    end $$;`);
+  await client.end();
+  return { url: adminUrl, version: `PostgreSQL ${version}, max_connections=${maxConn}` };
+}
+
+export async function stopServer() {
+  if (server) {
+    await server.instance.stop();
+    rmSync(server.dir, { recursive: true, force: true });
+    server = null;
+  }
+}
+
+/** Creates a fresh database with the stubs and the chosen migrations applied. */
+export async function freshDb(migrations = MIGRATIONS) {
+  const name = `t${Date.now()}_${counter++}`;
+  const admin = new pg.Client({ connectionString: adminUrl });
+  await admin.connect();
+  await admin.query(`create database ${name} template template0 encoding 'UTF8' lc_collate 'C' lc_ctype 'C'`);
+  await admin.end();
+  const url = adminUrl.replace(/\/[^/]*$/, `/${name}`);
+  const owner = new pg.Client({ connectionString: url });
+  await owner.connect();
+  await owner.query(AUTH_STUBS);
+  for (const file of migrations) await owner.query(migrationSql(file));
+  return { name, url, owner };
+}
+
+export async function connect(url) {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  return client;
+}
+
+/** Acts like PostgREST: switch role and set the JWT claims for this session. */
+export async function actAs(client, who) {
+  await client.query("reset role");
+  if (who.role === "owner") return;
+  await client.query(`set role ${who.role}`);
+  const claims = who.sub ? { sub: who.sub, role: who.role, aal: who.aal ?? "aal1" } : { role: who.role };
+  await client.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify(claims)]);
+}
+
+export async function expectError(client, sql, params = []) {
+  await client.query("savepoint expect_err").catch(() => {});
+  try {
+    await client.query(sql, params);
+    return null;
+  } catch (error) {
+    await client.query("rollback to savepoint expect_err").catch(() => {});
+    return error.message;
+  }
+}
+
+/** Tiny reporter: prints PASS/FAIL, writes reports/<suite>.json, sets the exit code. */
+export function createSuite(name) {
+  const results = [];
+  return {
+    check(title, ok, detail = "") {
+      results.push({ title, ok: Boolean(ok), detail });
+      console.log(`${ok ? "PASS" : "FAIL"}  ${title}${detail ? `  - ${detail}` : ""}`);
+    },
+    finish(extra = {}) {
+      const failed = results.filter((r) => !r.ok).length;
+      mkdirSync(new URL("../../reports/", import.meta.url), { recursive: true });
+      writeFileSync(
+        new URL(`../../reports/${name}.json`, import.meta.url),
+        JSON.stringify({ suite: name, total: results.length, failed, ...extra, results }, null, 2),
+      );
+      console.log(`\n[${name}] ${results.length - failed}/${results.length} checks passed`);
+      if (failed > 0) process.exitCode = 1;
+    },
+  };
+}
+
+export const IDS = {
+  A: "11111111-1111-4111-8111-111111111111",
+  B: "22222222-2222-4222-8222-222222222222",
+  ADMIN: "33333333-3333-4333-8333-333333333333",
+  NOADMIN: "55555555-5555-4555-8555-555555555555",
+};

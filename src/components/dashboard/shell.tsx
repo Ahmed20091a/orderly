@@ -1,0 +1,208 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  ClipboardList,
+  LayoutDashboard,
+  LogOut,
+  Plus,
+  Settings,
+  ShieldCheck,
+  Store,
+  Menu,
+  X,
+  Tag,
+  ShoppingCart,
+  TrendingUp,
+  CreditCard,
+} from "lucide-react";
+import { Logo } from "@/components/site/navbar";
+import { ThemeToggle } from "@/components/site/theme-toggle";
+import { Button } from "@/components/ui/button";
+import { useApi } from "@/lib/api";
+import { IS_DEMO } from "@/lib/config";
+import { cn } from "@/lib/utils";
+import type { Session } from "@/lib/types";
+
+const nav = [
+  { href: "/dashboard", label: "نظرة عامة", icon: LayoutDashboard },
+  { href: "/dashboard/orders", label: "الطلبات", icon: ClipboardList },
+  { href: "/dashboard/orders/new", label: "طلب جديد", icon: Plus },
+  { href: "/dashboard/store", label: "المتجر والمنتجات", icon: Store },
+  { href: "/dashboard/offers", label: "الشحن والعروض", icon: Tag },
+  { href: "/dashboard/gateways", label: "بوابات الدفع", icon: CreditCard },
+  { href: "/dashboard/leads", label: "سلات متروكة", icon: ShoppingCart },
+  { href: "/dashboard/profit", label: "الأرباح والتقارير", icon: TrendingUp },
+  { href: "/dashboard/settings", label: "الإعدادات", icon: Settings },
+];
+
+export function DashboardShell({ children }: { children: React.ReactNode }) {
+  const api = useApi();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [session, setSession] = useState<Session | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.getSession().then((value) => {
+      if (!active) return;
+      setSession(value);
+      setChecked(true);
+      if (!value) router.replace("/login");
+      else if (value.isCustomer) router.replace("/account/orders");
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, router]);
+
+  async function signOut() {
+    await api.signOut();
+    router.replace("/login");
+  }
+
+  if (!checked) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-sand-50">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-sand-50">
+      <div className="mx-auto flex w-full max-w-7xl">
+        {/* Sidebar */}
+        <aside className="sticky top-0 hidden print:hidden h-screen w-64 shrink-0 flex-col border-l border-slate-200/80 bg-white px-4 py-6 lg:flex">
+          <Link href="/" aria-label="Orderly">
+            <Logo />
+          </Link>
+
+          <div className="mt-6 rounded-xl bg-sand-50 p-3">
+            <p className="flex items-center gap-2 text-[11px] font-semibold text-ink-mute">
+              <Store className="h-3.5 w-3.5" />
+              المتجر
+            </p>
+            <p className="mt-1 truncate text-[13.5px] font-bold text-ink">
+              {session?.storeName || "متجري"}
+            </p>
+            <p className="truncate text-[11.5px] text-ink-mute" dir="ltr">
+              {session?.email}
+            </p>
+          </div>
+
+          <nav className="mt-5 flex flex-1 flex-col gap-1">
+            {nav.map((item) => {
+              const active =
+                item.href === "/dashboard"
+                  ? pathname === "/dashboard"
+                  : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-semibold transition",
+                    active
+                      ? "bg-brand-50 text-brand-800"
+                      : "text-ink-soft hover:bg-slate-50 hover:text-ink",
+                  )}
+                >
+                  <item.icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="space-y-2 border-t border-slate-100 pt-4">
+            {IS_DEMO ? (
+              <p className="rounded-lg bg-amber-50 px-2.5 py-2 text-[10.5px] leading-5 text-amber-700">
+                البيانات محفوظة في المتصفح ده فقط حاليًا.
+              </p>
+            ) : null}
+            {session?.isAdmin ? (
+              <Link
+                href="/admin"
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold text-ink-soft hover:bg-slate-50"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                لوحة الإدارة
+              </Link>
+            ) : null}
+            <button
+              type="button"
+              onClick={signOut}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold text-ink-soft transition hover:bg-rose-50 hover:text-rose-600"
+            >
+              <LogOut className="h-4 w-4" />
+              تسجيل الخروج
+            </button>
+          </div>
+        </aside>
+
+        {/* Main */}
+        <div className="min-w-0 flex-1">
+          <header className="print:hidden sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-sand-50/90 px-4 backdrop-blur sm:px-6">
+            <div className="flex items-center gap-2 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((value) => !value)}
+                aria-label="القائمة"
+                className="rounded-lg p-2 text-ink-soft"
+              >
+                {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+              <Logo />
+            </div>
+            <div className="hidden lg:block">
+              <p className="text-[12px] text-ink-mute">لوحة المتجر</p>
+              <p className="text-[14px] font-bold text-ink">{session?.storeName || "متجري"}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <Link href="/dashboard/orders/new">
+                <Button size="sm">
+                  <Plus className="h-4 w-4" />
+                  طلب جديد
+                </Button>
+              </Link>
+            </div>
+          </header>
+
+          {menuOpen ? (
+            <div className="border-b border-slate-200/80 bg-white px-4 py-3 lg:hidden">
+              <nav className="flex flex-col gap-1">
+                {nav.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-semibold text-ink-soft hover:bg-slate-50"
+                  >
+                    <item.icon className="h-4 w-4" />
+                    {item.label}
+                  </Link>
+                ))}
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  <LogOut className="h-4 w-4" />
+                  تسجيل الخروج
+                </button>
+              </nav>
+            </div>
+          ) : null}
+
+          <main className="px-4 py-6 sm:px-6 lg:py-8">{children}</main>
+        </div>
+      </div>
+    </div>
+  );
+}

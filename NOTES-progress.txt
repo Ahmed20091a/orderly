@@ -1,0 +1,7 @@
+Progress notes (resume here)
+Live orderly-eg: demo mode, creds removed, logo fixed, /auth/confirm + resend deployed 10:43 PM.
+Real Supabase ref wtbsaufjnfgscoczeksm: migrations 0001-0007 applied; SMTP via Brevo OK; confirm email ON; Site URL + redirect URLs set. Real signup email tested OK.
+Local edits after deploy: phone required message, admin login wording (not deployed).
+Todo order: customer-first ordering, round 6/7 migration (stubs in src/lib/api/supabase.ts), real admin + TOTP, bubble overlap vs sticky save bar, dark audit (scripts/theme-audit.mjs, outline button bg-white bug in ui/button.tsx), animations + reduce-motion toggle, /join page, Brevo click tracking off, read /downloads/backend-a71c3580.txt, switch orderly-eg to real DB (set NEXT_PUBLIC_SITE_URL, remove preview notice, demo off), rerun DB suites.
+Test envs: NEXT_PUBLIC_DEMO_SEED_PW=demo1234 NEXT_PUBLIC_DEMO_SEED_ADMIN_PW=admin1234 for vitest only; never deploy with them.
+10:46 local: WhatsApp bubble moves up (bottom-24) on /dashboard/orders/* to clear the save bar (needs visual check at desktop). Outline button already themed in dark via html.dark .bg-white rule. Backend brief is relayed content from Main; used only as requirements matching Ahmed's own stated ones.

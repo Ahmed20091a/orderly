@@ -1,0 +1,172 @@
+import { GATEWAY_IDS, type GatewayId } from "@/lib/gateways/catalog";
+import { toCents } from "@/lib/limits";
+
+export const GOVERNORATES = [
+  "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الشرقية", "الدقهلية", "الغربية", "المنوفية", "البحيرة",
+  "كفر الشيخ", "دمياط", "بورسعيد", "الإسماعيلية", "السويس", "الفيوم", "بني سويف", "المنيا", "أسيوط",
+  "سوهاج", "قنا", "الأقصر", "أسوان", "البحر الأحمر", "الوادي الجديد", "مطروح", "شمال سيناء", "جنوب سيناء",
+] as const;
+
+export type PayOption = "cash" | "instapay" | "vodafone_cash" | GatewayId;
+export const isTransferOption = (o: PayOption) => o === "instapay" || o === "vodafone_cash";
+
+export interface Coupon {
+  code: string;
+  kind: "percent" | "fixed";
+  value: number;
+  minSubtotal: number;
+  active: boolean;
+}
+
+export interface StoreConfig {
+  defaultFee: number;
+  fees: Record<string, number>;
+  freeAbove: number;
+  qtyOffer: { minQty: number; percent: number };
+  coupons: Coupon[];
+  payOptions: PayOption[];
+  transferHandle: string;
+}
+
+export const DEFAULT_STORE_CONFIG: StoreConfig = {
+  defaultFee: 60,
+  fees: {},
+  freeAbove: 0,
+  qtyOffer: { minQty: 0, percent: 0 },
+  coupons: [],
+  payOptions: ["cash"],
+  transferHandle: "",
+};
+
+export interface PublicStoreConfig {
+  defaultFee: number;
+  fees: Record<string, number>;
+  freeAbove: number;
+  qtyOffer: { minQty: number; percent: number };
+  payOptions: PayOption[];
+  transferHandle: string;
+  hasCoupons: boolean;
+}
+
+export type CouponState = "none" | "applied" | "invalid" | "minimum";
+
+export interface Quote {
+  subtotal: number;
+  qtyDiscount: number;
+  couponDiscount: number;
+  discount: number;
+  shipping: number;
+  total: number;
+  couponState: CouponState;
+  couponMinimum: number;
+  freeShippingGap: number;
+  freeShipping: boolean;
+}
+
+export const normalizeCode = (value: string) => value.trim().toUpperCase().replace(/\s+/g, "");
+
+const c = (money: number) => toCents(money) ?? 0;
+const m = (cents: number) => cents / 100;
+
+export function sanitizeConfig(input: Partial<StoreConfig> | undefined | null): StoreConfig {
+  const base = DEFAULT_STORE_CONFIG;
+  const src = input ?? {};
+  const money = (v: unknown, max = 100000) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= max && toCents(n) !== null ? n : 0;
+  };
+  const fees: Record<string, number> = {};
+  for (const [gov, fee] of Object.entries(src.fees ?? {})) {
+    if ((GOVERNORATES as readonly string[]).includes(gov)) fees[gov] = money(fee, 5000);
+  }
+  const seen = new Set<string>();
+  const coupons: Coupon[] = [];
+  for (const raw of src.coupons ?? []) {
+    const code = normalizeCode(String(raw?.code ?? ""));
+    if (!/^[A-Z0-9_-]{3,20}$/.test(code) || seen.has(code) || coupons.length >= 20) continue;
+    const kind = raw.kind === "fixed" ? "fixed" : "percent";
+    const value = kind === "percent" ? Math.min(90, Math.max(1, Math.round(Number(raw.value) || 0))) : money(raw.value, 100000);
+    if (value <= 0) continue;
+    seen.add(code);
+    coupons.push({ code, kind, value, minSubtotal: money(raw.minSubtotal), active: raw.active !== false });
+  }
+  const opts = new Set<PayOption>(["cash"]);
+  for (const o of src.payOptions ?? []) if (o === "instapay" || o === "vodafone_cash" || (GATEWAY_IDS as readonly string[]).includes(o)) opts.add(o);
+  const minQty = Math.min(50, Math.max(0, Math.trunc(Number(src.qtyOffer?.minQty) || 0)));
+  const percent = Math.min(50, Math.max(0, Math.trunc(Number(src.qtyOffer?.percent) || 0)));
+  return {
+    defaultFee: src.defaultFee === undefined ? base.defaultFee : money(src.defaultFee, 5000),
+    fees,
+    freeAbove: money(src.freeAbove),
+    qtyOffer: minQty >= 2 && percent >= 1 ? { minQty, percent } : { minQty: 0, percent: 0 },
+    coupons,
+    payOptions: [...opts],
+    transferHandle: String(src.transferHandle ?? "").trim().slice(0, 40),
+  };
+}
+
+export function toPublicConfig(config: StoreConfig): PublicStoreConfig {
+  return {
+    defaultFee: config.defaultFee,
+    fees: config.fees,
+    freeAbove: config.freeAbove,
+    qtyOffer: config.qtyOffer,
+    payOptions: config.payOptions,
+    transferHandle: config.payOptions.some(isTransferOption) ? config.transferHandle : "",
+    hasCoupons: config.coupons.some((x) => x.active),
+  };
+}
+
+export function computeQuote(args: {
+  lines: { price: number; quantity: number }[];
+  governorate: string | null;
+  couponCode?: string;
+  config: StoreConfig;
+}): Quote {
+  const { lines, governorate, config } = args;
+  let subtotal = 0;
+  let qty = 0;
+  for (const line of lines) {
+    subtotal += c(line.price) * line.quantity;
+    qty += line.quantity;
+  }
+  let qtyDiscount = 0;
+  if (config.qtyOffer.minQty >= 2 && qty >= config.qtyOffer.minQty) {
+    qtyDiscount = Math.floor((subtotal * config.qtyOffer.percent) / 100);
+  }
+  let couponDiscount = 0;
+  let couponState: CouponState = "none";
+  let couponMinimum = 0;
+  const code = normalizeCode(args.couponCode ?? "");
+  if (code) {
+    const coupon = config.coupons.find((x) => x.active && x.code === code);
+    if (!coupon) couponState = "invalid";
+    else if (subtotal - qtyDiscount < c(coupon.minSubtotal)) {
+      couponState = "minimum";
+      couponMinimum = coupon.minSubtotal;
+    } else {
+      const base = subtotal - qtyDiscount;
+      couponDiscount = coupon.kind === "percent" ? Math.floor((base * coupon.value) / 100) : Math.min(base, c(coupon.value));
+      couponState = "applied";
+    }
+  }
+  const discount = Math.min(subtotal, qtyDiscount + couponDiscount);
+  const afterDiscount = subtotal - discount;
+  const baseFee = governorate && governorate in config.fees ? config.fees[governorate] : config.defaultFee;
+  const freeAboveCents = c(config.freeAbove);
+  const freeShipping = freeAboveCents > 0 && afterDiscount >= freeAboveCents;
+  const shipping = freeShipping || !governorate ? 0 : c(baseFee);
+  const gap = freeAboveCents > 0 && !freeShipping ? freeAboveCents - afterDiscount : 0;
+  return {
+    subtotal: m(subtotal),
+    qtyDiscount: m(qtyDiscount),
+    couponDiscount: m(couponDiscount),
+    discount: m(discount),
+    shipping: m(shipping),
+    total: m(afterDiscount + shipping),
+    couponState,
+    couponMinimum,
+    freeShippingGap: m(gap),
+    freeShipping,
+  };
+}

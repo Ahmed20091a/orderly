@@ -1,0 +1,204 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { orderInputSchema, orderUpdateSchema, publicIdSchema, uuidSchema } from "@/lib/validation";
+import { enforceClientLimit, enforceRateLimit, tooMany } from "@/lib/rate-limit";
+import { serviceRpc, supabaseServer } from "@/lib/supabase/server";
+import { toPublicOrder } from "@/lib/public-order";
+import { mapOrder } from "@/lib/api/map";
+import type { Order, PublicOrder, Result } from "@/lib/types";
+
+function firstIssue(error: { issues: { message: string }[] }) {
+  return error.issues[0]?.message ?? "بيانات غير صالحة";
+}
+
+function translateDbError(message: string) {
+  if (message.includes("free_plan_limit_reached"))
+    return "وصلت لحد الخطة المجانية للطلبات هذا الشهر";
+  if (message.includes("seller_suspended")) return "الحساب موقوف، تواصل مع الدعم";
+  if (message.includes("maintenance_mode")) return "المنصة في وضع الصيانة دلوقتي، إنشاء الطلبات الجديدة متوقف مؤقتًا";
+  if (message.includes("order_total_too_large")) return "إجمالي الطلب كبير جدًا";
+  if (message.includes("invalid_items")) return "بيانات الأصناف غير صالحة";
+  if (message.includes("order_not_found")) return "الطلب غير موجود";
+  if (message.includes("row-level security") || message.includes("permission denied"))
+    return "مش مسموح بالعملية دي";
+  return "تعذر تنفيذ العملية، جرب تاني";
+}
+
+export async function createOrderAction(input: unknown): Promise<Result<Order>> {
+  const parsed = orderInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+
+  const limited = await enforceRateLimit("order-create", user.id, 30, 60 * 1000);
+  if (!limited.ok) return tooMany(limited);
+
+  const data = parsed.data;
+
+  // One RPC = one transaction: the order row and all its items are created
+  // together or not at all. Nothing is left behind when an item is rejected, and
+  // there is no compensating delete. seller_id comes from auth.uid() inside the
+  // function, never from the client.
+  const { data: newId, error } = await supabase.rpc("create_order", {
+    p_order: {
+      customer_name: data.customerName,
+      customer_phone: data.customerPhone,
+      customer_address: data.customerAddress || "",
+      channel: data.channel,
+      notes: data.notes || "",
+      payment_method: data.paymentMethod,
+      payment_status: data.paymentStatus,
+      delivery_status: data.deliveryStatus,
+    },
+    p_items: data.items.map((item) => ({ name: item.name, quantity: item.quantity, price: item.price })),
+  });
+  if (error || typeof newId !== "string") return { ok: false, error: translateDbError(error?.message ?? "") };
+
+  const [{ data: order }, { data: items }] = await Promise.all([
+    supabase.from("orders").select().eq("id", newId).single(),
+    supabase.from("order_items").select().eq("order_id", newId).order("position", { ascending: true }),
+  ]);
+  if (!order) return { ok: false, error: "تعذر تحميل الطلب بعد إنشائه" };
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/orders");
+  return { ok: true, data: mapOrder(order, items ?? []) };
+}
+
+export async function updateOrderAction(
+  id: string,
+  patch: {
+    status?: string;
+    paymentStatus?: string;
+    deliveryStatus?: string;
+    notes?: string;
+  },
+): Promise<Result<Order>> {
+  const idCheck = uuidSchema.safeParse(id);
+  if (!idCheck.success) return { ok: false, error: "معرّف الطلب غير صالح" };
+
+  const parsed = orderUpdateSchema.safeParse(patch);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+
+  const { data: order, error } = await supabase
+    .from("orders")
+    .update({
+      status: parsed.data.status,
+      payment_status: parsed.data.paymentStatus,
+      delivery_status: parsed.data.deliveryStatus,
+      notes: parsed.data.notes,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error || !order) return { ok: false, error: translateDbError(error?.message ?? "") };
+
+  const { data: items } = await supabase.from("order_items").select().eq("order_id", id);
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/dashboard/orders/${id}`);
+  return { ok: true, data: mapOrder(order, items ?? []) };
+}
+
+export async function deleteOrderAction(id: string): Promise<Result<null>> {
+  const idCheck = uuidSchema.safeParse(id);
+  if (!idCheck.success) return { ok: false, error: "معرّف الطلب غير صالح" };
+
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+
+  const { error } = await supabase.from("orders").delete().eq("id", id);
+  if (error) return { ok: false, error: translateDbError(error.message) };
+
+  revalidatePath("/dashboard/orders");
+  return { ok: true, data: null };
+}
+
+/**
+ * Public tracking page. Visitors have no account, so this calls get_public_order
+ * through the narrow service RPC. The database function returns an explicit
+ * allowlist of fields (see src/lib/public-order-fields.json) and toPublicOrder()
+ * drops anything else. Two rate limits apply: per client address and per token,
+ * so changing a header does not give a scraper extra attempts.
+ */
+export async function getPublicOrderAction(publicId: string): Promise<Result<PublicOrder>> {
+  const idCheck = publicIdSchema.safeParse(publicId);
+  if (!idCheck.success) return { ok: false, error: "رابط غير صالح" };
+
+  const byClient = await enforceClientLimit("public-order", 30, 60 * 1000);
+  if (!byClient.ok) return tooMany(byClient);
+  const byToken = await enforceRateLimit("public-order-token", publicId, 60, 60 * 1000);
+  if (!byToken.ok) return tooMany(byToken);
+
+  const { data, error } = await serviceRpc("get_public_order", { p_public_id: publicId });
+  if (error) return { ok: false, error: "تعذر تحميل الطلب، جرب تاني" };
+
+  const order = toPublicOrder(data);
+  if (!order) return { ok: false, error: "الطلب غير موجود" };
+  return { ok: true, data: order };
+}
+
+/**
+ * Edit the customer data and the items of an existing order.
+ * Ownership is checked twice: explicitly here, and again by RLS.
+ */
+export async function updateOrderDetailsAction(id: string, input: unknown): Promise<Result<Order>> {
+  const idCheck = uuidSchema.safeParse(id);
+  if (!idCheck.success) return { ok: false, error: "معرّف الطلب غير صالح" };
+
+  const parsed = orderInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+
+  const data = parsed.data;
+
+  // One RPC = one transaction: customer fields and items change together or not at
+  // all. It runs as the signed-in user, so RLS decides ownership; a foreign or
+  // unknown id fails with order_not_found.
+  const { error } = await supabase.rpc("update_order_details", {
+    p_order_id: id,
+    p_order: {
+      customer_name: data.customerName,
+      customer_phone: data.customerPhone,
+      customer_address: data.customerAddress || "",
+      channel: data.channel,
+      notes: data.notes || "",
+      payment_method: data.paymentMethod,
+      payment_status: data.paymentStatus,
+      delivery_status: data.deliveryStatus,
+    },
+    p_items: data.items.map((item) => ({ name: item.name, quantity: item.quantity, price: item.price })),
+  });
+  if (error) return { ok: false, error: translateDbError(error.message) };
+
+  const [{ data: updated }, { data: items }] = await Promise.all([
+    supabase.from("orders").select().eq("id", id).single(),
+    supabase.from("order_items").select().eq("order_id", id).order("position", { ascending: true }),
+  ]);
+  if (!updated) return { ok: false, error: "الطلب غير موجود" };
+
+  revalidatePath("/dashboard/orders");
+  revalidatePath(`/dashboard/orders/${id}`);
+  return { ok: true, data: mapOrder(updated, items ?? []) };
+}

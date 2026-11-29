@@ -1,0 +1,29 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { buildCsp } from "@/lib/csp";
+
+/**
+ * Nonce based Content-Security-Policy (see src/lib/csp.ts). Next.js reads the
+ * nonce from this header and stamps it on its own script tags. Production has no
+ * 'unsafe-inline' for scripts or styles and no 'unsafe-eval'.
+ */
+export function middleware(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const isDev = process.env.NODE_ENV !== "production";
+
+  const csp = buildCsp(nonce, isDev);
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("content-security-policy", csp);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("content-security-policy", csp);
+  response.headers.set("x-content-type-options", "nosniff");
+  response.headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  response.headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
+  return response;
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};

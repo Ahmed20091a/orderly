@@ -358,7 +358,9 @@ function cmdCheckSecrets(args) {
   if (all) {
     files = [];
     const tracked = (() => { try { return git(['ls-files']).split('\n'); } catch (e) { return []; } })();
-    files = tracked.length ? tracked : walk(ROOT, ROOT);
+    const untracked = (() => { try { return git(['ls-files', '--others', '--exclude-standard']).split('\n'); } catch (e) { return []; } })();
+    const list = tracked.concat(untracked).filter(Boolean);
+    files = list.length ? list : walk(ROOT, ROOT);
   }
   if (!files.length) die('حدد ملفات أو استخدم --all');
   let bad = 0;

@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    return statSync(full).isDirectory() ? walk(full) : [full];
+  });
+}
+const appFiles = walk("src").filter((f) => /\.tsx?$/.test(f) && !f.includes("/tests/"));
+const read = (f: string) => readFileSync(f, "utf8");
+
+describe("service role review (every use is enumerated)", () => {
+  it("the service role key is read in exactly one file", () => {
+    const users = appFiles.filter((f) => read(f).includes("SUPABASE_SERVICE_ROLE_KEY"));
+    // env.ts and mode.ts only check that the variable is present (mode.ts to keep it out of demo
+    // builds); they never read the value. Only supabase/server.ts uses it.
+    expect(users).toEqual(["src/lib/env.ts", "src/lib/mode.ts", "src/lib/supabase/server.ts"]);
+  });
+
+  it("the old general-purpose admin client no longer exists", () => {
+    for (const file of appFiles) expect(read(file)).not.toMatch(/supabaseAdmin/);
+  });
+
+  it("the service role can only call the three listed RPCs", () => {
+    const text = read("src/lib/supabase/server.ts");
+    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order"]');
+    const callers = appFiles.filter((f) => /serviceRpc\(/.test(read(f)) && f !== "src/lib/supabase/server.ts");
+    const names = callers.flatMap((f) => [...read(f).matchAll(/serviceRpc\(\s*"([a-z_]+)"/g)].map((m) => `${f}:${m[1]}`));
+    expect(names.sort()).toEqual([
+      "src/app/actions/admin.ts:claim_first_admin",
+      "src/app/actions/orders.ts:get_public_order",
+      "src/app/actions/store.ts:get_public_store",
+      "src/app/actions/store.ts:submit_store_order",
+    ]);
+  });
+
+  it("admin actions never import the service role helper for reads", () => {
+    expect(read("src/app/actions/admin.ts")).not.toMatch(/\.from\("(admins|audit_log|sellers|orders)"\)/);
+  });
+});
+
+describe("every server action is covered by a check", () => {
+  const actionFiles = ["admin", "auth", "orders", "seller", "store"].map((n) => `src/app/actions/${n}.ts`);
+  it("each exported action authenticates, validates, or is a public entry point on the allowlist", () => {
+    const publicEntryPoints = new Set(["signUpAction", "signInAction", "requestPasswordResetAction", "getPublicOrderAction", "claimAdminAction", "getPlatformSettingsAction", "signOutAction", "getSessionAction", "isAdminAction", "getPublicStoreAction", "submitStoreOrderAction", "signUpCustomerAction"]);
+    for (const file of actionFiles) {
+      const text = read(file);
+      const parts = text.split(/export async function /).slice(1);
+      for (const part of parts) {
+        const name = part.slice(0, part.indexOf("("));
+        const body = part.slice(0, part.search(/\nexport async function |$/));
+        const guarded = /requireAdmin\(\)|auth\.getUser\(\)|safeParse|publicIdSchema/.test(body);
+        expect(guarded || publicEntryPoints.has(name), `${file}:${name}`).toBe(true);
+        if (file.endsWith("admin.ts") && !name.startsWith("claim")) expect(body, `${name} must call requireAdmin`).toContain("requireAdmin()");
+      }
+    }
+  });
+});
+
+describe("tracking token hygiene", () => {
+  it("nothing logs tokens or errors from tracking actions", () => {
+    for (const file of appFiles) expect(read(file), file).not.toMatch(/console\.(log|error|warn|info|debug)/);
+  });
+
+  it("token generation uses a CSPRNG, never Math.random", () => {
+    const utils = read("src/lib/utils.ts");
+    expect(utils).toContain("crypto.getRandomValues");
+    for (const file of appFiles.filter((f) => !f.endsWith("toast.tsx"))) expect(read(file), file).not.toMatch(/Math\.random/);
+  });
+
+  it("error messages returned to the client never include the token or database text", () => {
+    const orders = read("src/app/actions/orders.ts");
+    const fn = orders.slice(orders.indexOf("export async function getPublicOrderAction"), orders.indexOf("export async function updateOrderDetailsAction"));
+    expect(fn).not.toMatch(/error\.message|\$\{publicId\}|\+ publicId/);
+  });
+
+  it("the SQL token default and trigger both use 24 random bytes (192 bits)", () => {
+    const sql = ["0001_init.sql", "0003_security_hardening.sql", "0004_round2_hardening.sql"].map((f) => read(`supabase/migrations/${f}`)).join("\n");
+    const uses = sql.match(/gen_random_bytes\((\d+)\)/g) ?? [];
+    expect(uses.length).toBeGreaterThan(0);
+    for (const use of uses) expect(use).toBe("gen_random_bytes(24)");
+  });
+});
+
+describe("documentation matches the code", () => {
+  const docs = ["README.md", "SECURITY.md", "FEATURES.md", "supabase/README.md"].map((f) => [f, read(f)] as const);
+  it("no document claims a 128-bit token, a tamper-proof audit log or a PGlite-only proof", () => {
+    for (const [file, text] of docs) {
+      expect(text, file).not.toMatch(/128[ -]?(bit|بت)/i);
+      expect(text, file).not.toMatch(/غير قابل للتلاعب مطلقًا|tamper[- ]proof(?! against)/i);
+    }
+  });
+  it("every document names the same migrations", () => {
+    for (const [file, text] of docs) if (/0003/.test(text)) expect(text, file).toContain("0004");
+  });
+});

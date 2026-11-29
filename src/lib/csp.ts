@@ -1,0 +1,29 @@
+/**
+ * Content-Security-Policy builder (used by middleware, tested in unit tests).
+ *
+ * Production: no 'unsafe-inline' and no 'unsafe-eval' anywhere.
+ *   script-src  nonce + 'strict-dynamic'
+ *   style-src   'self' + the per-request nonce (covers <style> elements)
+ *   style-src-attr 'none'  no style="" attributes. The app renders none: progress
+ *               bars use the Meter component (class based), animation delays use
+ *               classes. CSSOM changes from scripts (el.style.x = ...) are not
+ *               blocked by CSP, so Next.js runtime behaviour is unaffected.
+ * Development keeps 'unsafe-inline' for styles and 'unsafe-eval' for scripts,
+ * because the dev server needs both for hot reload. That is dev only.
+ */
+export function buildCsp(nonce: string, isDev: boolean): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    isDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
+    isDev ? "style-src-attr 'unsafe-inline'" : "style-src-attr 'none'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    ...(isDev ? [] : ["upgrade-insecure-requests"]),
+  ].join("; ");
+}

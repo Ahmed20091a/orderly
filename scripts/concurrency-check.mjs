@@ -1,0 +1,158 @@
+/**
+ * Multi-connection concurrency tests on real PostgreSQL.
+ * Every worker is its own connection (its own backend process), the way separate
+ * app instances behind PgBouncer / PostgREST are. A single-connection engine such
+ * as PGlite cannot show these races, so none of this runs on PGlite.
+ */
+import { startServer, stopServer, freshDb, connect, actAs, createSuite, IDS } from "./lib/pg-harness.mjs";
+import { seed } from "./lib/seed.mjs";
+
+const suite = createSuite("concurrency");
+const info = await startServer();
+
+async function withConns(url, n, who) {
+  const conns = await Promise.all(Array.from({ length: n }, () => connect(url)));
+  for (const k of conns) await actAs(k, who);
+  return conns;
+}
+const closeAll = (conns) => Promise.all(conns.map((k) => k.end()));
+const setLimit = (o, n) =>
+  o.query(`update public.platform_settings set value = jsonb_set(value, '{freePlanMonthlyOrders}', $1::text::jsonb) where key='platform'`, [String(n)]);
+const insertSql = `insert into public.orders (seller_id, customer_name, customer_phone) values ($1, 'عميل', '01011111111')`;
+const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reached/.test(r.reason.message) ? "limit" : `other:${r.reason.message}`);
+
+// ---- 1. free plan limit under concurrent inserts -------------------------
+{
+  const db = await freshDb();
+  await seed(db.owner);
+  await setLimit(db.owner, 5);
+  const N = 20;
+  const connsA = await withConns(db.url, N, { role: "authenticated", sub: IDS.A });
+  const connsB = await withConns(db.url, N, { role: "authenticated", sub: IDS.B });
+  const results = await Promise.allSettled([
+    ...connsA.map((k) => k.query(insertSql, [IDS.A])),
+    ...connsB.map((k) => k.query(insertSql, [IDS.B])),
+  ]);
+  const a = results.slice(0, N).map(outcome);
+  const b = results.slice(N).map(outcome);
+  const count = async (id) => Number((await db.owner.query("select count(*) n from public.orders where seller_id=$1", [id])).rows[0].n);
+  suite.check(`limit 5: ${N} concurrent inserts from ${N} connections -> exactly 5 succeed (seller A)`, a.filter((x) => x === "ok").length === 5 && (await count(IDS.A)) === 5, `ok=${a.filter((x) => x === "ok").length} rows=${await count(IDS.A)}`);
+  suite.check("limit 5: the other 15 fail with free_plan_limit_reached, no other error", a.filter((x) => x === "limit").length === N - 5);
+  suite.check("sellers do not block or consume each other's quota (seller B also gets exactly 5)", b.filter((x) => x === "ok").length === 5 && (await count(IDS.B)) === 5);
+  await closeAll(connsA);
+  await closeAll(connsB);
+  await db.owner.end();
+}
+
+// ---- 1b. negative control: the same test catches a missing lock ----------
+{
+  const db = await freshDb();
+  await seed(db.owner);
+  await setLimit(db.owner, 5);
+  await db.owner.query(`
+    create or replace function public.orders_before_insert() returns trigger
+    language plpgsql security definer set search_path = public, pg_temp as $$
+    declare used integer;
+    begin
+      select count(*) into used from public.orders where seller_id = new.seller_id and status not in ('cancelled','returned');
+      perform pg_sleep(0.1);
+      if used >= public.free_plan_limit() then raise exception 'free_plan_limit_reached'; end if;
+      new.public_id := encode(gen_random_bytes(24), 'hex');
+      return new;
+    end $$;`);
+  const conns = await withConns(db.url, 20, { role: "authenticated", sub: IDS.A });
+  const results = await Promise.allSettled(conns.map((k) => k.query(insertSql, [IDS.A])));
+  const ok = results.map(outcome).filter((x) => x === "ok").length;
+  suite.check("negative control: WITHOUT the advisory lock the same test overshoots the limit (so the test can detect the race)", ok > 5, `ok=${ok} (limit 5)`);
+  await closeAll(conns);
+  await db.owner.end();
+}
+
+// ---- 2. cancelled / returned policy and reopen race ----------------------
+{
+  const db = await freshDb();
+  await seed(db.owner);
+  await setLimit(db.owner, 3);
+  const o = db.owner;
+  const mk = (status) => o.query("insert into public.orders (seller_id, customer_name, customer_phone, status) values ($1,'عميل','01011111111',$2) returning id", [IDS.A, status]).then((r) => r.rows[0].id);
+  const active = [await mk("new"), await mk("new"), await mk("new")];
+  let err = null;
+  try { await mk("new"); } catch (e) { err = e.message; }
+  suite.check("policy: 3 active orders fill a limit of 3", (err ?? "").includes("free_plan_limit_reached"), err ?? "");
+  await o.query("update public.orders set status='cancelled' where id=$1", [active[0]]);
+  await o.query("update public.orders set status='returned' where id=$1", [active[1]]);
+  const fresh1 = await mk("new").catch((e) => e.message);
+  const fresh2 = await mk("new").catch((e) => e.message);
+  suite.check("policy: cancelled and returned orders free their slot", typeof fresh1 === "string" && typeof fresh2 === "string" && !String(fresh1).includes("limit") && !String(fresh2).includes("limit"));
+  err = null;
+  try { await o.query("update public.orders set status='new' where id=$1", [active[0]]); } catch (e) { err = e.message; }
+  suite.check("policy: re-opening a cancelled order when the month is full is refused", (err ?? "").includes("free_plan_limit_reached"), err ?? "");
+  await o.query("update public.orders set status='cancelled' where seller_id=$1", [IDS.A]);
+  await o.query("update public.orders set status='shipped' where id=$1", [active[2]]);
+  const ok2 = await o.query("update public.orders set status='new' where id=$1 returning id", [active[0]]).then(() => true, () => false);
+  suite.check("policy: re-opening is allowed while there is room", ok2);
+  await o.query("delete from public.orders where seller_id=$1", [IDS.A]);
+
+  // race: 6 cancelled orders re-opened and 6 new inserts at the same moment, capacity 3
+  const cancelled = [];
+  for (let i = 0; i < 6; i += 1) cancelled.push(await mk("cancelled"));
+  const N = 12;
+  const conns = await withConns(db.url, N, { role: "authenticated", sub: IDS.A });
+  const jobs = conns.map((k, i) =>
+    i < 6
+      ? k.query("update public.orders set status='new' where id=$1", [cancelled[i]])
+      : k.query(insertSql, [IDS.A]),
+  );
+  const res = (await Promise.allSettled(jobs)).map(outcome);
+  const activeNow = Number((await o.query("select count(*) n from public.orders where seller_id=$1 and status not in ('cancelled','returned')", [IDS.A])).rows[0].n);
+  suite.check("race: 6 re-opens + 6 new inserts at once, limit 3 -> exactly 3 active orders", activeNow === 3 && res.filter((x) => x === "ok").length === 3, `ok=${res.filter((x) => x === "ok").length} active=${activeNow}`);
+  suite.check("race: all rejections are free_plan_limit_reached", res.every((x) => x === "ok" || x === "limit"));
+  await closeAll(conns);
+  await o.end();
+}
+
+// ---- 3. rate limiter across several app instances ------------------------
+{
+  const db = await freshDb();
+  const INSTANCES = 3;
+  const PER = 10;
+  const instances = [];
+  for (let i = 0; i < INSTANCES; i += 1) instances.push(await withConns(db.url, PER, { role: "service_role" }));
+  const all = instances.flat();
+  const hash = (s) => s.repeat(64).slice(0, 64);
+  const call = (k, scope, id, limit, win) => k.query("select * from public.consume_rate_limit($1,$2,$3,$4)", [scope, id, limit, win]).then((r) => r.rows[0]);
+
+  const calls = await Promise.all(all.map((k) => call(k, "signin-ip", hash("a"), 12, 60)));
+  suite.check(`${INSTANCES} instances x ${PER} connections, 30 simultaneous calls, limit 12 -> exactly 12 allowed`, calls.filter((r) => r.allowed).length === 12, `allowed=${calls.filter((r) => r.allowed).length}`);
+  suite.check("blocked calls report retry_after_seconds >= 1", calls.filter((r) => !r.allowed).every((r) => r.retry_after_seconds >= 1 && r.retry_after_seconds <= 60));
+  const more = await Promise.all(all.map((k) => call(k, "signin-ip", hash("a"), 12, 60)));
+  suite.check("a second burst in the same window is fully blocked", more.every((r) => !r.allowed));
+
+  const other = await call(all[0], "signup-ip", hash("a"), 12, 60);
+  suite.check("separate operation key: same identity on another scope is not affected", other.allowed === true);
+  const otherId = await call(all[1], "signin-ip", hash("b"), 12, 60);
+  suite.check("separate identity key: another identity on the same scope is not affected", otherId.allowed === true);
+
+  const burst = await Promise.all(all.map((k) => call(k, "order-create-ip", hash("c"), 30, 60)));
+  suite.check("30 calls under a limit of 30 are all allowed (no off-by-one)", burst.every((r) => r.allowed));
+  const over = await call(all[2], "order-create-ip", hash("c"), 30, 60);
+  suite.check("the 31st call is blocked (no off-by-one)", over.allowed === false);
+
+  await call(all[0], "short-window", hash("d"), 1, 1);
+  const blocked = await call(all[1], "short-window", hash("d"), 1, 1);
+  await new Promise((r) => setTimeout(r, 1300));
+  const reset = await call(all[2], "short-window", hash("d"), 1, 1);
+  suite.check("window expiry resets the counter", blocked.allowed === false && reset.allowed === true);
+
+  const rows = Number((await db.owner.query("select count(*) n from public.rate_limits")).rows[0].n);
+  suite.check("one row per (scope, identity), not per call (5 distinct keys used)", rows === 5, `rows=${rows}`);
+  const bad = await call(all[0], "Bad Scope!", hash("e"), 5, 60).then(() => null, (e) => e.message);
+  suite.check("invalid scope or identity hash is rejected by the table checks", bad !== null, bad ?? "accepted");
+  const bad2 = await call(all[0], "ok-scope", "short", 5, 60).then(() => null, (e) => e.message);
+  suite.check("raw (unhashed) identities are rejected by the table check", bad2 !== null, bad2 ?? "accepted");
+  await closeAll(all);
+  await db.owner.end();
+}
+
+await stopServer();
+suite.finish({ database: info.version });

@@ -1,0 +1,229 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+type OrderStatus = "new" | "confirmed" | "preparing" | "shipped" | "delivered" | "cancelled" | "returned";
+type PaymentStatus = "unpaid" | "partial" | "paid" | "refunded";
+type PaymentMethod = "cash" | "instapay" | "vodafone_cash" | "other";
+type DeliveryStatus = "pending" | "out_for_delivery" | "delivered" | "failed";
+type Channel = "whatsapp" | "facebook" | "instagram" | "other";
+
+export interface Database {
+  public: {
+    Tables: {
+      sellers: {
+        Row: {
+          id: string;
+          email: string;
+          store_name: string;
+          owner_name: string;
+          phone: string;
+          whatsapp: string;
+          currency: string;
+          show_contact_on_tracking: boolean;
+          store_slug: string | null;
+          store_open: boolean;
+          status: "active" | "suspended";
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          email: string;
+          store_name: string;
+          owner_name?: string;
+          phone?: string;
+          whatsapp?: string;
+          currency?: string;
+          show_contact_on_tracking?: boolean;
+          status?: "active" | "suspended";
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          store_name?: string;
+          owner_name?: string;
+          phone?: string;
+          whatsapp?: string;
+          currency?: string;
+          show_contact_on_tracking?: boolean;
+          status?: "active" | "suspended";
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      orders: {
+        Row: {
+          id: string;
+          seller_id: string;
+          public_id: string;
+          customer_name: string;
+          customer_phone: string;
+          customer_address: string | null;
+          channel: Channel;
+          notes: string | null;
+          status: OrderStatus;
+          payment_status: PaymentStatus;
+          payment_method: PaymentMethod;
+          delivery_status: DeliveryStatus;
+          review_status: "pending" | "accepted" | "rejected";
+          source: "manual" | "storefront";
+          customer_user_id: string | null;
+          total: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          seller_id: string;
+          public_id?: string;
+          customer_name: string;
+          customer_phone: string;
+          customer_address?: string | null;
+          channel?: Channel;
+          notes?: string | null;
+          status?: OrderStatus;
+          payment_status?: PaymentStatus;
+          payment_method?: PaymentMethod;
+          delivery_status?: DeliveryStatus;
+          total?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          customer_name?: string;
+          customer_phone?: string;
+          customer_address?: string | null;
+          channel?: Channel;
+          payment_method?: PaymentMethod;
+          total?: number;
+          status?: OrderStatus;
+          payment_status?: PaymentStatus;
+          delivery_status?: DeliveryStatus;
+          notes?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      order_items: {
+        Row: {
+          id: string;
+          order_id: string;
+          name: string;
+          quantity: number;
+          price: number;
+          position: number;
+        };
+        Insert: {
+          id?: string;
+          order_id: string;
+          name: string;
+          quantity: number;
+          price: number;
+          position?: number;
+        };
+        Update: {
+          name?: string;
+          quantity?: number;
+          price?: number;
+          position?: number;
+        };
+        Relationships: [];
+      };
+      admins: {
+        Row: { user_id: string; note: string | null; created_at: string };
+        Insert: { user_id: string; note?: string | null; created_at?: string };
+        Update: { note?: string | null };
+        Relationships: [];
+      };
+      platform_settings: {
+        Row: { key: string; value: Json; updated_at: string };
+        Insert: { key: string; value: Json; updated_at?: string };
+        Update: { value?: Json; updated_at?: string };
+        Relationships: [];
+      };
+      audit_log: {
+        Row: {
+          id: number;
+          action: string;
+          actor_id: string | null;
+          actor_email: string | null;
+          target_type: string | null;
+          target_id: string | null;
+          details: Json | null;
+          created_at: string;
+        };
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          actor_email?: string | null;
+          target_type?: string | null;
+          target_id?: string | null;
+          details?: Json | null;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      customers: {
+        Row: { id: string; name: string; phone: string; created_at: string };
+        Insert: { id: string; name: string; phone: string };
+        Update: { name?: string; phone?: string };
+        Relationships: [];
+      };
+      products: {
+        Row: { id: string; seller_id: string; name: string; price: number; active: boolean; created_at: string };
+        Insert: { id?: string; seller_id: string; name: string; price: number; active?: boolean };
+        Update: { name?: string; price?: number; active?: boolean };
+        Relationships: [];
+      };
+    };
+    Views: { [_ in never]: never };
+    Functions: {
+      admin_set_seller_status: { Args: { p_seller_id: string; p_status: string }; Returns: undefined };
+      admin_update_settings: { Args: { p_settings: Json }; Returns: undefined };
+      admin_access: { Args: Record<string, never>; Returns: Json };
+      admin_stats: { Args: Record<string, never>; Returns: Json };
+      admin_get_settings: { Args: Record<string, never>; Returns: Json };
+      admin_list_sellers: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          store_name: string;
+          owner_name: string;
+          email: string;
+          phone: string;
+          status: "active" | "suspended";
+          created_at: string;
+          orders_count: number;
+          last_order_at: string | null;
+        }[];
+      };
+      admin_audit_log: {
+        Args: { p_limit?: number };
+        Returns: {
+          id: number;
+          action: string;
+          actor_email: string | null;
+          target_type: string | null;
+          target_id: string | null;
+          details: Json | null;
+          created_at: string;
+        }[];
+      };
+      consume_rate_limit: {
+        Args: { p_scope: string; p_identity_hash: string; p_limit: number; p_window_seconds: number };
+        Returns: { allowed: boolean; retry_after_seconds: number }[];
+      };
+      get_public_order: { Args: { p_public_id: string }; Returns: Json | null };
+      create_order: { Args: { p_order: Json; p_items: Json }; Returns: string };
+      update_order_details: { Args: { p_order_id: string; p_order: Json; p_items: Json }; Returns: string };
+      claim_first_admin: { Args: { p_user_id: string }; Returns: boolean };
+      set_store: { Args: { p_slug: string; p_open: boolean }; Returns: undefined };
+      review_order: { Args: { p_order_id: string; p_decision: string }; Returns: string };
+      get_public_store: { Args: { p_slug: string }; Returns: Json | null };
+      submit_store_order: { Args: { p_slug: string; p_customer: Json; p_lines: Json; p_user: string | null }; Returns: string };
+      customer_orders: { Args: Record<string, never>; Returns: Json };
+    };
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
+  };
+}

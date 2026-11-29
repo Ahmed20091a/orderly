@@ -1,0 +1,21 @@
+{
+  "top": [
+    "publicId",
+    "storeName",
+    "storePhone",
+    "customerName",
+    "status",
+    "reviewStatus",
+    "deliveryStatus",
+    "paymentStatus",
+    "items",
+    "total",
+    "currency",
+    "createdAt",
+    "updatedAt"
+  ],
+  "item": [
+    "name",
+    "quantity"
+  ]
+}

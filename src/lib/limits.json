@@ -1,0 +1,9 @@
+{
+  "freePlanMonthlyOrdersMin": 1,
+  "freePlanMonthlyOrdersMax": 10000,
+  "maxItemQuantity": 9999,
+  "maxItemPrice": 1000000,
+  "maxOrderTotal": 100000000,
+  "maxItemsPerOrderForm": 50,
+  "maxItemsPerOrderDatabase": 100
+}

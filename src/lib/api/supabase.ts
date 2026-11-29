@@ -1,0 +1,145 @@
+"use client";
+
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { mapOrder } from "./map";
+import type { Api } from "./types";
+import { done, fail } from "./types";
+import type { Database } from "@/lib/supabase/types";
+import {
+  getSessionAction,
+  signInAction,
+  signOutAction,
+  signUpAction,
+  updatePasswordAction,
+  requestPasswordResetAction,
+  isAdminAction,
+} from "@/app/actions/auth";
+import { getSellerAction, updateSellerAction, getPlatformSettingsAction } from "@/app/actions/seller";
+import {
+  createOrderAction,
+  deleteOrderAction,
+  getPublicOrderAction,
+  updateOrderAction,
+  updateOrderDetailsAction,
+} from "@/app/actions/orders";
+import {
+  customerOrdersAction,
+  deleteProductAction,
+  getPublicStoreAction,
+  getStoreSettingsAction,
+  listProductsAction,
+  reviewOrderAction,
+  saveProductAction,
+  setStoreAction,
+  signUpCustomerAction,
+  submitStoreOrderAction,
+} from "@/app/actions/store";
+import {
+  adminAuditLogAction,
+  adminListSellersAction,
+  adminSetSellerStatusAction,
+  adminStatsAction,
+  adminUpdateSettingsAction,
+  claimAdminAction,
+} from "@/app/actions/admin";
+import type { Order, OrderStatus } from "@/lib/types";
+
+type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
+
+async function fetchOrders(filter?: { status?: string; search?: string; limit?: number }) {
+  const supabase = supabaseBrowser();
+  let query = supabase.from("orders").select("*").order("created_at", { ascending: false });
+  if (filter?.status && filter.status !== "all") query = query.eq("status", filter.status as OrderStatus);
+  if (filter?.search) {
+    // strip PostgREST filter syntax so a search term cannot reshape the query
+    const term = filter.search.trim().replace(/[%,()*]/g, " ");
+    query = query.or(
+      `customer_name.ilike.%${term}%,customer_phone.ilike.%${term}%,public_id.ilike.%${term}%`,
+    );
+  }
+  if (filter?.limit) query = query.limit(filter.limit);
+
+  const { data: orders, error } = await query;
+  if (error || !orders) return null;
+
+  const rows = orders as OrderRow[];
+  if (rows.length === 0) return [];
+
+  const { data: items } = await supabase
+    .from("order_items")
+    .select("*")
+    .in(
+      "order_id",
+      rows.map((row) => row.id),
+    );
+
+  return rows.map((row) => mapOrder(row, (items ?? []).filter((item) => item.order_id === row.id)));
+}
+
+export const supabaseApi: Api = {
+  mode: "supabase",
+
+  signUp: (input) => signUpAction(input),
+  signIn: (email, password) => signInAction(email, password),
+  signOut: () => signOutAction(),
+  requestPasswordReset: (email) => requestPasswordResetAction(email),
+  updatePassword: (password) => updatePasswordAction(password),
+  getSession: () => getSessionAction(),
+
+  getSeller: () => getSellerAction(),
+  updateSeller: (patch) => updateSellerAction(patch),
+  getPlatformSettings: () => getPlatformSettingsAction(),
+
+  async listOrders(filter) {
+    const orders = await fetchOrders(filter);
+    return orders ? done<Order[]>(orders) : fail("تعذر تحميل الطلبات");
+  },
+
+  async getOrder(id) {
+    const supabase = supabaseBrowser();
+    const { data, error } = await supabase.from("orders").select("*").eq("id", id).maybeSingle();
+    if (error || !data) return fail("الطلب غير موجود");
+    const { data: items } = await supabase.from("order_items").select("*").eq("order_id", id);
+    return done(mapOrder(data as OrderRow, items ?? []));
+  },
+
+  createOrder: (input) => createOrderAction(input),
+  updateOrder: (id, patch) => updateOrderAction(id, patch),
+  deleteOrder: (id) => deleteOrderAction(id),
+  updateOrderDetails: (id, input) => updateOrderDetailsAction(id, input),
+  getPublicOrder: (publicId) => getPublicOrderAction(publicId),
+
+  getStoreSettings: () => getStoreSettingsAction(),
+  setStore: (input) => setStoreAction(input),
+  listProducts: () => listProductsAction(),
+  saveProduct: (input) => saveProductAction(input),
+  deleteProduct: (id) => deleteProductAction(id),
+  // Delivery prices, offers, coupons and abandoned checkouts exist in the demo build only for now.
+  // They need new tables and RLS (a later migration), so the live-database build says so plainly.
+  confirmEmail: async () => fail("التأكيد بيتم من الرابط في رسالة البريد"),
+  getStoreConfig: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  saveStoreConfig: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  getGateways: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  saveGateway: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  setGatewayEnabled: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  gatewayCheckoutData: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  quoteStoreOrder: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  captureLead: async () => undefined,
+  listLeads: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  dismissLead: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  reviewOrder: (id, decision) => reviewOrderAction(id, decision),
+  getPublicStore: (slug) => getPublicStoreAction(slug),
+  submitStoreOrder: (slug, input) => submitStoreOrderAction(slug, input),
+  customerSignUp: (input) => signUpCustomerAction(input),
+  customerOrders: () => customerOrdersAction(),
+
+  isAdmin: () => isAdminAction(),
+  adminStats: () => adminStatsAction(),
+  adminListSellers: () => adminListSellersAction(),
+  adminSetSellerStatus: (id, status) => adminSetSellerStatusAction(id, status),
+  adminUpdateSettings: (patch) => adminUpdateSettingsAction(patch),
+  adminAuditLog: () => adminAuditLogAction(),
+  adminLookupOrder: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  adminCreateReplacement: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  claimAdmin: (token) => claimAdminAction(token),
+};

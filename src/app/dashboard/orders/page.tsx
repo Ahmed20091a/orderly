@@ -1,0 +1,141 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { Download, Plus, Search } from "lucide-react";
+import { ordersToCsv } from "@/lib/reports";
+import { PendingOrders } from "@/components/dashboard/pending-orders";
+import { OrdersTable } from "@/components/dashboard/orders-table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/field";
+import { useApi } from "@/lib/api";
+import { cn, ORDER_STATUS_LABEL, formatNumber } from "@/lib/utils";
+import type { Order, OrderStatus, Seller } from "@/lib/types";
+
+const filters: { value: string; label: string }[] = [
+  { value: "all", label: "الكل" },
+  ...(Object.keys(ORDER_STATUS_LABEL) as OrderStatus[]).map((status) => ({
+    value: status,
+    label: ORDER_STATUS_LABEL[status],
+  })),
+];
+
+export default function OrdersPage() {
+  const api = useApi();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [seller, setSeller] = useState<Seller | null>(null);
+  const [status, setStatus] = useState("all");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([api.listOrders(), api.getSeller()]).then(([ordersResult, sellerResult]) => {
+      if (!active) return;
+      if (ordersResult.ok) setOrders(ordersResult.data);
+      if (sellerResult.ok) setSeller(sellerResult.data);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, reload]);
+
+  const pending = useMemo(() => orders.filter((order) => order.reviewStatus === "pending"), [orders]);
+
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return orders.filter((order) => {
+      if (order.reviewStatus === "pending") return false;
+      const matchesStatus = status === "all" || order.status === status;
+      const matchesTerm =
+        term === "" ||
+        order.customerName.toLowerCase().includes(term) ||
+        order.customerPhone.includes(term) ||
+        order.publicId.includes(term);
+      return matchesStatus && matchesTerm;
+    });
+  }, [orders, status, search]);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-extrabold text-ink">الطلبات</h1>
+          <p className="mt-1 text-[13px] text-ink-mute">
+            {loading ? "جاري التحميل…" : `${formatNumber(visible.length)} طلب معروض`}
+          </p>
+        </div>
+        <div className="flex gap-2">
+        <Button
+          variant="outline"
+          onClick={() => {
+            const blob = new Blob([ordersToCsv(visible)], { type: "text/csv;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+          }}
+          disabled={visible.length === 0}
+        >
+          <Download className="h-4 w-4" />
+          تصدير CSV
+        </Button>
+        <Link href="/dashboard/orders/new">
+          <Button>
+            <Plus className="h-4 w-4" />
+            طلب جديد
+          </Button>
+        </Link>
+        </div>
+      </div>
+
+      <PendingOrders orders={pending} currency={seller?.currency ?? "EGP"} onChanged={() => setReload((n) => n + 1)} />
+
+      <div className="space-y-3">
+        <div className="relative max-w-sm">
+          <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="ابحث بالاسم أو الرقم أو رقم الطلب"
+            className="pr-9"
+            aria-label="بحث في الطلبات"
+          />
+        </div>
+
+        <div className="scroll-thin -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {filters.map((filter) => (
+            <button
+              key={filter.value}
+              type="button"
+              onClick={() => setStatus(filter.value)}
+              className={cn(
+                "shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition",
+                status === filter.value
+                  ? "bg-ink text-white"
+                  : "bg-white text-ink-soft ring-1 ring-inset ring-slate-200 hover:bg-slate-50",
+              )}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="surface space-y-3 p-4">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="h-12 animate-pulse rounded-xl bg-slate-100" />
+          ))}
+        </div>
+      ) : (
+        <OrdersTable orders={visible} currency={seller?.currency ?? "EGP"} />
+      )}
+    </div>
+  );
+}
