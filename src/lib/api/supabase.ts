@@ -42,7 +42,7 @@ import {
   adminUpdateSettingsAction,
   claimAdminAction,
 } from "@/app/actions/admin";
-import type { Order, OrderStatus } from "@/lib/types";
+import type { OrderStatus } from "@/lib/types";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 
@@ -60,12 +60,12 @@ async function fetchOrders(filter?: { status?: string; search?: string; limit?: 
   if (filter?.limit) query = query.limit(filter.limit);
 
   const { data: orders, error } = await query;
-  if (error || !orders) return null;
+  if (error || !orders) return fail("تعذر تحميل الطلبات");
 
   const rows = orders as OrderRow[];
-  if (rows.length === 0) return [];
+  if (rows.length === 0) return done([]);
 
-  const { data: items } = await supabase
+  const { data: items, error: itemsError } = await supabase
     .from("order_items")
     .select("*")
     .in(
@@ -73,7 +73,13 @@ async function fetchOrders(filter?: { status?: string; search?: string; limit?: 
       rows.map((row) => row.id),
     );
 
-  return rows.map((row) => mapOrder(row, (items ?? []).filter((item) => item.order_id === row.id)));
+  if (itemsError || !items) return fail("تعذر تحميل الطلبات");
+
+  return done(
+    rows.map((row) =>
+      mapOrder(row, items.filter((item) => item.order_id === row.id)),
+    ),
+  );
 }
 
 export const supabaseApi: Api = {
@@ -90,17 +96,21 @@ export const supabaseApi: Api = {
   updateSeller: (patch) => updateSellerAction(patch),
   getPlatformSettings: () => getPlatformSettingsAction(),
 
-  async listOrders(filter) {
-    const orders = await fetchOrders(filter);
-    return orders ? done<Order[]>(orders) : fail("تعذر تحميل الطلبات");
-  },
+  listOrders: (filter) => fetchOrders(filter),
 
   async getOrder(id) {
     const supabase = supabaseBrowser();
     const { data, error } = await supabase.from("orders").select("*").eq("id", id).maybeSingle();
-    if (error || !data) return fail("الطلب غير موجود");
-    const { data: items } = await supabase.from("order_items").select("*").eq("order_id", id);
-    return done(mapOrder(data as OrderRow, items ?? []));
+    if (error) return fail("تعذر تحميل الطلب");
+    if (!data) return fail("الطلب غير موجود");
+
+    const { data: items, error: itemsError } = await supabase
+      .from("order_items")
+      .select("*")
+      .eq("order_id", id);
+    if (itemsError || !items) return fail("تعذر تحميل الطلب");
+
+    return done(mapOrder(data as OrderRow, items));
   },
 
   createOrder: (input) => createOrderAction(input),
