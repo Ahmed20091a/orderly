@@ -21,12 +21,17 @@ const MIGRATIONS = [
   "0005_round3_hardening.sql",
   "0006_round4_audit_nonempty.sql",
   "0007_storefront_customers.sql",
+  "0008_store_pricing_leads.sql",
+  "0009_pgcrypto_search_path.sql",
 ];
 
 const migrationSql = (name) =>
   readFileSync(new URL(`../../supabase/migrations/${name}`, import.meta.url), "utf8");
 
 const AUTH_STUBS = `
+  -- the hosted database keeps pgcrypto in the extensions schema; mirror that layout
+  create schema if not exists extensions;
+  create extension if not exists pgcrypto schema extensions;
   create schema if not exists auth;
   create table if not exists auth.users (
     id uuid primary key,
@@ -96,6 +101,7 @@ export async function freshDb(migrations = MIGRATIONS) {
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
   await admin.query(`create database ${name} template template0 encoding 'UTF8' lc_collate 'C' lc_ctype 'C'`);
+  await admin.query(`alter database ${name} set search_path = "$user", public, extensions`);
   await admin.end();
   const url = adminUrl.replace(/\/[^/]*$/, `/${name}`);
   const owner = new pg.Client({ connectionString: url });

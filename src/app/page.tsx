@@ -98,7 +98,7 @@ export default function LandingPage() {
             aria-hidden
           />
           <div className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-[1.05fr_.95fr] lg:pb-24 lg:pt-20">
-            <div className="animate-fade-up">
+            <div className="stagger">
               <Badge tone="bg-white text-brand-700 ring-brand-200">
                 <Sparkles className="h-3.5 w-3.5" />
                 منصة عربية للبائعين على السوشيال ميديا

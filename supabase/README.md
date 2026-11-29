@@ -22,3 +22,5 @@
 - `audit_log` append-only للأدوار التطبيقية (authenticated/anon/service_role). مالك الداتابيز (صاحب الجدول) لسه يقدر يغيّره؛ فمش محمي ضد تلاعب مالك الداتابيز. الحذف الوحيد عن طريق `audit_log_purge` للمالك فقط ولسجلات أقدم من 90 يوم.
 - كل عمليات الإدارة RPCs بتتحقق داخل الداتابيز من `admins` ومن AAL2 (`assert_admin_aal2`) وبتشتغل بجلسة المستخدم؛ مفيش `service_role` فيها. `service_role` بيستعمل 3 دوال فقط (قائمة سماح في `src/lib/supabase/server.ts`).
 - 0007_storefront_customers.sql: public store, products, customers, pending-review orders (see SECURITY.md round 5).
+- 0008_store_pricing_leads.sql: store settings, delivery price and discount on orders, abandoned checkouts.
+- 0009_pgcrypto_search_path.sql: lets the order trigger find pgcrypto on the hosted database.

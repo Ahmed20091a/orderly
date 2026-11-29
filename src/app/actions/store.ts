@@ -11,7 +11,9 @@ import {
 } from "@/lib/validation";
 import { enforceClientLimit, enforceRateLimit, tooMany } from "@/lib/rate-limit";
 import { serviceRpc, supabaseServer } from "@/lib/supabase/server";
-import type { CustomerOrder, Product, PublicStore, Result, Session, StoreSettings } from "@/lib/types";
+import type { Json } from "@/lib/supabase/types";
+import { computeQuote, sanitizeConfig, toPublicConfig, type StoreConfig, type Quote } from "@/lib/pricing";
+import type { AbandonedCheckout, CustomerOrder, Product, PublicStore, Result, Session, StoreSettings } from "@/lib/types";
 
 function firstIssue(error: { issues: { message: string }[] }) {
   return error.issues[0]?.message ?? "بيانات غير صالحة";
@@ -21,6 +23,7 @@ const STORE_UNAVAILABLE = "المتجر غير متاح دلوقتي";
 
 function translateStoreError(message: string) {
   if (message.includes("store_not_found")) return STORE_UNAVAILABLE;
+  if (message.includes("invalid_pricing")) return "السعر اتغير، حدّث الصفحة وجرب تاني";
   if (message.includes("invalid_items")) return "الأصناف المختارة غير متاحة، حدّث الصفحة وجرب تاني";
   if (message.includes("invalid_customer")) return "بيانات العميل غير صالحة";
   if (message.includes("store_busy")) return "المتجر عنده طلبات كتير تحت المراجعة، جرب بعد شوية";
@@ -37,6 +40,26 @@ function translateStoreError(message: string) {
   if (message.includes("order_pending_review")) return "راجع الطلب الأول بالقبول أو الرفض";
   if (message.includes("order_not_found")) return "الطلب غير موجود";
   return "تعذر تنفيذ العملية، جرب تاني";
+}
+
+const normalizeCodeForStorage = (code: string) => code.trim().toUpperCase().replace(/\s+/g, "");
+
+type QuoteLine = { productId: string; quantity: number };
+
+/** Reads the store's own prices and settings and prices the cart. Null when the store is not open. */
+async function loadQuote(slug: string, lines: QuoteLine[], governorate: string, couponCode: string) {
+  const { data, error } = await serviceRpc("get_quote_data", { p_slug: slug });
+  if (error || !data || typeof data !== "object") return null;
+  const raw = data as { config?: Partial<StoreConfig>; products?: { id: string; price: number }[] };
+  const prices = new Map((raw.products ?? []).map((p) => [String(p.id), Number(p.price)]));
+  const priced: { price: number; quantity: number }[] = [];
+  for (const line of lines) {
+    const price = prices.get(line.productId);
+    if (price === undefined) return null;
+    priced.push({ price, quantity: line.quantity });
+  }
+  const config = sanitizeConfig(raw.config);
+  return { config, quote: computeQuote({ lines: priced, governorate: governorate || null, couponCode, config }) };
 }
 
 function translateAuth(message: string) {
@@ -63,9 +86,12 @@ export async function getPublicStoreAction(slug: string): Promise<Result<PublicS
   if (error || !data || typeof data !== "object") return { ok: false, error: STORE_UNAVAILABLE };
   const raw = data as Record<string, unknown>;
   const products = Array.isArray(raw.products) ? raw.products : [];
+  const quoteData = await serviceRpc("get_quote_data", { p_slug: parsed.data });
+  const rawConfig = (quoteData.data as { config?: Partial<StoreConfig> } | null)?.config;
   return {
     ok: true,
     data: {
+      config: toPublicConfig(sanitizeConfig(rawConfig)),
       slug: String(raw.slug ?? parsed.data),
       storeName: String(raw.storeName ?? ""),
       currency: String(raw.currency ?? "EGP"),
@@ -115,6 +141,15 @@ export async function submitStoreOrderAction(slug: string, input: unknown): Prom
     userId = null;
   }
 
+  // delivery and discount are computed here from the seller's own prices and settings, never taken from the browser
+  const quoted = await loadQuote(slugCheck.data, parsed.data.lines, parsed.data.governorate ?? "", parsed.data.couponCode ?? "");
+  if (!quoted) return { ok: false, error: STORE_UNAVAILABLE };
+  if (!parsed.data.governorate) return { ok: false, error: "اختار المحافظة" };
+  const wanted = parsed.data.paymentMethod ?? "cash";
+  if (wanted !== "cash" && wanted !== "instapay" && wanted !== "vodafone_cash") return { ok: false, error: "طريقة الدفع غير متاحة دلوقتي" };
+  if (!quoted.config.payOptions.includes(wanted)) return { ok: false, error: "طريقة الدفع غير متاحة في المتجر ده" };
+  if (parsed.data.couponCode && quoted.quote.couponState !== "applied") return { ok: false, error: "كود الخصم غير صالح" };
+
   const { data, error } = await serviceRpc("submit_store_order", {
     p_slug: slugCheck.data,
     p_customer: {
@@ -125,6 +160,13 @@ export async function submitStoreOrderAction(slug: string, input: unknown): Prom
     },
     p_lines: parsed.data.lines.map((line) => ({ product_id: line.productId, quantity: line.quantity })),
     p_user: userId,
+    p_pricing: {
+      governorate: parsed.data.governorate,
+      shipping: quoted.quote.shipping,
+      discount: quoted.quote.discount,
+      coupon: quoted.quote.couponState === "applied" ? normalizeCodeForStorage(parsed.data.couponCode ?? "") : null,
+      payment: wanted,
+    },
   });
   if (error || typeof data !== "string") return { ok: false, error: translateStoreError(error?.message ?? "") };
   return { ok: true, data: { publicId: data } };
@@ -281,5 +323,108 @@ export async function reviewOrderAction(id: string, decision: string): Promise<R
   const { error } = await supabase.rpc("review_order", { p_order_id: idCheck.data, p_decision: decision });
   if (error) return { ok: false, error: translateStoreError(error.message) };
   revalidatePath("/dashboard/orders");
+  return { ok: true, data: null };
+}
+
+/* ----------------------- pricing settings and quotes ---------------------- */
+
+export async function quoteStoreOrderAction(
+  slug: string,
+  lines: QuoteLine[],
+  governorate: string,
+  couponCode: string,
+): Promise<Result<Quote>> {
+  const slugCheck = storeSlugSchema.safeParse(slug);
+  if (!slugCheck.success) return { ok: false, error: STORE_UNAVAILABLE };
+  const parsedLines = storeOrderSchema.shape.lines.safeParse(lines);
+  if (!parsedLines.success) return { ok: false, error: firstIssue(parsedLines.error) };
+  if (typeof governorate !== "string" || governorate.length > 40 || typeof couponCode !== "string" || couponCode.length > 24) {
+    return { ok: false, error: "بيانات غير صالحة" };
+  }
+  const byClient = await enforceClientLimit("store-quote", 120, 60 * 1000);
+  if (!byClient.ok) return tooMany(byClient);
+  const bySlug = await enforceRateLimit("store-quote-slug", slugCheck.data, 600, 60 * 1000);
+  if (!bySlug.ok) return tooMany(bySlug);
+  const quoted = await loadQuote(slugCheck.data, parsedLines.data, governorate, couponCode);
+  if (!quoted) return { ok: false, error: STORE_UNAVAILABLE };
+  return { ok: true, data: quoted.quote };
+}
+
+export async function getStoreConfigAction(): Promise<Result<StoreConfig>> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+  const { data, error } = await supabase.from("store_configs").select("config").eq("seller_id", user.id).maybeSingle();
+  if (error) return { ok: false, error: "تعذر تحميل الإعدادات" };
+  return { ok: true, data: sanitizeConfig(data?.config as Partial<StoreConfig> | undefined) };
+}
+
+export async function saveStoreConfigAction(input: StoreConfig): Promise<Result<StoreConfig>> {
+  if (!input || typeof input !== "object") return { ok: false, error: "بيانات غير صالحة" };
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+  const limited = await enforceRateLimit("store-config", user.id, 60, 60 * 60 * 1000);
+  if (!limited.ok) return tooMany(limited);
+  // only the three payment options that exist in this phase are stored
+  const clean = sanitizeConfig(input);
+  clean.payOptions = clean.payOptions.filter((o) => o === "cash" || o === "instapay" || o === "vodafone_cash");
+  const { error } = await supabase.from("store_configs").upsert({ seller_id: user.id, config: clean as unknown as Json }, { onConflict: "seller_id" });
+  if (error) return { ok: false, error: translateStoreError(error.message) };
+  return { ok: true, data: clean };
+}
+
+export async function captureLeadAction(
+  slug: string,
+  input: { name: string; phone: string; lines: QuoteLine[] },
+): Promise<void> {
+  const slugCheck = storeSlugSchema.safeParse(slug);
+  const parsed = storeOrderSchema.pick({ customerName: true, customerPhone: true, lines: true }).safeParse({
+    customerName: input?.name,
+    customerPhone: input?.phone,
+    lines: input?.lines,
+  });
+  if (!slugCheck.success || !parsed.success) return;
+  const byClient = await enforceClientLimit("store-lead", 10, 60 * 60 * 1000);
+  if (!byClient.ok) return;
+  const digits = parsed.data.customerPhone.replace(/[^0-9]/g, "").slice(-10);
+  const byPhone = await enforceRateLimit("store-lead-phone", digits, 6, 60 * 60 * 1000);
+  if (!byPhone.ok) return;
+  await serviceRpc("capture_lead", {
+    p_slug: slugCheck.data,
+    p_name: parsed.data.customerName,
+    p_phone: parsed.data.customerPhone,
+    p_lines: parsed.data.lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
+  });
+}
+
+export async function listLeadsAction(): Promise<Result<AbandonedCheckout[]>> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+  const { data, error } = await supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(200);
+  if (error || !data) return { ok: false, error: "تعذر تحميل الطلبات غير المكتملة" };
+  return {
+    ok: true,
+    data: data.map((l) => ({ id: l.id, name: l.name, phone: l.phone, itemsCount: l.items_count, total: Number(l.total), createdAt: l.created_at })),
+  };
+}
+
+export async function dismissLeadAction(id: string): Promise<Result<null>> {
+  const idCheck = uuidSchema.safeParse(id);
+  if (!idCheck.success) return { ok: false, error: "معرّف غير صالح" };
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+  const { error } = await supabase.from("leads").delete().eq("id", idCheck.data);
+  if (error) return { ok: false, error: translateStoreError(error.message) };
   return { ok: true, data: null };
 }

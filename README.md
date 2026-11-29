@@ -142,12 +142,3 @@ npm run test:e2e    # متصفح حقيقي على build إنتاج بوضع ا�
 ## اللي لسه محتاج شغل
 
 راجع `FEATURES.md` — فيه قائمة صريحة بالمنفَّذ والمؤجل.
-
-## التبادل مع ChatGPT
-
-المستودع ده كمان فيه نظام تبادل الشغل مع ChatGPT (حزمة واحدة رايحة، رد واحد جاي).
-
-- ابدأ من هنا: [`docs/START-HERE.md`](docs/START-HERE.md)
-- طريقة الشغل: [`docs/WORKFLOW.md`](docs/WORKFLOW.md)
-- القواعد التقنية: [`docs/PROTOCOL.md`](docs/PROTOCOL.md)
-- سجل التبادلات: [`exchange/LEDGER.md`](exchange/LEDGER.md)

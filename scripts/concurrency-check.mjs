@@ -51,7 +51,7 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   await setLimit(db.owner, 5);
   await db.owner.query(`
     create or replace function public.orders_before_insert() returns trigger
-    language plpgsql security definer set search_path = public, pg_temp as $$
+    language plpgsql security definer set search_path = public, extensions, pg_temp as $$
     declare used integer;
     begin
       select count(*) into used from public.orders where seller_id = new.seller_id and status not in ('cancelled','returned');

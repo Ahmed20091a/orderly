@@ -7,7 +7,6 @@ import {
   ClipboardList,
   LayoutDashboard,
   LogOut,
-  Plus,
   Settings,
   ShieldCheck,
   Store,
@@ -29,8 +28,7 @@ import type { Session } from "@/lib/types";
 const nav = [
   { href: "/dashboard", label: "نظرة عامة", icon: LayoutDashboard },
   { href: "/dashboard/orders", label: "الطلبات", icon: ClipboardList },
-  { href: "/dashboard/orders/new", label: "طلب جديد", icon: Plus },
-  { href: "/dashboard/store", label: "المتجر والمنتجات", icon: Store },
+    { href: "/dashboard/store", label: "المتجر والمنتجات", icon: Store },
   { href: "/dashboard/offers", label: "الشحن والعروض", icon: Tag },
   { href: "/dashboard/gateways", label: "بوابات الدفع", icon: CreditCard },
   { href: "/dashboard/leads", label: "سلات متروكة", icon: ShoppingCart },
@@ -165,10 +163,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Link href="/dashboard/orders/new">
-                <Button size="sm">
-                  <Plus className="h-4 w-4" />
-                  طلب جديد
+              <Link href="/dashboard/store">
+                <Button size="sm" variant="outline">
+                  <Store className="h-4 w-4" />
+                  رابط المتجر
                 </Button>
               </Link>
             </div>

@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { CountUp } from "@/components/ui/count-up";
 import { cn } from "@/lib/utils";
 
 export function StatCard({
@@ -7,12 +8,15 @@ export function StatCard({
   hint,
   icon: Icon,
   tone = "bg-brand-50 text-brand-700",
+  count,
 }: {
   label: string;
   value: string;
   hint?: string;
   icon: LucideIcon;
   tone?: string;
+  /** When set, the number counts up to this value on first show. */
+  count?: { value: number; format: (n: number) => string };
 }) {
   return (
     <div className="surface p-4">
@@ -20,7 +24,7 @@ export function StatCard({
         <div>
           <p className="text-[12px] font-medium text-ink-mute">{label}</p>
           <p className="mt-1.5 break-words text-[19px] font-extrabold leading-tight text-ink sm:text-[21px]">
-            {value}
+            {count ? <CountUp value={count.value} format={count.format} /> : value}
           </p>
           {hint ? <p className="mt-1 text-[11px] text-ink-mute">{hint}</p> : null}
         </div>

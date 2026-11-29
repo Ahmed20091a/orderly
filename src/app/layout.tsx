@@ -4,7 +4,7 @@ import "./globals.css";
 import { ApiProvider } from "@/lib/api";
 import { ToastProvider } from "@/components/ui/toast";
 import { cookies } from "next/headers";
-import { THEME_COOKIE, parseTheme } from "@/lib/theme";
+import { MOTION_COOKIE, THEME_COOKIE, parseReduceMotion, parseTheme } from "@/lib/theme";
 import { SupportWhatsapp } from "@/components/site/support-whatsapp";
 
 const cairo = Cairo({
@@ -38,9 +38,11 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const jar = await cookies();
+  const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
+  const reduceMotion = parseReduceMotion(jar.get(MOTION_COOKIE)?.value);
   return (
-    <html lang="ar" dir="rtl" className={`${cairo.variable}${theme === "dark" ? " dark" : ""}`} suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className={`${cairo.variable}${theme === "dark" ? " dark" : ""}${reduceMotion ? " reduce-motion" : ""}`} suppressHydrationWarning>
       <body className="font-sans">
         <ApiProvider>
           <ToastProvider>{children}</ToastProvider>

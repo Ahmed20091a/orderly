@@ -1,3 +1,4 @@
+import { IS_DEMO } from "@/lib/config";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { Logo } from "./navbar";
@@ -86,7 +87,7 @@ export function AuthShell({
             ))}
           </ul>
         </div>
-        <p className="text-[12px] text-white/40">الحسابات والبيانات محفوظة في المتصفح ده فقط حاليًا.</p>
+        {IS_DEMO ? <p className="text-[12px] text-white/40">الحسابات والبيانات محفوظة في المتصفح ده فقط حاليًا.</p> : <span />}
       </aside>
     </div>
   );

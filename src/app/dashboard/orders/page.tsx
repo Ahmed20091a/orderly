@@ -6,6 +6,7 @@ import { Download, Plus, Search } from "lucide-react";
 import { ordersToCsv } from "@/lib/reports";
 import { PendingOrders } from "@/components/dashboard/pending-orders";
 import { OrdersTable } from "@/components/dashboard/orders-table";
+import { StoreLinkCard } from "@/components/dashboard/store-link-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
@@ -86,13 +87,15 @@ export default function OrdersPage() {
           تصدير CSV
         </Button>
         <Link href="/dashboard/orders/new">
-          <Button>
+          <Button variant="ghost">
             <Plus className="h-4 w-4" />
-            طلب جديد
+            تسجيل طلب يدوي
           </Button>
         </Link>
         </div>
       </div>
+
+      <StoreLinkCard />
 
       <PendingOrders orders={pending} currency={seller?.currency ?? "EGP"} onChanged={() => setReload((n) => n + 1)} />
 
