@@ -26,4 +26,8 @@ jobs:
       - name: أنواع
         run: npm run typecheck --if-present
       - name: اختبارات
+        env:
+          NEXT_PUBLIC_DEMO_MODE: "true"
+          NEXT_PUBLIC_DEMO_SEED_PW: demo1234
+          NEXT_PUBLIC_DEMO_SEED_ADMIN_PW: admin1234
         run: npm test --if-present
