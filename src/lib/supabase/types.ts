@@ -67,6 +67,10 @@ export interface Database {
           review_status: "pending" | "accepted" | "rejected";
           source: "manual" | "storefront";
           customer_user_id: string | null;
+          governorate: string | null;
+          shipping_fee: number;
+          discount: number;
+          coupon_code: string | null;
           total: number;
           created_at: string;
           updated_at: string;
@@ -175,6 +179,18 @@ export interface Database {
         Update: { name?: string; price?: number; active?: boolean };
         Relationships: [];
       };
+      store_configs: {
+        Row: { seller_id: string; config: Json; updated_at: string };
+        Insert: { seller_id: string; config: Json };
+        Update: { config?: Json };
+        Relationships: [];
+      };
+      leads: {
+        Row: { id: string; seller_id: string; name: string; phone: string; phone_key: string; items_count: number; total: number; created_at: string };
+        Insert: { seller_id: string; name: string; phone: string; phone_key: string; items_count: number; total: number };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -220,7 +236,9 @@ export interface Database {
       set_store: { Args: { p_slug: string; p_open: boolean }; Returns: undefined };
       review_order: { Args: { p_order_id: string; p_decision: string }; Returns: string };
       get_public_store: { Args: { p_slug: string }; Returns: Json | null };
-      submit_store_order: { Args: { p_slug: string; p_customer: Json; p_lines: Json; p_user: string | null }; Returns: string };
+      submit_store_order: { Args: { p_slug: string; p_customer: Json; p_lines: Json; p_user: string | null; p_pricing?: Json | null }; Returns: string };
+      get_quote_data: { Args: { p_slug: string }; Returns: Json | null };
+      capture_lead: { Args: { p_slug: string; p_name: string; p_phone: string; p_lines: Json }; Returns: undefined };
       customer_orders: { Args: Record<string, never>; Returns: Json };
     };
     Enums: { [_ in never]: never };

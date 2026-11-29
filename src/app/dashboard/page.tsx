@@ -5,9 +5,9 @@ import { Meter } from "@/components/ui/meter";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ClipboardList, Plus, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
+import { StoreLinkCard } from "@/components/dashboard/store-link-card";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { OrdersTable } from "@/components/dashboard/orders-table";
-import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/api";
 import { formatMoney, formatNumber } from "@/lib/utils";
 import type { Order, Seller } from "@/lib/types";
@@ -63,24 +63,25 @@ export default function DashboardPage() {
           </h1>
           <p className="mt-1 text-[13px] text-ink-mute">ده ملخص متجرك النهارده.</p>
         </div>
-        <Link href="/dashboard/orders/new">
-          <Button variant="outline">
-            <Plus className="h-4 w-4" />
-            سجّل طلب
-          </Button>
+        <Link href="/dashboard/orders/new" className="text-[12.5px] font-semibold text-ink-mute underline-offset-4 hover:text-brand-700 hover:underline">
+          تسجيل طلب يدوي
         </Link>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <StoreLinkCard />
+
+      <div className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="إجمالي الطلبات"
           value={loading ? "—" : formatNumber(stats.total)}
+          count={loading ? undefined : { value: stats.total, format: formatNumber }}
           icon={ClipboardList}
           hint="كل الطلبات المسجلة"
         />
         <StatCard
           label="طلبات الشهر"
           value={loading ? "—" : formatNumber(stats.month)}
+          count={loading ? undefined : { value: stats.month, format: formatNumber }}
           icon={ShoppingBag}
           tone="bg-sky-50 text-sky-700"
           hint={`من حد ${formatNumber(limit)} طلب`}
@@ -88,6 +89,7 @@ export default function DashboardPage() {
         <StatCard
           label="طلبات جديدة"
           value={loading ? "—" : formatNumber(stats.fresh)}
+          count={loading ? undefined : { value: stats.fresh, format: formatNumber }}
           icon={TrendingUp}
           tone="bg-amber-50 text-amber-700"
           hint="محتاجة تأكيد"
@@ -95,6 +97,7 @@ export default function DashboardPage() {
         <StatCard
           label="قيمة الطلبات المدفوعة"
           value={loading ? "—" : formatMoney(stats.revenue, currency)}
+          count={loading ? undefined : { value: stats.revenue, format: (n) => formatMoney(n, currency) }}
           icon={Wallet}
           tone="bg-brand-50 text-brand-700"
           hint="مدفوع أو تم تسليمه"
@@ -145,7 +148,7 @@ export default function DashboardPage() {
                 href="/dashboard/orders/new"
                 className="flex items-center justify-between rounded-xl bg-sand-50 px-3 py-2.5 text-[12.5px] font-semibold text-ink-soft transition hover:bg-brand-50 hover:text-brand-800"
               >
-                تسجيل طلب جديد
+                تسجيل طلب يدوي
                 <Plus className="h-4 w-4" />
               </Link>
               <Link
