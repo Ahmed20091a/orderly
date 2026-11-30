@@ -81,8 +81,15 @@ const structuredData = {
 
 // The browser bar follows the theme the person chose (cookie), not a fixed green.
 export async function generateViewport(): Promise<Viewport> {
-  const dark = parseTheme((await cookies()).get(THEME_COOKIE)?.value) === "dark";
-  return { themeColor: dark ? "#0a1215" : "#fbf9f5", width: "device-width", initialScale: 1 };
+  const chosen = (await cookies()).get(THEME_COOKIE)?.value;
+  const theme = chosen ? parseTheme(chosen) : null;
+  const themeColor = theme
+    ? theme === "dark" ? "#0a1215" : "#fbf9f5"
+    : [
+        { media: "(prefers-color-scheme: dark)", color: "#0a1215" },
+        { media: "(prefers-color-scheme: light)", color: "#fbf9f5" },
+      ];
+  return { themeColor, width: "device-width", initialScale: 1 };
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

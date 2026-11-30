@@ -11,9 +11,10 @@ export function mailerConfigured(env: NodeJS.ProcessEnv = process.env) {
 const clean = (v: string) => v.replace(/[\r\n]+/g, " ").trim();
 const b64 = (v: string) => Buffer.from(v, "utf8").toString("base64");
 
-export function buildMessage(from: string, to: string, subject: string, body: string, html?: string) {
+export function buildMessage(from: string, to: string, subject: string, body: string, html?: string, replyTo?: string) {
   const head = [
     `From: ${clean(from)}`,
+    ...(replyTo && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(replyTo) ? [`Reply-To: ${replyTo}`] : []),
     `To: ${clean(to)}`,
     `Subject: =?UTF-8?B?${b64(clean(subject))}?=`,
     "MIME-Version: 1.0",
@@ -70,7 +71,7 @@ export async function sendMail(to: string, subject: string, body: string, env: N
       { send: `MAIL FROM:<${fromAddr}>`, expect: "250" },
       { send: `RCPT TO:<${to}>`, expect: "250" },
       { send: "DATA", expect: "354" },
-      { send: `${buildMessage(fromHeader, to, subject, body, html).replace(/^\./gm, "..")}\r\n.`, expect: "250" },
+      { send: `${buildMessage(fromHeader, to, subject, body, html, env.MAIL_REPLY_TO).replace(/^\./gm, "..")}\r\n.`, expect: "250" },
       { send: "QUIT", expect: "221" },
     ];
     socket.on("data", (chunk) => {

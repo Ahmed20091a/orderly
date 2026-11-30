@@ -272,3 +272,7 @@ html.dark .glow-light { opacity: 0.25; }
 @media (prefers-reduced-motion: reduce) {
   .bot-float, .bot-shadow, .bot-eyes, .bot-look, .bot-wave, .bot-arm-left, .bot-antenna, .bot-core, .bot-ring, .bot-halo, .bot-twinkle, .bot-smile, .auth-rise, .auth-rise-2, .auth-rise-3, .auth-grid, .auth-orb-a, .auth-orb-b, .auth-shape, .auth-form, .auth-form form > *, .auth-form > h1, .auth-form > p { animation: none; }
 }
+
+/* highlight bar under the hero phrase */
+.hero-mark { background-color: rgba(18, 184, 134, 0.3); }
+html.dark .hero-mark { background-color: rgba(18, 184, 134, 0.26); }

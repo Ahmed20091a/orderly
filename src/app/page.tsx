@@ -120,7 +120,7 @@ export default function LandingPage() {
                 كل طلباتك من واتساب وفيسبوك وإنستجرام{" "}
                 <span className="relative mx-2 inline-block">
                   <span className="relative z-10 text-brand-700">في لوحة واحدة</span>
-                  <span className="absolute inset-x-0 bottom-1 z-0 h-3 rounded bg-brand-200/70" />
+                  <span className="absolute inset-x-0 bottom-1 z-0 h-3 rounded hero-mark" />
                 </span>
               </h1>
               <p className="mt-5 max-w-xl text-[15px] leading-8 text-ink-soft">
