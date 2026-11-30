@@ -9,7 +9,7 @@ function key(env: NodeJS.ProcessEnv = process.env): Buffer | null {
 
 export const sealingAvailable = (env: NodeJS.ProcessEnv = process.env) => key(env) !== null;
 
-export function seal(id: GatewayId, secrets: Record<string, string>, env: NodeJS.ProcessEnv = process.env): string | null {
+export function seal(id: GatewayId | string, secrets: Record<string, string>, env: NodeJS.ProcessEnv = process.env): string | null {
   const k = key(env);
   if (!k) return null;
   const iv = randomBytes(12);
@@ -19,7 +19,7 @@ export function seal(id: GatewayId, secrets: Record<string, string>, env: NodeJS
   return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url");
 }
 
-export function unseal(id: GatewayId, blob: string, env: NodeJS.ProcessEnv = process.env): Record<string, string> | null {
+export function unseal(id: GatewayId | string, blob: string, env: NodeJS.ProcessEnv = process.env): Record<string, string> | null {
   const k = key(env);
   if (!k || typeof blob !== "string" || blob.length > 4000) return null;
   try {

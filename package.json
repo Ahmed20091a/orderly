@@ -21,6 +21,7 @@
     "test:round9": "node scripts/round9-check.mjs",
     "test:round11": "node scripts/round11-check.mjs",
     "test:round12": "node scripts/round12-check.mjs",
+    "test:platform": "node scripts/platform-check.mjs",
   "test:reset-code": "node scripts/reset-code-check.mjs",
     "test:db": "npm run test:rls && npm run test:admin && npm run test:concurrency && npm run test:privacy && npm run test:signup && npm run test:orders && npm run test:round3 && npm run test:round4 && npm run test:round5",
     "test:e2e": "node scripts/e2e.mjs"

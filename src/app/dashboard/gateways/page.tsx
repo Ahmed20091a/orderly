@@ -112,8 +112,8 @@ export default function GatewaysPage() {
             <CardHeader>
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle>{info.label}</CardTitle>
-                <Badge tone={state.enabled ? "success" : "neutral"}>{state.enabled ? "مفعّلة" : "متوقفة"}</Badge>
-                {state.hasSecret ? <Badge tone="info">المفاتيح محفوظة</Badge> : null}
+                <Badge tone={state.enabled ? "bg-brand-50 text-brand-700 ring-brand-200" : undefined}>{state.enabled ? "مفعّلة" : "متوقفة"}</Badge>
+                {state.hasSecret ? <Badge tone="bg-slate-100 text-slate-600 ring-slate-200">المفاتيح محفوظة</Badge> : null}
               </div>
               <CardDescription>
                 {info.summary}. {info.flow}.

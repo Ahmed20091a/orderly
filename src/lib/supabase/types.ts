@@ -260,6 +260,12 @@ export interface Database {
       unconfirmed_user_by_email: { Args: { p_email: string }; Returns: string | null };
       account_exists_by_email: { Args: { p_email: string }; Returns: boolean };
       purge_platform_requests: { Args: Record<string, never>; Returns: number };
+      purge_platform_events: { Args: Record<string, never>; Returns: number };
+      get_platform_connection: { Args: { p_token: string; p_platform: string }; Returns: Json | null };
+      ingest_platform_order: { Args: { p_token: string; p_platform: string; p_external_id: string; p_customer: Json; p_items: Json; p_shipping: number; p_discount: number }; Returns: string };
+      save_platform_connection: { Args: { p_seller: string; p_platform: string; p_token: string; p_sealed: string }; Returns: undefined };
+      list_platform_connections: { Args: Record<string, never>; Returns: { platform: string; token: string; enabled: boolean; last_event_at: string | null }[] };
+      remove_platform_connection: { Args: { p_platform: string }; Returns: undefined };
       google_account_state: { Args: { p_user: string }; Returns: string };
       complete_google_profile: { Args: { p_user: string; p_type: string; p_name: string; p_phone: string }; Returns: string };
       confirmed_user_by_email: { Args: { p_email: string }; Returns: string | null };

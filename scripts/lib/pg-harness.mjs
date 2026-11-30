@@ -44,6 +44,7 @@ const MIGRATIONS = [
   "0028_trigger_function_grants.sql",
   "0029_round7_fixes.sql",
   "0030_coupon_recheck.sql",
+  "0031_platform_connections.sql",
 ];
 
 const migrationSql = (name) =>
