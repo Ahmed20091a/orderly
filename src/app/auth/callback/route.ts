@@ -61,15 +61,19 @@ export async function GET(req: NextRequest) {
   }
   if (state.error) return refuse("failed");
   const confirmedNow = now - new Date(user.email_confirmed_at ?? 0).getTime() < FRESH_MS;
-  if (shouldRotatePassword({ linkedNow: identityFresh && !userFresh, confirmedNow })) {
-    // the address was confirmed by this Google login, so a password set earlier on that account came from whoever opened it first
-    const rotated = await updateAuthUser(user.id, { password: randomBytes(32).toString("hex") }).catch(() => null);
+  const owes = await serviceRpc("google_rotation_pending", { p_user: user.id });
+  const mustRotate = shouldRotatePassword({ linkedNow: identityFresh && !userFresh, confirmedNow }) || owes.data === true;
+  if (mustRotate) {
+    // the address was confirmed by this Google login, so a password set earlier on that account came from whoever opened it first.
+    // Write the marker first: if the server dies or the rotation fails, a later login or the daily job finishes it.
+    const marked = await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: true });
+    const rotated = marked.error ? null : await updateAuthUser(user.id, { password: randomBytes(32).toString("hex") }).catch(() => null);
     if (!rotated?.ok) {
-      // Without the rotation the next attempt would no longer look "just linked" and the old password would stay valid.
-      // Detach Google again so the next attempt is judged as a fresh link and rotates then.
+      // the marker stays set on purpose; unlink so the next attempt is judged as a fresh link too
       await supabase.auth.unlinkIdentity(identity).catch(() => undefined);
       return refuse("failed");
     }
+    await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: false });
   }
   if (outcome.kind === "choose") return back(`/auth/choose?t=${intent.type}`);
 

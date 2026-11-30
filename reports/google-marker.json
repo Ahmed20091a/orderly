@@ -1,0 +1,52 @@
+{
+  "suite": "google-marker",
+  "total": 9,
+  "failed": 0,
+  "results": [
+    {
+      "title": "no marker at first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "marker is set and remembered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "setting twice keeps one row",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a fresh marker is not listed as stuck yet",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "an old marker is listed for the daily job",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "clearing removes it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "anon cannot call the functions or read the table",
+      "ok": true,
+      "detail": "permission denied for function google_rotation_pending | permission denied for table google_rotation_marker"
+    },
+    {
+      "title": "authenticated cannot call the functions or read the table",
+      "ok": true,
+      "detail": "permission denied for function google_rotation_pending | permission denied for table google_rotation_marker"
+    },
+    {
+      "title": "deleting the user removes the marker",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

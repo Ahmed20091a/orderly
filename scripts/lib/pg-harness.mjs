@@ -60,6 +60,7 @@ const MIGRATIONS = [
   "0044_one_profile_per_login.sql",
   "0045_shopify_id_cursor.sql",
   "0046_one_profile_serialize.sql",
+  "0047_google_rotation_marker.sql",
 ];
 
 const migrationSql = (name) =>

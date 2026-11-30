@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { serviceRpc } from "@/lib/supabase/server";
+import { randomBytes } from "node:crypto";
+import { serviceRpc, updateAuthUser } from "@/lib/supabase/server";
 import { sendMail } from "@/lib/mailer";
 import { syncShopify } from "@/lib/platforms/pull-sync";
 import { proxyMode } from "@/lib/client-ip";
@@ -37,7 +38,18 @@ export async function GET(request: Request) {
     if (r && r.status === "ok") pulls.ok++;
     else pulls.failed++;
   }
+  // finish password rotations that a Google link left unfinished; one failing user never stops the others
+  const stuck = await serviceRpc("list_pending_google_rotations", { p_older_than_minutes: 10 });
+  const rotations = { attempted: 0, ok: 0, failed: 0 };
+  for (const row of (stuck.data ?? []).slice(0, 50)) {
+    rotations.attempted++;
+    const done = await updateAuthUser(row.user_id, { password: randomBytes(32).toString("hex") }).catch(() => null);
+    if (done?.ok) {
+      await serviceRpc("set_google_rotation", { p_user: row.user_id, p_pending: false });
+      rotations.ok++;
+    } else rotations.failed++;
+  }
   const mail = digestMail(data as never);
   const sent = await sendMail(to, "ملخص Orderly اليومي", mail.text, process.env, mail.html);
-  return NextResponse.json({ ok: sent, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok", pulls }, { status: sent ? 200 : 502 });
+  return NextResponse.json({ ok: sent, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok", pulls, rotations }, { status: sent ? 200 : 502 });
 }

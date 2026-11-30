@@ -96,6 +96,21 @@ describe("google callback ownership guard (source)", () => {
     expect(block).toContain("unlinkIdentity");
     expect(block.indexOf("unlinkIdentity")).toBeLessThan(block.indexOf('refuse("failed")'));
   });
+  it("writes a persistent marker before rotating, clears it only after success, and honours an existing marker", () => {
+    const a = src.indexOf('"set_google_rotation", { p_user: user.id, p_pending: true }');
+    const b = src.indexOf("updateAuthUser(");
+    const c = src.indexOf('"set_google_rotation", { p_user: user.id, p_pending: false }');
+    expect(a).toBeGreaterThan(0);
+    expect(a).toBeLessThan(b);
+    expect(b).toBeLessThan(c);
+    expect(src).toContain("google_rotation_pending");
+    expect(src).toContain("marked.error");
+  });
+  it("the daily job finishes stuck rotations and clears the marker only on success", () => {
+    const cron = readFileSync("src/app/api/cron/daily/route.ts", "utf8");
+    expect(cron).toContain("list_pending_google_rotations");
+    expect(cron.indexOf("updateAuthUser")).toBeLessThan(cron.indexOf('p_pending: false'));
+  });
   it("never signs in a Google user without a verified email, and a profile is made only by complete_google_profile", () => {
     expect(src).toContain("email_verified");
     expect(readFileSync("src/app/actions/google.ts", "utf8")).toContain("complete_google_profile");

@@ -272,6 +272,9 @@ export interface Database {
       finish_platform_pull: { Args: { p_seller: string; p_platform: string; p_status: string; p_since: string | null }; Returns: undefined };
       list_due_platform_pulls: { Args: Record<string, never>; Returns: { seller_id: string; platform: string }[] };
       remove_platform_connection: { Args: { p_platform: string }; Returns: undefined };
+      set_google_rotation: { Args: { p_user: string; p_pending: boolean }; Returns: undefined };
+      google_rotation_pending: { Args: { p_user: string }; Returns: boolean };
+      list_pending_google_rotations: { Args: { p_older_than_minutes: number }; Returns: { user_id: string }[] };
       google_account_state: { Args: { p_user: string }; Returns: string };
       complete_google_profile: { Args: { p_user: string; p_type: string; p_name: string; p_phone: string }; Returns: string };
       confirmed_user_by_email: { Args: { p_email: string }; Returns: string | null };
