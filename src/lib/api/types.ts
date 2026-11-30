@@ -36,7 +36,7 @@ export interface Api {
     ownerName: string;
     phone: string;
   }): Promise<Result<Session>>;
-  signIn(email: string, password: string, audience?: "seller" | "customer"): Promise<Result<Session>>;
+  signIn(email: string, password: string, audience?: "seller" | "customer" | "any"): Promise<Result<Session>>;
   confirmEmail(token: string): Promise<Result<null>>;
   signOut(): Promise<void>;
   deleteCustomerAccount(confirmEmail: string): Promise<Result<null>>;

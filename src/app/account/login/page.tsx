@@ -24,7 +24,14 @@ export default function CustomerLoginPage() {
     event.preventDefault();
     setError("");
     setLoading(true);
-    const result = await api.signIn(email, password, "customer");
+    let result: Awaited<ReturnType<typeof api.signIn>>;
+    try {
+      result = (await api.signIn(email, password, "customer")) as typeof result;
+    } catch {
+      setLoading(false);
+      setError("تعذر الاتصال بالخادم، تأكد من الإنترنت وجرب تاني");
+      return;
+    }
     setLoading(false);
     if (!result.ok) {
       if (result.error.includes("تفعّل بريدك")) {
@@ -53,6 +60,10 @@ export default function CustomerLoginPage() {
       }
     >
       {step === "code" ? (
+        <>
+        <p role="note" className="mb-3 rounded-xl border border-brand-700/30 bg-brand-50 px-3 py-2 text-[12.5px] leading-6 text-ink-soft">
+          حسابك لسه مش مفعّل. بنبعت كود على بريدك مرة واحدة بس لتفعيله، وبعدها تدخل بالبريد وكلمة السر من غير كود.
+        </p>
         <CodeStep
           email={email.trim()}
           password={password}
@@ -64,6 +75,7 @@ export default function CustomerLoginPage() {
             setError("");
           }}
         />
+        </>
       ) : (
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div>
@@ -79,6 +91,13 @@ export default function CustomerLoginPage() {
           <PasswordInput id="password"  autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         <FieldError>{error}</FieldError>
+        {error.startsWith("مفيش حساب") ? (
+          <p className="mt-1 text-[12.5px]">
+            <Link href="/account/register" className="font-semibold text-brand-700 hover:underline">
+              أنشئ حساب عميل جديد
+            </Link>
+          </p>
+        ) : null}
         <Button type="submit" className="w-full" size="lg" loading={loading}>
           دخول
         </Button>

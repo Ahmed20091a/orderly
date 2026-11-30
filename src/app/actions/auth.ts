@@ -23,6 +23,8 @@ function firstIssue(error: { issues: { message: string }[] }) {
   return error.issues[0]?.message ?? "بيانات غير صالحة";
 }
 
+const NO_ACCOUNT = "مفيش حساب بالبريد ده.";
+
 function translate(message: string) {
   const text = message.toLowerCase();
   if (text.includes("invalid login credentials")) return "البريد الإلكتروني أو كلمة السر غير صحيحة";
@@ -80,7 +82,7 @@ const codeInputSchema = z.object({
   email: loginSchema.shape.email,
   password: z.string().min(1).max(200),
   code: z.string().trim().regex(/^\d{6}$/, "اكتب الكود المكوّن من 6 أرقام"),
-  audience: z.enum(["seller", "customer"]),
+  audience: z.enum(["seller", "customer", "any"]),
 });
 
 /** Confirms the account with the emailed code, then signs the person in. */
@@ -119,7 +121,18 @@ export async function signInAction(email: string, password: string, audience?: s
 
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error || !data.user) return { ok: false, error: translate(error?.message ?? "") };
+  if (error || !data.user) {
+    // Only a plain wrong-credentials answer is refined, and only inside a tight per-client budget,
+    // so the page cannot be used to test lists of addresses.
+    if ((error?.message ?? "").toLowerCase().includes("invalid login credentials")) {
+      const probe = await enforceClientLimit("signin-probe", 5, 15 * 60 * 1000);
+      if (probe.ok) {
+        const known = await serviceRpc("account_exists_by_email", { p_email: parsed.data.email });
+        if (known.data === false) return { ok: false, error: NO_ACCOUNT };
+      }
+    }
+    return { ok: false, error: translate(error?.message ?? "") };
+  }
 
   const { data: seller } = await supabase
     .from("sellers")
@@ -136,7 +149,7 @@ export async function signInAction(email: string, password: string, audience?: s
     await supabase.auth.signOut();
     return { ok: false, error: "ده حساب تاجر. سجّل دخولك من صفحة دخول التاجر." };
   }
-  if (audience !== "customer" && isCustomer) {
+  if (audience !== "customer" && audience !== "any" && isCustomer) {
     await supabase.auth.signOut();
     return { ok: false, error: "ده حساب عميل. سجّل دخولك من صفحة دخول العميل." };
   }

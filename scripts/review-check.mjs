@@ -80,5 +80,12 @@ const bad = await n(`select count(*) n from pg_proc p join pg_namespace s on s.o
   where s.nspname='public' and p.prosecdef and p.proname in ('is_admin','free_plan_limit','admin_set_seller_status','recalculate_order_total','assert_admin_aal2')
   and coalesce(p.proconfig::text,'') not like '%pg_temp%'`);
 suite.check("the five security-definer functions now have pg_temp in search_path", bad === 0, String(bad));
+await asService();
+const ex = async (m) => (await c.query("select public.account_exists_by_email($1) e", [m])).rows[0].e;
+suite.check("known address exists", (await ex("admin@shop.test")) === true);
+suite.check("unknown address does not exist", (await ex("nobody@shop.test")) === false);
+await asA();
+e = await expectError(c, "select public.account_exists_by_email('admin@shop.test')");
+suite.check("signed-in users cannot call account_exists_by_email", /permission denied/.test(e ?? ""), e ?? "");
 suite.finish();
 process.exit(process.exitCode ?? 0);

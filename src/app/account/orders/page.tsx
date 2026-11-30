@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogOut, Package, Store } from "lucide-react";
 import { Logo } from "@/components/site/navbar";
+import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/api";
@@ -75,6 +76,7 @@ export default function CustomerOrdersPage() {
             <Logo />
           </Link>
           <div className="flex items-center gap-1">
+            <ThemeToggle />
             <Link href="/stores" className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink">
               المتاجر
             </Link>

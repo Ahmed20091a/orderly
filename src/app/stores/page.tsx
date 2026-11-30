@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Logo } from "@/components/site/navbar";
+import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Marketplace } from "@/components/site/marketplace";
 
 export default function StoresPage() {
@@ -12,9 +13,12 @@ export default function StoresPage() {
           <Link href="/" aria-label="Orderly">
             <Logo />
           </Link>
-          <Link href="/account/orders" className="text-[12.5px] font-semibold text-ink-soft hover:text-ink">
-            حسابي
-          </Link>
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <Link href="/account/orders" className="text-[12.5px] font-semibold text-ink-soft hover:text-ink">
+              حسابي
+            </Link>
+          </div>
         </header>
         <h1 className="mt-8 text-2xl font-extrabold text-ink">المتاجر والمنتجات</h1>
         <p className="mt-1 text-[13px] text-ink-mute">اختار متجر، حدد منتجاتك وابعت الطلب. المتجر بيراجعه ويرد عليك.</p>

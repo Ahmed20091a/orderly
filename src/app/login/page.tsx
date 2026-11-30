@@ -7,6 +7,7 @@ import { AuthShell } from "@/components/site/auth-shell";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
+import { safeNext } from "@/lib/safe-next";
 import { CodeStep } from "@/components/site/code-step";
 import { IS_DEMO } from "@/lib/config";
 
@@ -20,11 +21,24 @@ export default function LoginPage() {
   const [step, setStep] = useState<"form" | "code">("form");
   const [autoSend, setAutoSend] = useState(false);
 
+  function landing(s: { isAdmin?: boolean; isCustomer?: boolean }) {
+    if (s.isAdmin) return "/admin";
+    if (s.isCustomer) return safeNext(window.location.search) ?? "/account/orders";
+    return "/dashboard";
+  }
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
     setLoading(true);
-    const result = await api.signIn(email, password);
+    let result: Awaited<ReturnType<typeof api.signIn>>;
+    try {
+      result = (await api.signIn(email, password, "seller")) as typeof result;
+    } catch {
+      setLoading(false);
+      setError("تعذر الاتصال بالخادم، تأكد من الإنترنت وجرب تاني");
+      return;
+    }
     setLoading(false);
     if (!result.ok) {
       if (result.error.includes("تفعّل بريدك")) {
@@ -35,20 +49,20 @@ export default function LoginPage() {
       setError(result.error);
       return;
     }
-    router.push(result.data.isAdmin ? "/admin" : result.data.isCustomer ? "/account/orders" : "/dashboard");
+    router.push(landing(result.data));
   }
 
   return (
     <AuthShell
       audience="seller"
-      title="تسجيل الدخول"
+      title="دخول التاجر"
       subtitle="ادخل على لوحة متجرك لمتابعة الطلبات وتحديث حالتها."
       footer={
         <div className="space-y-1">
           <p>
             معندكش حساب؟{" "}
             <Link href="/register" className="font-semibold text-brand-700 hover:underline">
-              أنشئ حساب مجاني
+              أنشئ حساب جديد
             </Link>
           </p>
           <p>
@@ -60,17 +74,22 @@ export default function LoginPage() {
       }
     >
       {step === "code" ? (
+        <>
+        <p role="note" className="mb-3 rounded-xl border border-brand-700/30 bg-brand-50 px-3 py-2 text-[12.5px] leading-6 text-ink-soft">
+          حسابك لسه مش مفعّل. بنبعت كود على بريدك مرة واحدة بس لتفعيله، وبعدها تدخل بالبريد وكلمة السر من غير كود.
+        </p>
         <CodeStep
           email={email.trim()}
           password={password}
           audience="seller"
           autoSend={autoSend}
-          onDone={(s) => router.push(s.isAdmin ? "/admin" : "/dashboard")}
+          onDone={(s) => router.push(landing(s))}
           onChangeEmail={() => {
             setStep("form");
             setError("");
           }}
         />
+        </>
       ) : (
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div>
@@ -103,6 +122,13 @@ export default function LoginPage() {
         </div>
 
         <FieldError>{error}</FieldError>
+        {error.startsWith("مفيش حساب") ? (
+          <p className="mt-1 text-[12.5px]">
+            <Link href="/register" className="font-semibold text-brand-700 hover:underline">
+              أنشئ حساب تاجر جديد
+            </Link>
+          </p>
+        ) : null}
 
         <Button type="submit" className="w-full" size="lg" loading={loading}>
           دخول

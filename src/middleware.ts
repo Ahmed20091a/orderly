@@ -7,6 +7,13 @@ import { buildCsp } from "@/lib/csp";
  * 'unsafe-inline' for scripts or styles and no 'unsafe-eval'.
  */
 export function middleware(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (path === "/account" || path === "/account/") {
+    return NextResponse.redirect(new URL("/account/orders", request.url));
+  }
+  if (path === "/account/orders" && !request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) {
+    return NextResponse.redirect(new URL("/account/login", request.url));
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV !== "production";
 

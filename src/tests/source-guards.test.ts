@@ -25,11 +25,12 @@ describe("service role review (every use is enumerated)", () => {
 
   it("the service role can only call the listed RPCs", () => {
     const text = read("src/lib/supabase/server.ts");
-    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer"]');
+    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer", "account_exists_by_email"]');
     const callers = appFiles.filter((f) => /serviceRpc\(/.test(read(f)) && f !== "src/lib/supabase/server.ts");
     const names = callers.flatMap((f) => [...read(f).matchAll(/serviceRpc\(\s*"([a-z_]+)"/g)].map((m) => `${f}:${m[1]}`));
     expect(names.sort()).toEqual([
       "src/app/actions/admin.ts:claim_first_admin",
+      "src/app/actions/auth.ts:account_exists_by_email",
       "src/app/actions/auth.ts:unconfirmed_user_by_email",
       "src/app/actions/orders.ts:get_public_order",
       "src/app/actions/store.ts:anonymize_customer",

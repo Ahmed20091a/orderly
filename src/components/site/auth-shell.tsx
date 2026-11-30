@@ -20,6 +20,7 @@ export function AuthShell({
   footer,
   points,
   audience,
+  mode = "login",
 }: {
   title: string;
   subtitle: string;
@@ -27,6 +28,7 @@ export function AuthShell({
   footer?: React.ReactNode;
   points?: string[];
   audience?: "seller" | "customer";
+  mode?: "login" | "register";
 }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
@@ -41,26 +43,32 @@ export function AuthShell({
 
         <div className="auth-form mx-auto flex w-full max-w-sm flex-1 flex-col justify-center pt-10 pb-24 lg:pb-10">
           {audience ? (
-            <div role="tablist" aria-label="نوع الحساب" className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-[13px] font-bold">
-              {(
-                [
-                  { key: "seller", label: "تاجر", href: "/login" },
-                  { key: "customer", label: "عميل", href: "/account/login" },
-                ] as const
-              ).map((tab) => (
-                <Link
-                  key={tab.key}
-                  href={tab.href}
-                  role="tab"
-                  aria-selected={audience === tab.key}
-                  className={cn(
-                    "rounded-lg py-2 text-center transition",
-                    audience === tab.key ? "bg-white text-ink shadow-sm" : "text-ink-mute hover:text-ink",
-                  )}
-                >
-                  {tab.label}
-                </Link>
-              ))}
+            <div className="mb-6">
+              <p className="mb-2 text-[12.5px] font-semibold text-ink-soft">
+                {mode === "register" ? "هتسجّل كـ:" : "بتدخل كـ:"}
+              </p>
+              <div role="tablist" aria-label="نوع الحساب" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                {(
+                  [
+                    { key: "seller", label: "تاجر", hint: "عندي متجر وبدير طلباتي", href: mode === "register" ? "/register" : "/login" },
+                    { key: "customer", label: "عميل", hint: "بشتري وبتابع طلباتي", href: mode === "register" ? "/account/register" : "/account/login" },
+                  ] as const
+                ).map((tab) => (
+                  <Link
+                    key={tab.key}
+                    href={tab.href}
+                    role="tab"
+                    aria-selected={audience === tab.key}
+                    className={cn(
+                      "rounded-lg px-2 py-2 text-center transition",
+                      audience === tab.key ? "bg-white text-ink shadow-sm" : "text-ink-mute hover:text-ink",
+                    )}
+                  >
+                    <span className="block text-[13.5px] font-bold">{tab.label}</span>
+                    <span className="block text-[11px] font-medium leading-4">{tab.hint}</span>
+                  </Link>
+                ))}
+              </div>
             </div>
           ) : null}
           <h1 className="text-2xl font-extrabold text-ink">{title}</h1>

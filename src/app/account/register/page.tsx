@@ -55,7 +55,14 @@ export default function CustomerRegisterPage() {
     }
     setErrors({});
     setLoading(true);
-    const result = await api.customerSignUp(parsed.data);
+    let result: Awaited<ReturnType<typeof api.customerSignUp>>;
+    try {
+      result = (await api.customerSignUp(parsed.data)) as typeof result;
+    } catch {
+      setLoading(false);
+      setError("تعذر الاتصال بالخادم، تأكد من الإنترنت وجرب تاني");
+      return;
+    }
     setLoading(false);
     if (!result.ok) {
       setError(result.error);
@@ -82,6 +89,8 @@ export default function CustomerRegisterPage() {
 
   return (
     <AuthShell
+      audience="customer"
+      mode="register"
       title="حساب عميل"
       subtitle="اعمل حساب مجاني عشان تتابع كل طلباتك من أي متجر على Orderly."
       footer={

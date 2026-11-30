@@ -68,7 +68,14 @@ export default function RegisterPage() {
     }
     setErrors({});
     setLoading(true);
-    const result = await api.signUp(parsed.data);
+    let result: Awaited<ReturnType<typeof api.signUp>>;
+    try {
+      result = (await api.signUp(parsed.data)) as typeof result;
+    } catch {
+      setLoading(false);
+      setError("تعذر الاتصال بالخادم، تأكد من الإنترنت وجرب تاني");
+      return;
+    }
     setLoading(false);
 
     if (!result.ok) {
@@ -95,6 +102,8 @@ export default function RegisterPage() {
 
   return (
     <AuthShell
+      audience="seller"
+      mode="register"
       title="أنشئ متجرك"
       subtitle="دقيقة واحدة وتكون جاهز تسجّل أول طلب."
       points={[
