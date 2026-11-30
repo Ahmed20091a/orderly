@@ -1,0 +1,70 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { decideGoogle, type GoogleFacts } from "@/lib/google-decision";
+import { INTENT_MAX_AGE, readIntent, signIntent } from "@/lib/google-intent";
+
+const base: GoogleFacts = {
+  intent: { type: "seller", mode: "login" },
+  verified: true,
+  state: "none",
+  createdNow: false,
+  linkedNow: false,
+};
+const f = (o: Partial<GoogleFacts>): GoogleFacts => ({ ...base, ...o });
+
+describe("google decision", () => {
+  it("refuses an unverified email and undoes what this attempt did", () => {
+    expect(decideGoogle(f({ verified: false }))).toEqual({ kind: "refuse", reason: "unverified", cleanup: "none" });
+    expect(decideGoogle(f({ verified: false, createdNow: true }))).toMatchObject({ cleanup: "delete_user" });
+    expect(decideGoogle(f({ verified: false, linkedNow: true, state: "customer" }))).toMatchObject({ cleanup: "unlink" });
+  });
+  it("signs in only when the account type matches the page", () => {
+    expect(decideGoogle(f({ state: "seller" }))).toEqual({ kind: "signin", as: "seller" });
+    expect(decideGoogle(f({ state: "customer", intent: { type: "customer", mode: "login" } }))).toEqual({ kind: "signin", as: "customer" });
+  });
+  it("refuses a different account type and unlinks a Google identity just attached to it", () => {
+    expect(decideGoogle(f({ state: "customer" }))).toEqual({ kind: "refuse", reason: "other_type", cleanup: "none" });
+    expect(decideGoogle(f({ state: "customer", linkedNow: true }))).toEqual({ kind: "refuse", reason: "other_type", cleanup: "unlink" });
+    expect(decideGoogle(f({ state: "seller", intent: { type: "customer", mode: "register" } }))).toMatchObject({ reason: "other_type" });
+  });
+  it("login with no account does not create one", () => {
+    expect(decideGoogle(f({ createdNow: true }))).toEqual({ kind: "refuse", reason: "no_account", cleanup: "delete_user" });
+  });
+  it("register with no account asks for the type details", () => {
+    expect(decideGoogle(f({ intent: { type: "seller", mode: "register" }, createdNow: true }))).toEqual({ kind: "choose" });
+  });
+  it("a half-finished account with no profile may continue only in register mode", () => {
+    expect(decideGoogle(f({ intent: { type: "customer", mode: "register" } }))).toEqual({ kind: "choose" });
+  });
+});
+
+describe("google intent cookie", () => {
+  beforeAll(() => {
+    process.env.ADMIN_CODE_PEPPER = "p".repeat(40);
+  });
+  it("round trips", () => {
+    const now = Date.now();
+    expect(readIntent(signIntent("seller", "register", "n1", now), now)).toEqual({ type: "seller", mode: "register" });
+  });
+  it("expires after the window", () => {
+    const now = Date.now();
+    const c = signIntent("customer", "login", "n1", now);
+    expect(readIntent(c, now + INTENT_MAX_AGE * 1000 + 1)).toBeNull();
+  });
+  it("rejects tampering, garbage and missing values", () => {
+    const c = signIntent("customer", "login", "n1");
+    const [body, tag] = c.split(".");
+    const forged = Buffer.from(JSON.stringify({ type: "seller", mode: "login", exp: Date.now() + 1e6, n: "x" })).toString("base64url");
+    expect(readIntent(`${forged}.${tag}`)).toBeNull();
+    expect(readIntent(`${body}.AAAA`)).toBeNull();
+    expect(readIntent("nonsense")).toBeNull();
+    expect(readIntent(undefined)).toBeNull();
+    expect(readIntent("")).toBeNull();
+  });
+  it("is rejected when the secret is missing or short", () => {
+    const c = signIntent("seller", "login", "n");
+    const old = process.env.ADMIN_CODE_PEPPER;
+    process.env.ADMIN_CODE_PEPPER = "short";
+    expect(readIntent(c)).toBeNull();
+    process.env.ADMIN_CODE_PEPPER = old;
+  });
+});
