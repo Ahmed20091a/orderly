@@ -35,24 +35,13 @@ const AUDIT = () => {
   if (document.documentElement.scrollWidth > window.innerWidth + 2) issues.push("HORIZONTAL-OVERFLOW " + document.documentElement.scrollWidth);
   return issues;
 };
+// Signup is now code-based (email code), so private pages are audited through the seeded demo merchant.
 async function register(p) {
-  await p.goto(BASE + "/register"); await p.waitForSelector("form");
-  const id = Date.now().toString(36);
-  await p.locator("#storeName").fill("متجر المراجعة");
-  await p.locator("#owner-first, [id$=first]").first().fill("سامي");
-  await p.locator("#owner-last, [id$=last]").first().fill("منصور");
-  await p.locator("#phone").fill("01012345678");
-  await p.locator("#email").fill(`audit${id}@example.com`);
-  await p.locator("#password").fill("Audit12345");
-  await p.getByRole("button", { name: "إنشاء الحساب" }).click();
-  await p.waitForURL("**/confirm-email**");
-  const token = new URL(p.url()).searchParams.get("token");
-  await p.goto(BASE + "/confirm-email?token=" + token); await p.waitForTimeout(800);
   await p.goto(BASE + "/login"); await p.waitForSelector("form");
-  await p.getByLabel("البريد الإلكتروني").fill(`audit${id}@example.com`);
-  await p.getByLabel("كلمة السر").fill("Audit12345");
+  await p.getByLabel("البريد الإلكتروني").fill("demo@orderly.app");
+  await p.getByLabel("كلمة السر").fill("demo1234");
   await p.getByRole("button", { name: "دخول" }).last().click();
-  await p.waitForURL("**/dashboard");
+  await p.waitForURL("**/dashboard**");
 }
 const pub = ["/", "/login", "/register", "/account/login", "/account/register", "/confirm-email?sent=1&token=x", "/forgot-password", "/reset-password", "/admin/login", "/s/noor-store", "/track/none", "/join"];
 const priv = ["/dashboard", "/dashboard/orders", "/dashboard/orders/new", "/dashboard/store", "/dashboard/offers", "/dashboard/leads", "/dashboard/profit", "/dashboard/gateways", "/dashboard/settings"];
@@ -70,7 +59,8 @@ for (const theme of (process.env.THEME ? [process.env.THEME] : ["dark", "light"]
     const issues = await p.evaluate(AUDIT);
     report.push({ theme, size, path, status: p.url().replace(BASE, ""), issues });
   };
-  for (const path of pub) await visit(path, "pub");
+  if (process.env.PHASE !== "priv") for (const path of pub) await visit(path, "pub");
+  if (process.env.PHASE === "pub") { await ctx.close(); continue; }
   try { await register(p, theme); for (const path of priv) await visit(path, "app"); } catch (e) { report.push({ theme, size, path: "REGISTER-FLOW", issues: ["FAILED " + String(e).slice(0, 160)] }); }
   if (errs.length) report.push({ theme, size, path: "console", issues: errs });
   await ctx.close();

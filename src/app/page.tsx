@@ -345,7 +345,7 @@ export default function LandingPage() {
               <div className="pointer-events-none absolute inset-x-[16%] top-[34px] hidden h-px border-t-2 border-dashed border-brand-200 md:block" aria-hidden />
               {steps.map((step, index) => (
                 <Reveal key={step.title} delay={index as 0 | 1 | 2} className="relative rounded-2xl border border-slate-200/80 bg-sand-50 p-5 transition duration-300 hover:-translate-y-1 hover:border-brand-200">
-                  <span className="text-[40px] font-extrabold leading-none text-brand-200">
+                  <span className="text-[40px] font-extrabold leading-none text-brand-600">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <h3 className="mt-2 text-[15px] font-bold text-ink">{step.title}</h3>
