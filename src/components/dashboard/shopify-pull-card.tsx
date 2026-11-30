@@ -45,7 +45,8 @@ export function ShopifyPullCard({ onChanged }: { onChanged?: () => void }) {
     const r = await syncNowAction();
     setBusy("");
     if (!r.ok) return toast.push(r.error, "error");
-    toast.push(r.data.created > 0 ? `وصل ${r.data.created} طلب جديد` : "مفيش طلبات جديدة", "success");
+    const base = r.data.created > 0 ? `وصل ${r.data.created} طلب جديد` : "مفيش طلبات جديدة";
+    toast.push(r.data.skipped > 0 ? `${base}، و${r.data.skipped} طلب مااتسحبش لأن بياناته ناقصة (رقم تليفون أو بنود)` : base, r.data.skipped > 0 ? "error" : "success");
     await load();
   }
 

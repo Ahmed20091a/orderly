@@ -58,7 +58,7 @@ export async function connectShopifyPullAction(input: unknown): Promise<Result<t
   return { ok: true, data: true };
 }
 
-export async function syncNowAction(): Promise<Result<{ created: number; duplicate: number }>> {
+export async function syncNowAction(): Promise<Result<{ created: number; duplicate: number; skipped: number }>> {
   const { user } = await currentUser();
   if (!user) return { ok: false, error: LOGIN };
   const limited = await enforceRateLimit("platform-pull-sync", user.id, 6, 60 * 60 * 1000);
@@ -69,5 +69,5 @@ export async function syncNowAction(): Promise<Result<{ created: number; duplica
   if (r.status === "auth") return { ok: false, error: "المتجر رفض المفتاح، اربطه من جديد" };
   if (r.status === "limit") return { ok: false, error: "وصلت للحد اليومي للطلبات المستوردة" };
   if (r.status === "error") return { ok: false, error: "تعذر التحديث، جرب تاني" };
-  return { ok: true, data: { created: r.created, duplicate: r.duplicate } };
+  return { ok: true, data: { created: r.created, duplicate: r.duplicate, skipped: r.rejected } };
 }

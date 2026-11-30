@@ -27,8 +27,8 @@ const FULL_QUERY = `query($q: String!, $after: String) {
   }
 }`;
 
-// Stores without access to customer data (no read_customers scope, or a plan that blocks it) refuse the fields above.
-// The same query without them still returns the orders, with the buyer details left empty.
+// Used only to tell "the store hides customer data" apart from "the key is wrong". It is a diagnosis, not an import path:
+// orders without a buyer phone cannot be fulfilled, so nothing is imported from this query.
 const LEAN_QUERY = `query($q: String!, $after: String) {
   orders(first: 50, after: $after, query: $q, sortKey: CREATED_AT) {
     pageInfo { hasNextPage endCursor }

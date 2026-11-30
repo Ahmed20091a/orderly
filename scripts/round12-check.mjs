@@ -159,6 +159,29 @@ const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
     suite.check("shipping equal to the store's fee is accepted", /^[0-9a-f]{48}$/.test(ok), ok);
   }
 }
+
+// ---- least privilege and trigger report
+{
+  await actAs(c, { role: "owner" });
+  const ex = (await o.query(`select table_name, grantee, privilege_type from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','TRIGGER','REFERENCES')`)).rows;
+  suite.check("anon and authenticated hold no TRUNCATE, TRIGGER or REFERENCES on any public table", ex.length === 0, JSON.stringify(ex));
+  const ps = (await o.query(`select grantee, string_agg(privilege_type, ',') p from information_schema.role_table_grants where table_schema='public' and table_name='platform_settings' and grantee in ('anon','authenticated') group by 1`)).rows;
+  suite.check("platform_settings is read-only for anon and authenticated", ps.length === 2 && ps.every((r) => r.p === "SELECT"), JSON.stringify(ps));
+  const trg = (await o.query(`select c.relname t, t.tgname n, t.tgenabled e from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where not t.tgisinternal and n.nspname = 'public'`)).rows;
+  const need = ["order_items_lock_pending", "order_items_recalculate_total", "orders_guard_review_trigger", "orders_before_insert_guard", "orders_protect_public_id", "audit_log_no_truncate"];
+  suite.check("the protection triggers exist and are enabled", need.every((nm) => trg.some((r) => r.n === nm && r.e === "O")) && trg.every((r) => r.e === "O"), JSON.stringify(trg.filter((r) => r.e !== "O")));
+  await actAs(c, { role: "service_role" });
+  const sh = (await o.query("select id from public.products where seller_id=$1 limit 1", [IDS.A])).rows[0]?.id;
+  if (sh) {
+    const key = "k".repeat(20);
+    const l = JSON.stringify([{ product_id: sh, quantity: 1 }]);
+    const mk = (notes, addr) => JSON.stringify({ name: "منى", phone: "01077770001", address: addr, notes });
+    const first = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,null,$3) r", [mk("b", "a|"), l, key]).then((r) => r.rows[0].r, (x) => "ERR " + x.message);
+    const again = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,null,$3) r", [mk("b", "a|"), l, key]).then((r) => r.rows[0].r, (x) => "ERR " + x.message);
+    const other = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,null,$3) r", [mk("|b", "a"), l, key]).then((r) => r.rows[0].r, (x) => "ERR " + x.message);
+    suite.check("same key and same content returns the first order; fields that differ only around a separator are a different cart", /^[0-9a-f]{48}$/.test(first) && again === first && /idempotency_key_reused/.test(other), `${first} ${again} ${other}`);
+  }
+}
 await c.end();
 suite.finish();
 await stopServer();
