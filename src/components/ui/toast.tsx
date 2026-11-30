@@ -1,5 +1,6 @@
 "use client";
 
+import { motionReduced } from "@/lib/motion-pref";
 import * as React from "react";
 import { CheckCircle2, AlertTriangle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     }, 4000);
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((toast) => toast.id !== id));
-    }, 4220);
+    }, motionReduced() ? 4000 : 4220);
   }, []);
 
   return (

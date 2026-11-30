@@ -337,3 +337,39 @@ html.reduce-motion .reveal-hidden { opacity: 1; transform: none; }
 
 /* selected audience tab must read as raised, not recessed, in dark mode */
 html.dark .tab-selected { background-color: #1f3a33; box-shadow: inset 0 0 0 1.5px rgba(52, 211, 160, 0.55); color: #e6efec; }
+
+/* the number settles with a small pop once the count finishes */
+.value-pop { display: inline-block; animation: value-pop 0.38s cubic-bezier(.2,.8,.3,1.2); }
+@keyframes value-pop { 0% { transform: scale(1); } 45% { transform: scale(1.07); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .value-pop { animation: none; } }
+
+/* ---------- Motion upgrade: bolder entrances, staggered hero, lifting cards, button shine ---------- */
+@keyframes rise-in {
+  0% { opacity: 0; transform: translateY(34px) scale(0.97); filter: blur(6px); }
+  60% { filter: blur(0); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes mark-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes shine-sweep { from { transform: translateX(120%) skewX(-18deg); } to { transform: translateX(-120%) skewX(-18deg); } }
+.stagger > * { animation: rise-in 0.85s cubic-bezier(0.16, 0.8, 0.2, 1) both; }
+.stagger > *:nth-child(2) { animation-delay: 0.12s; }
+.stagger > *:nth-child(3) { animation-delay: 0.24s; }
+.stagger > *:nth-child(4) { animation-delay: 0.36s; }
+.stagger > *:nth-child(n + 5) { animation-delay: 0.48s; }
+.reveal-hidden { opacity: 0; transform: translateY(36px) scale(0.97); }
+.reveal-shown { animation: rise-in 0.85s cubic-bezier(0.16, 0.8, 0.2, 1) both; }
+.hero-mark { transform-origin: right; animation: mark-grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.7s both; }
+.btn-shine { position: relative; overflow: hidden; isolation: isolate; }
+.btn-shine::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.35) 50%, transparent 70%); transform: translateX(120%) skewX(-18deg); pointer-events: none; }
+@media (hover: hover) and (pointer: fine) {
+  .btn-shine:hover::after { animation: shine-sweep 0.8s ease; }
+  .surface { transition: box-shadow 0.3s ease, border-color 0.3s ease, translate 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .surface.p-6:hover, .surface.p-5:hover { translate: 0 -5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-hidden { opacity: 1; transform: none; }
+  .btn-shine::after { display: none; }
+  .hero-mark { animation: none; }
+}
+html.reduce-motion .btn-shine::after { display: none; }
+html.reduce-motion .hero-mark { animation: none; }

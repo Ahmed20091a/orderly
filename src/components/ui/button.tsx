@@ -6,12 +6,12 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-60 active:scale-[.985] whitespace-nowrap",
+  "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-60 active:scale-[.97] whitespace-nowrap",
   {
     variants: {
       variant: {
         primary:
-          "bg-brand-600 text-white shadow-[0_10px_24px_-12px_rgba(13,150,104,.9)] hover:bg-brand-700",
+          "btn-shine bg-brand-600 text-white shadow-[0_10px_24px_-12px_rgba(13,150,104,.9)] hover:bg-brand-700",
         secondary: "bg-ink text-white hover:bg-ink/90",
         outline: "border border-slate-300 bg-white text-ink hover:border-slate-400 hover:bg-slate-50",
         ghost: "text-ink-soft hover:bg-slate-100 hover:text-ink",

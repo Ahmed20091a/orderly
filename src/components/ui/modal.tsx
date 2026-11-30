@@ -1,5 +1,6 @@
 "use client";
 
+import { motionReduced } from "@/lib/motion-pref";
 import * as React from "react";
 import { X } from "lucide-react";
 
@@ -31,7 +32,7 @@ export function Modal({
     const t = window.setTimeout(() => {
       setMounted(false);
       setClosing(false);
-    }, 180);
+    }, motionReduced() ? 0 : 180);
     return () => window.clearTimeout(t);
   }, [open, mounted]);
 
