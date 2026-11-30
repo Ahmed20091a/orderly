@@ -1,5 +1,6 @@
 /** Mail layout that follows the site: dark panel, green accent, Arabic right to left, wordmark on top. */
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://orderly-eg.vercel.app").replace(/\/$/, "");
 const FONT = "Cairo, Tahoma, 'Segoe UI', Arial, sans-serif";
 
 function layout(title: string, inner: string, foot: string) {
@@ -9,8 +10,7 @@ function layout(title: string, inner: string, foot: string) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a1215;"><tr><td align="center" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
 <tr><td align="left" dir="ltr" style="padding:0 4px 20px 4px;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;">
-<span style="font-size:26px;font-weight:800;letter-spacing:-0.5px;color:#f3f7f6;">orderly</span>
-<div style="width:92px;height:4px;border-radius:4px;background:#13bd85;margin-top:2px;"></div>
+<a href="${SITE}" style="text-decoration:none;color:#f3f7f6;"><img src="${SITE}/email-logo.png" width="132" height="40" alt="Orderly" style="display:block;border:0;outline:none;height:40px;width:132px;font-size:26px;font-weight:800;color:#f3f7f6;"></a>
 </td></tr>
 <tr><td style="background:#111c22;border:1px solid #1d2d35;border-radius:16px;padding:28px 24px;font-family:${FONT};color:#e6efed;text-align:right;">
 ${inner}

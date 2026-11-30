@@ -108,10 +108,10 @@ export async function resendSignupCodeAction(input: unknown): Promise<Result<nul
   const byClient = await enforceClientLimit("signup-resend", 30, 60 * 60 * 1000);
   if (!byClient.ok) return tooMany(byClient);
   const pending = await serviceRpc("unconfirmed_user_by_email", { p_email: parsed.data.email });
-  if (typeof pending.data === "string") {
-    const sent = await sendSignupCode(pending.data, parsed.data.email);
-    if (!sent.ok) return { ok: false, error: sent.error };
-  }
+  // The 10 second wait is counted per address for everyone, so it never shows whether the account exists.
+  const wait = await enforceRateLimit("signup-wait", parsed.data.email.trim().toLowerCase(), 1, 10 * 1000);
+  if (!wait.ok) return wait.reason === "limited" ? { ok: false, error: "استنى 10 ثواني قبل ما تطلب كود جديد" } : tooMany(wait);
+  if (typeof pending.data === "string") await sendSignupCode(pending.data, parsed.data.email);
   return { ok: true, data: null };
 }
 
