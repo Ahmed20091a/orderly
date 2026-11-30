@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthShell } from "@/components/site/auth-shell";
 import { Button } from "@/components/ui/button";
+import { GoogleButton } from "@/components/site/google-button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
 import { safeNext } from "@/lib/safe-next";
@@ -135,6 +136,12 @@ export default function LoginPage() {
         <Button type="submit" className="w-full" size="lg" loading={loading}>
           دخول
         </Button>
+        <div className="flex items-center gap-3 text-[12px] text-ink-mute" aria-hidden="true">
+          <span className="h-px flex-1 bg-slate-200" />
+          <span>أو</span>
+          <span className="h-px flex-1 bg-slate-200" />
+        </div>
+        <GoogleButton type="seller" mode="login" />
       </form>
       )}
 

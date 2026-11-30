@@ -25,14 +25,15 @@ describe("service role review (every use is enumerated)", () => {
 
   it("the service role can only call the listed RPCs", () => {
     const text = read("src/lib/supabase/server.ts");
-    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer", "account_exists_by_email", "confirmed_user_by_email", "issue_reset_code", "check_reset_code", "revoke_user_sessions"]');
+    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer", "account_exists_by_email", "confirmed_user_by_email", "issue_reset_code", "check_reset_code", "revoke_user_sessions", "google_account_state", "complete_google_profile"]');
     const callers = appFiles.filter((f) => /serviceRpc\(/.test(read(f)) && f !== "src/lib/supabase/server.ts");
     const names = callers.flatMap((f) => [...read(f).matchAll(/serviceRpc\(\s*"([a-z_]+)"/g)].map((m) => `${f}:${m[1]}`));
     expect(names.sort()).toEqual([
       "src/app/actions/admin.ts:claim_first_admin",
-      "src/app/actions/auth.ts:account_exists_by_email",
+              "src/app/actions/auth.ts:account_exists_by_email",
       "src/app/actions/auth.ts:unconfirmed_user_by_email",
-      "src/app/actions/orders.ts:get_public_order",
+      "src/app/actions/google.ts:complete_google_profile",
+  "src/app/actions/orders.ts:get_public_order",
       "src/app/actions/store.ts:anonymize_customer",
       "src/app/actions/store.ts:capture_lead",
       "src/app/actions/store.ts:get_public_store",
@@ -45,7 +46,8 @@ describe("service role review (every use is enumerated)", () => {
       "src/app/api/pay/start/route.ts:prepare_gateway_checkout",
       "src/app/api/webhooks/paymob/[seller]/route.ts:get_gateway_for_webhook",
       "src/app/api/webhooks/paymob/[seller]/route.ts:record_gateway_payment",
-      "src/lib/reset-code.ts:check_reset_code",
+      "src/app/auth/callback/route.ts:google_account_state",
+  "src/lib/reset-code.ts:check_reset_code",
       "src/lib/reset-code.ts:confirmed_user_by_email",
       "src/lib/reset-code.ts:confirmed_user_by_email",
       "src/lib/reset-code.ts:issue_reset_code",
@@ -63,9 +65,9 @@ describe("service role review (every use is enumerated)", () => {
 });
 
 describe("every server action is covered by a check", () => {
-  const actionFiles = ["admin", "auth", "orders", "seller", "store", "gateways"].map((n) => `src/app/actions/${n}.ts`);
+  const actionFiles = ["admin", "auth", "orders", "seller", "store", "gateways", "google"].map((n) => `src/app/actions/${n}.ts`);
   it("each exported action authenticates, validates, or is a public entry point on the allowlist", () => {
-    const publicEntryPoints = new Set(["signUpAction", "signInAction", "requestPasswordResetAction", "resetPasswordWithCodeAction", "getPublicOrderAction", "claimAdminAction", "getPlatformSettingsAction", "signOutAction", "getSessionAction", "isAdminAction", "getPublicStoreAction", "submitStoreOrderAction", "signUpCustomerAction", "quoteStoreOrderAction", "captureLeadAction", "listOpenStoresAction", "listOpenProductsAction", "verifySignupCodeAction", "resendSignupCodeAction"]);
+    const publicEntryPoints = new Set(["signUpAction", "signInAction", "requestPasswordResetAction", "startGoogleAction", "resetPasswordWithCodeAction", "getPublicOrderAction", "claimAdminAction", "getPlatformSettingsAction", "signOutAction", "getSessionAction", "isAdminAction", "getPublicStoreAction", "submitStoreOrderAction", "signUpCustomerAction", "quoteStoreOrderAction", "captureLeadAction", "listOpenStoresAction", "listOpenProductsAction", "verifySignupCodeAction", "resendSignupCodeAction"]);
     for (const file of actionFiles) {
       const text = read(file);
       const parts = text.split(/export async function /).slice(1);

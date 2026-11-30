@@ -216,12 +216,16 @@ export async function getSessionAction(): Promise<Session | null> {
     .eq("id", user.id)
     .maybeSingle();
 
+  const isAdmin = (await readAccess(supabase)).admin;
+  const isCustomer = !seller && (await isCustomerUser(supabase, user.id));
+  // Someone who came in through Google and has not chosen merchant or customer yet has no app session.
+  if (!seller && !isCustomer && !isAdmin) return null;
   return {
     userId: user.id,
     email: user.email ?? "",
     storeName: seller?.store_name ?? "",
-    isAdmin: (await readAccess(supabase)).admin,
-    ...(!seller && (await isCustomerUser(supabase, user.id)) ? { isCustomer: true } : {}),
+    isAdmin,
+    ...(isCustomer ? { isCustomer: true } : {}),
   };
 }
 

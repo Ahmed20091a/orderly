@@ -7,6 +7,7 @@ import { useState } from "react";
 import { AuthShell } from "@/components/site/auth-shell";
 import { NameFields, joinName, nameError } from "@/components/ui/name-fields";
 import { Button } from "@/components/ui/button";
+import { GoogleButton } from "@/components/site/google-button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
 import { CodeStep } from "@/components/site/code-step";
@@ -207,6 +208,12 @@ export default function RegisterPage() {
         <Button type="submit" className="w-full" size="lg" loading={loading} disabled={cooldown.left > 0}>
           إنشاء الحساب
         </Button>
+        <div className="flex items-center gap-3 text-[12px] text-ink-mute" aria-hidden="true">
+          <span className="h-px flex-1 bg-slate-200" />
+          <span>أو</span>
+          <span className="h-px flex-1 bg-slate-200" />
+        </div>
+        <GoogleButton type="seller" mode="register" />
         <p className="text-[11.5px] leading-5 text-ink-mute">
           بإنشاء الحساب أنت موافق على استخدام المنصة لإدارة طلبات متجرك.
         </p>
