@@ -1,4 +1,10 @@
 import tls from "node:tls";
+import { randomUUID } from "node:crypto";
+
+/** Cairo wall clock with seconds, appended to every subject so Gmail shows each mail as its own conversation. */
+function stamp(d = new Date()) {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(d);
+}
 
 /**
  * Sends one plain text email through the project's SMTP relay (implicit TLS).
@@ -17,6 +23,8 @@ export function buildMessage(from: string, to: string, subject: string, body: st
     ...(replyTo && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(replyTo) ? [`Reply-To: ${replyTo}`] : []),
     `To: ${clean(to)}`,
     `Subject: =?UTF-8?B?${b64(clean(subject))}?=`,
+    `Message-ID: <${randomUUID()}@orderly-eg.vercel.app>`,
+    `X-Entity-Ref-ID: ${randomUUID()}`,
     "MIME-Version: 1.0",
   ];
   const wrap = (v: string) => (b64(v).match(/.{1,76}/g) ?? []).join("\r\n");
@@ -71,7 +79,7 @@ export async function sendMail(to: string, subject: string, body: string, env: N
       { send: `MAIL FROM:<${fromAddr}>`, expect: "250" },
       { send: `RCPT TO:<${to}>`, expect: "250" },
       { send: "DATA", expect: "354" },
-      { send: `${buildMessage(fromHeader, to, subject, body, html, env.MAIL_REPLY_TO).replace(/^\./gm, "..")}\r\n.`, expect: "250" },
+      { send: `${buildMessage(fromHeader, to, `${clean(subject)} · ${stamp()}`, body, html, env.MAIL_REPLY_TO).replace(/^\./gm, "..")}\r\n.`, expect: "250" },
       { send: "QUIT", expect: "221" },
     ];
     socket.on("data", (chunk) => {
