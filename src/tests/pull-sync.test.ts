@@ -90,6 +90,24 @@ describe("pull sync, whole cycle", () => {
     expect(b).toMatchObject({ status: "ok", created: 50, duplicate: 0 });
     expect(db.imported.size).toBe(250);
   });
+  it("201 orders in one second: 200 first, the last one on the next run", async () => {
+    const f = shopify(mkOrders(201, () => sec(7)));
+    const a = await syncShopify("s", f);
+    expect(a).toMatchObject({ status: "ok", created: 200 });
+    const b = await syncShopify("s", f);
+    expect(b).toMatchObject({ status: "ok", created: 1, duplicate: 0 });
+    expect(db.imported.size).toBe(201);
+  });
+  it("290 orders in one second (daily cap is 300) with a failure in the middle of run two: nothing lost, nothing twice after the retry", async () => {
+    const f = shopify(mkOrders(290, () => sec(9)));
+    await syncShopify("s", f);
+    db.failIngestAt = db.calls + 20;
+    const b = await syncShopify("s", f);
+    expect(b.status).toBe("error");
+    db.failIngestAt = -1;
+    for (let i = 0; i < 4; i++) await syncShopify("s", f);
+    expect(db.imported.size).toBe(290);
+  });
   it("an insert that fails in the middle stops the run and leaves the cursor where it was; the next run finishes", async () => {
     const f = shopify(mkOrders(120, sec));
     db.failIngestAt = 60;
