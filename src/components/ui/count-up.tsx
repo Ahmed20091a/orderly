@@ -2,34 +2,51 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motionReduced } from "@/lib/motion-pref";
+import { validateCountUpParams, calculateCountUpValue } from "@/lib/count-up-math";
 
-/** Counts from 0 to the value once. Shows the final value at once when the in-site motion switch is off. */
-export function CountUp({ value, format, duration = 900 }: { value: number; format: (n: number) => string; duration?: number }) {
-  const [shown, setShown] = useState(value);
-  const first = useRef(true);
+export interface CountUpProps {
+  value: number;
+  format: (n: number) => string;
+  duration?: number;
+}
+
+/** Render the final value on the server. Animate once on mount and smoothly continue when the target changes. */
+export function CountUp({ value, format, duration = 900 }: CountUpProps) {
+  const { safeValue, safeDuration } = validateCountUpParams(value, duration);
+  const [shown, setShown] = useState(safeValue);
   const [popped, setPopped] = useState(false);
+  const shownRef = useRef(safeValue);
+  const first = useRef(true);
 
   useEffect(() => {
-    const skip = motionReduced() || !Number.isFinite(value) || value <= 0;
-    if (skip || !first.current) {
-      first.current = false;
-      setShown(value);
+    let raf = 0;
+    let stopped = false;
+    const show = (n: number) => { shownRef.current = n; setShown(n); };
+    const startValue = first.current ? 0 : shownRef.current;
+    first.current = false;
+    setPopped(false);
+    const finish = () => { stopped = true; cancelAnimationFrame(raf); show(safeValue); };
+    if (motionReduced() || safeValue <= 0 || startValue === safeValue) {
+      show(safeValue);
       return;
     }
-    first.current = false;
-    let raf = 0;
+    show(startValue);
     const start = performance.now();
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setShown(Number.isInteger(value) ? Math.round(value * eased) : Math.round(value * eased * 100) / 100);
-      if (t < 1) raf = requestAnimationFrame(tick);
-      else setPopped(true);
+      if (stopped) return;
+      if (motionReduced()) { finish(); return; }
+      const progress = (now - start) / safeDuration;
+      show(calculateCountUpValue(startValue, safeValue, progress, Number.isInteger(safeValue)));
+      if (progress < 1) raf = requestAnimationFrame(tick);
+      else { show(safeValue); setPopped(true); }
     };
-    setShown(0);
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value, duration]);
+    return () => { stopped = true; cancelAnimationFrame(raf); };
+  }, [safeValue, safeDuration]);
 
-  return <span aria-label={format(value)} className={popped ? "value-pop" : undefined} onAnimationEnd={() => setPopped(false)}>{format(shown)}</span>;
+  return (
+    <span aria-label={format(safeValue)} className={popped ? "value-pop" : undefined} onAnimationEnd={() => setPopped(false)}>
+      <span aria-hidden="true">{format(shown)}</span>
+    </span>
+  );
 }
