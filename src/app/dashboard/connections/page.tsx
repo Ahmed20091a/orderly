@@ -52,7 +52,7 @@ const PLATFORMS: Info[] = [
     steps: [
       "من حسابك في EasyOrders افتح الإعدادات ثم الـ Public API ثم Webhooks ثم Create Webhook.",
       "حط العنوان اللي فوق، وبعد الإنشاء هيطلعلك سر. انسخه وحطه هنا.",
-      "الربط ده لسه تحت التجربة، ابعت طلب تجريبي وتأكد إنه وصل قبل ما تعتمد عليه.",
+      "شكل الطلب متطابق مع توثيق EasyOrders الرسمي، لكن الربط لسه ما اتجربش على متجر حقيقي. ابعت طلب تجريبي وتأكد إنه وصل قبل ما تعتمد عليه.",
     ],
   },
 ];
@@ -120,13 +120,18 @@ export default function ConnectionsPage() {
   return (
     <div className="space-y-5">
       <div>
-        {welcome ? <OnboardingSteps current={3} className="mb-4 max-w-md" /> : null}
+        {welcome ? <OnboardingSteps current={5} className="mb-4" /> : null}
         {welcome ? (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3">
             <p className="text-[13px] font-semibold text-brand-800">أهلاً بيك. اربط متجرك الأول علشان طلباتك توصل لوحدها.</p>
-            <Link href="/dashboard" className="inline-flex h-9 items-center rounded-xl border border-slate-300 bg-white px-3.5 text-[13px] font-semibold text-ink hover:bg-slate-50">
-              كمّل بعدين
-            </Link>
+            <span className="flex gap-2">
+              <Link href="/dashboard/setup" className="inline-flex h-9 items-center rounded-xl bg-brand-600 px-3.5 text-[13px] font-semibold text-white hover:bg-brand-700">
+                كمّل الإعداد
+              </Link>
+              <Link href="/dashboard" className="inline-flex h-9 items-center rounded-xl border border-slate-300 bg-white px-3.5 text-[13px] font-semibold text-ink hover:bg-slate-50">
+                كمّل بعدين
+              </Link>
+            </span>
           </div>
         ) : null}
         <h1 className="text-xl font-extrabold text-ink">ربط متجرك</h1>

@@ -1,0 +1,10 @@
+Shopify pull sync: known limits (M-02)
+
+Cursor: the last imported order timestamp (created_at). Each pull asks for orders after that timestamp.
+Burst reading: a normal pull reads 1 page of 50. If the page is full and all 50 orders share the same one-second stamp, the pull reads up to 6 pages (300 orders) so the cursor can move past the burst.
+Limit: more than 300 orders created in the same second would leave some orders behind the cursor. Daily cap is 300 orders per store per day.
+Duplicates are safe: every order carries its platform id and the database refuses a second copy.
+When a composite cursor (created_at plus order id) becomes necessary: if a store can create more than 300 orders in one second, or the daily cap is raised. Until then the simple cursor is enough.
+Skipped orders: the sync result reports only a count of rejected orders. No phone, name or address is written to logs.
+Covered by: src/tests/pull-sync.test.ts (same-stamp burst, page limit) and scripts/pull-check.mjs (database side).
+Not proven: a long-running sync against a real busy store.

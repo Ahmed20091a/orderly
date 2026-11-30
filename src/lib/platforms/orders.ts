@@ -101,8 +101,10 @@ export function parseWoo(body: unknown): ParsedOrder | null {
 }
 
 /**
- * EasyOrders: NOT verified against its official documentation (needs a real test order).
- * Accepts only the field names seen in its public integrations; anything else is refused instead of guessed.
+ * EasyOrders. Field names follow the official webhook page (public-api-docs.easy-orders.net/docs/webhooks, order created
+ * example): id, cost, shipping_cost, total_cost, full_name, phone, government, address, payment_method and
+ * cart_items[] with price, quantity and product.name. Checked against that documented example, never against a real store.
+ * Anything that does not look like it is refused instead of guessed.
  */
 export function parseEasyOrders(body: unknown): ParsedOrder | null {
   if (!isObj(body)) return null;
@@ -119,6 +121,11 @@ export function parseEasyOrders(body: unknown): ParsedOrder | null {
   const shipping = body.shipping_cost === undefined || body.shipping_cost === null ? 0 : money(body.shipping_cost);
   if (!id || shipping === null || items.length === 0) return null;
   return { externalId: id, customer: { name: str(body.full_name, 80), phone: str(body.phone), address: joinAddr(body.address, body.government) }, items, shipping, discount: 0 };
+}
+
+/** EasyOrders also posts status changes (event_type "order-status-update", no cart). They are not orders, so they are skipped, not failed. */
+export function isEasyOrdersStatusEvent(body: unknown): boolean {
+  return isObj(body) && body.event_type === "order-status-update";
 }
 
 export function parseOrder(platform: PlatformId, body: unknown): ParsedOrder | null {

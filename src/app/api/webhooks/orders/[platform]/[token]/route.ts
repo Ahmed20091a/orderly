@@ -1,5 +1,5 @@
 import { unseal } from "@/lib/gateways/seal";
-import { hmacBase64Valid, isPlatformId, parseOrder, sharedSecretValid } from "@/lib/platforms/orders";
+import { hmacBase64Valid, isEasyOrdersStatusEvent, isPlatformId, parseOrder, sharedSecretValid } from "@/lib/platforms/orders";
 import { enforceClientLimit, enforceRateLimit } from "@/lib/rate-limit";
 import { serviceRpc } from "@/lib/supabase/server";
 
@@ -44,6 +44,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ platform: stri
   }
   if (platform === "woocommerce" && req.headers.get("x-wc-webhook-topic") !== "order.created") return reply(200, { ok: true, ignored: "topic" });
   if (platform === "shopify" && req.headers.get("x-shopify-topic") !== "orders/create") return reply(200, { ok: true, ignored: "topic" });
+
+  if (platform === "easyorders" && isEasyOrdersStatusEvent(body)) return reply(200, { ok: true, ignored: "status" });
 
   const order = parseOrder(platform, body);
   if (!order) return reply(422, { ok: false });

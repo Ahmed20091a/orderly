@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { Check } from "lucide-react";
+import { OnboardingSteps } from "@/components/site/onboarding-steps";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
@@ -13,7 +13,6 @@ import { listPullAction } from "@/app/actions/platform-pull";
 import { listConnectionsAction } from "@/app/actions/platforms";
 import type { SourcePlatform } from "@/lib/source-types";
 
-const STEPS = ["المتجر", "مصدر الطلبات", "الربط", "الشحن"] as const;
 const CHOICES: { id: SourcePlatform; label: string; note: string }[] = [
   { id: "shopify", label: "Shopify", note: "متجر على شوبيفاي" },
   { id: "woocommerce", label: "WooCommerce", note: "متجر ووردبريس" },
@@ -54,11 +53,6 @@ export function SetupCard() {
     let live = true;
     getSourceStateAction().then((r) => {
       if (!live) return;
-      // a new merchant lands on the connect screen first (skippable)
-      if (r.ok && r.data === null) {
-        router.replace("/dashboard/connections?welcome=1");
-        return;
-      }
       setView(r.ok ? (r.data ?? { platform: "unset", step: 1, skipped: false, done: false }) : null);
       setReady(true);
     });
@@ -97,28 +91,7 @@ export function SetupCard() {
 
   return (
     <section className="surface space-y-4 p-4 sm:p-5" aria-label="إعداد المتجر">
-      <ol className="flex items-center gap-2 text-[12px]">
-        {STEPS.map((label, i) => {
-          const n = i + 1;
-          const state = n < step ? "done" : n === step ? "now" : "next";
-          return (
-            <li key={label} className="flex flex-1 items-center gap-2">
-              <span
-                className={cn(
-                  "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold",
-                  state === "done" && "bg-brand-600 text-white",
-                  state === "now" && "bg-brand-50 text-brand-700 ring-1 ring-brand-600",
-                  state === "next" && "bg-slate-100 text-ink-mute",
-                )}
-              >
-                {state === "done" ? <Check className="h-3.5 w-3.5" /> : n}
-              </span>
-              <span className={cn("hidden truncate sm:block", state === "now" ? "font-bold text-ink" : "text-ink-mute")}>{label}</span>
-              {n < 4 ? <span className="h-px flex-1 bg-slate-200" aria-hidden="true" /> : null}
-            </li>
-          );
-        })}
-      </ol>
+      <OnboardingSteps current={(Math.min(Math.max(step, 1), 4) + 2) as 3 | 4 | 5 | 6} />
 
       {step === 1 ? (
         <div className="space-y-3">
@@ -198,7 +171,7 @@ export function SetupCard() {
           ) : view.platform === "shopify" || view.platform === "woocommerce" || view.platform === "easyorders" ? (
             <div className="space-y-2">
               <p className="text-[13px] leading-6 text-ink-soft">اربط {chosen?.label} علشان طلباتك توصل هنا لوحدها.</p>
-              <Link href="/dashboard/connections" className="inline-flex h-9 items-center rounded-xl bg-brand-600 px-3.5 text-[13px] font-semibold text-white hover:bg-brand-700">
+              <Link href="/dashboard/connections?welcome=1" className="inline-flex h-9 items-center rounded-xl bg-brand-600 px-3.5 text-[13px] font-semibold text-white hover:bg-brand-700">
                 ربط {chosen?.label}
               </Link>
               <p className="text-[12px] text-ink-mute">{linked === true ? "الربط شغال ووصلت طلبات منه." : "لسه ما وصلش أي طلب من المنصة دي."}</p>

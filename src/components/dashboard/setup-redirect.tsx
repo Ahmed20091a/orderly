@@ -17,7 +17,7 @@ export function SetupRedirect() {
     getSourceStateAction().then((r) => {
       if (!live || !r.ok) return;
       if (r.data === null) {
-        router.replace("/dashboard/connections?welcome=1");
+        router.replace("/dashboard/setup");
         return;
       }
       if (r.data.done || r.data.skipped) return;

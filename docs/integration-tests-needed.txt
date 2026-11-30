@@ -1,0 +1,7 @@
+Integration checks that need an owner account or key. None of these have been run.
+
+1. Paymob (sandbox): needs a sandbox API key, integration id and HMAC secret. Steps: create a payment for a test order, complete it with a Paymob test card, confirm the webhook marks the order paid once, send the same callback again and confirm no second payment (duplicate_paid, unique gateway+provider_txn), send a wrong HMAC and confirm rejection, send a wrong amount and confirm it is flagged.
+2. Google sign-in: needs a real Google test account. Steps: sign in with an email that already has a password account and confirm linking follows shouldRotatePassword (the old password stops working); sign in with a new email and confirm a customer or merchant account is created in the right role.
+3. Shopify buyer data: needs the read_customers scope on the dev store. Steps: place a test order with a buyer name and phone, run sync, confirm the order lands with buyer fields; remove the scope and confirm orders still import without them.
+4. EasyOrders: needs a real store with a webhook (Public API, Webhooks). Steps: paste the Orderly link and secret, place one order, confirm it appears once; then remove the "تجريبي" badge.
+5. Admin MFA: needs an authenticator app enrolled on the admin account by its owner.

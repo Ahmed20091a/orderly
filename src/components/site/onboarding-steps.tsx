@@ -1,12 +1,12 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const STEPS = ["التسجيل", "تأكيد الحساب", "ربط المتجر"] as const;
+const STEPS = ["التسجيل", "التأكيد", "المتجر", "المصدر", "الربط", "الشحن"] as const;
 
-/** Progress for a new merchant: sign-up, account confirmation, then connecting the store. `current` is 1 to 3. */
-export function OnboardingSteps({ current, className }: { current: 1 | 2 | 3; className?: string }) {
+/** One progress bar for a new merchant, from sign-up to the last setup step. `current` is 1 to 6. */
+export function OnboardingSteps({ current, className }: { current: 1 | 2 | 3 | 4 | 5 | 6; className?: string }) {
   return (
-    <ol className={cn("flex w-full items-start", className)} aria-label="خطوات إنشاء الحساب">
+    <ol className={cn("flex w-full items-start", className)} aria-label="خطوات إنشاء الحساب وإعداد المتجر">
       {STEPS.map((label, i) => {
         const n = i + 1;
         const state = n < current ? "done" : n === current ? "now" : "next";
@@ -16,7 +16,7 @@ export function OnboardingSteps({ current, className }: { current: 1 | 2 | 3; cl
               <span className={cn("h-0.5 flex-1 rounded-full", i === 0 ? "bg-transparent" : n <= current ? "bg-brand-600" : "bg-slate-200")} aria-hidden="true" />
               <span
                 className={cn(
-                  "grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold transition",
+                  "grid h-7 w-7 shrink-0 sm:h-8 sm:w-8 place-items-center rounded-full text-[13px] font-bold transition",
                   state === "done" && "bg-brand-600 text-white",
                   state === "now" && "bg-white text-brand-700 ring-2 ring-brand-600",
                   state === "next" && "bg-slate-100 text-ink-mute ring-1 ring-slate-200",
