@@ -5,6 +5,7 @@ import { Meter } from "@/components/ui/meter";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ClipboardList, Plus, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
+import { SetupCard } from "@/components/dashboard/setup-card";
 import { StoreLinkCard } from "@/components/dashboard/store-link-card";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { OrdersTable } from "@/components/dashboard/orders-table";
@@ -67,6 +68,8 @@ export default function DashboardPage() {
           تسجيل طلب يدوي
         </Link>
       </div>
+
+      <SetupCard />
 
       <StoreLinkCard />
 

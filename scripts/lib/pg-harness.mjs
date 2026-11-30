@@ -39,6 +39,7 @@ const MIGRATIONS = [
   "0023_payment_txn_guard.sql",
   "0024_password_reset_codes.sql",
   "0025_google_profiles.sql",
+  "0026_seller_sources.sql",
 ];
 
 const migrationSql = (name) =>

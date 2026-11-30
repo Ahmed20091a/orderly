@@ -191,6 +191,18 @@ export interface Database {
         Update: Record<string, never>;
         Relationships: [];
       };
+      seller_sources: {
+        Row: { seller_id: string; platform: string; step: number; skipped: boolean; done: boolean; created_at: string; updated_at: string };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      platform_requests: {
+        Row: { id: string; seller_id: string; name: string; created_at: string };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -233,6 +245,8 @@ export interface Database {
       create_order: { Args: { p_order: Json; p_items: Json }; Returns: string };
       update_order_details: { Args: { p_order_id: string; p_order: Json; p_items: Json }; Returns: string };
       claim_first_admin: { Args: { p_user_id: string }; Returns: boolean };
+      save_source_step: { Args: { p_platform: string; p_step: number; p_skipped: boolean; p_done: boolean }; Returns: undefined };
+      request_platform: { Args: { p_name: string }; Returns: string };
       set_store: { Args: { p_slug: string; p_open: boolean }; Returns: undefined };
       review_order: { Args: { p_order_id: string; p_decision: string }; Returns: string };
       get_public_store: { Args: { p_slug: string }; Returns: Json | null };
