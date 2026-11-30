@@ -1,5 +1,8 @@
+import { IS_DEMO } from "@/lib/config";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
+import { BotDebug } from "./bot-debug";
+import { MascotSwitch } from "./mascot-switch";
 import { Logo } from "./navbar";
 import { ThemeToggle } from "./theme-toggle";
 import { cn } from "@/lib/utils";
@@ -27,6 +30,7 @@ export function AuthShell({
 }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
+      <BotDebug />
       <div className="flex flex-col px-5 py-6 sm:px-10 lg:px-16">
         <div className="flex items-center justify-between">
           <Link href="/" aria-label="Orderly">
@@ -35,7 +39,7 @@ export function AuthShell({
           <ThemeToggle />
         </div>
 
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
+        <div className="auth-form mx-auto flex w-full max-w-sm flex-1 flex-col justify-center pt-10 pb-24 lg:pb-10">
           {audience ? (
             <div role="tablist" aria-label="نوع الحساب" className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-[13px] font-bold">
               {(
@@ -68,25 +72,31 @@ export function AuthShell({
         <p className="text-center text-[11.5px] text-ink-mute">Orderly، إدارة طلبات المتاجر من مكان واحد</p>
       </div>
 
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#121614] px-14 py-8 text-white lg:flex" aria-hidden="false">
-        <p className="text-[12.5px] text-white/50">نظام لإدارة طلبات متجرك من أول رسالة لحد التسليم</p>
-        <div>
-          <span className="text-5xl font-extrabold leading-none text-brand-500/50" aria-hidden>
-            &ldquo;
-          </span>
-          <h2 className="mt-3 max-w-lg text-[27px] font-bold leading-[1.75] text-white">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0e1311] px-14 py-8 text-white lg:flex">
+        <div className="auth-grid pointer-events-none absolute inset-0" aria-hidden />
+        <span className="auth-orb auth-orb-a pointer-events-none absolute -top-24 -start-20 h-96 w-96 rounded-full" aria-hidden />
+        <span className="auth-orb auth-orb-b pointer-events-none absolute -bottom-32 -end-24 h-[26rem] w-[26rem] rounded-full" aria-hidden />
+        <span className="auth-shape auth-shape-a pointer-events-none absolute start-[12%] top-[22%] h-6 w-6 rounded-md border border-brand-400/40" aria-hidden />
+        <span className="auth-shape auth-shape-b pointer-events-none absolute end-[14%] top-[34%] h-4 w-4 rounded-full border border-brand-300/40" aria-hidden />
+        <span className="auth-shape auth-shape-c pointer-events-none absolute start-[20%] top-[58%] h-5 w-5 rotate-45 border border-brand-400/30" aria-hidden />
+        <p className="auth-rise relative z-10 text-[12.5px] text-white/60">نظام لإدارة طلبات متجرك من أول رسالة لحد التسليم</p>
+        <div className="absolute inset-x-0 top-14 bottom-[270px] z-0">
+          <MascotSwitch />
+        </div>
+        <div className="relative z-10 mt-auto">
+          <h2 className="auth-rise-2 max-w-lg text-[23px] font-bold leading-[1.7] text-white">
             الطلب اللي ما اتسجلش ما بيتشحنش. هنا كل طلب له مكان وحالة وصاحب.
           </h2>
-          <ul className="mt-8 space-y-3.5">
+          <ul className="auth-rise-3 mt-5 space-y-2.5">
             {(points ?? defaultPoints).map((point) => (
-              <li key={point} className="flex items-start gap-3 text-[13.5px] leading-6 text-white/70">
+              <li key={point} className="flex items-start gap-3 text-[13px] leading-6 text-white/70">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
                 {point}
               </li>
             ))}
           </ul>
+          {IS_DEMO ? <p className="mt-4 text-[12px] text-white/60">الحسابات والبيانات محفوظة في المتصفح ده فقط حاليًا.</p> : null}
         </div>
-        <p className="text-[12px] text-white/40">الحسابات والبيانات محفوظة في المتصفح ده فقط حاليًا.</p>
       </aside>
     </div>
   );

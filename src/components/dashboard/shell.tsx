@@ -7,7 +7,6 @@ import {
   ClipboardList,
   LayoutDashboard,
   LogOut,
-  Plus,
   Settings,
   ShieldCheck,
   Store,
@@ -29,8 +28,7 @@ import type { Session } from "@/lib/types";
 const nav = [
   { href: "/dashboard", label: "نظرة عامة", icon: LayoutDashboard },
   { href: "/dashboard/orders", label: "الطلبات", icon: ClipboardList },
-  { href: "/dashboard/orders/new", label: "طلب جديد", icon: Plus },
-  { href: "/dashboard/store", label: "المتجر والمنتجات", icon: Store },
+    { href: "/dashboard/store", label: "المتجر والمنتجات", icon: Store },
   { href: "/dashboard/offers", label: "الشحن والعروض", icon: Tag },
   { href: "/dashboard/gateways", label: "بوابات الدفع", icon: CreditCard },
   { href: "/dashboard/leads", label: "سلات متروكة", icon: ShoppingCart },
@@ -147,7 +145,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         {/* Main */}
         <div className="min-w-0 flex-1">
-          <header className="print:hidden sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-sand-50/90 px-4 backdrop-blur sm:px-6">
+          <header className="print:hidden sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-sand-50 px-4 sm:px-6">
             <div className="flex items-center gap-2 lg:hidden">
               <button
                 type="button"
@@ -165,10 +163,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Link href="/dashboard/orders/new">
-                <Button size="sm">
-                  <Plus className="h-4 w-4" />
-                  طلب جديد
+              <Link href="/dashboard/store">
+                <Button size="sm" variant="outline">
+                  <Store className="h-4 w-4" />
+                  رابط المتجر
                 </Button>
               </Link>
             </div>

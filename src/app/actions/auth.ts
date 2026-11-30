@@ -1,5 +1,6 @@
 "use server";
 
+import { canonicalEmail } from "@/lib/email-canon";
 import { revalidatePath } from "next/cache";
 import {
   forgotPasswordSchema,
@@ -8,6 +9,13 @@ import {
   updatePasswordSchema,
 } from "@/lib/validation";
 import { supabaseServer } from "@/lib/supabase/server";
+import { hashCode, newCode, pepperAvailable, sessionIdFromToken } from "@/lib/admin-code";
+import { mailerConfigured, sendMail } from "@/lib/mailer";
+import { z } from "zod";
+import { beginEmailSignup, confirmWithCode, sendSignupCode } from "@/lib/signup-code";
+import { codeMail } from "@/lib/email-templates";
+import { notifyOwnerSignup } from "@/lib/owner-notify";
+import { serviceRpc } from "@/lib/supabase/server";
 import { enforceClientLimit, enforceRateLimit, tooMany } from "@/lib/rate-limit";
 import type { AdminAccess, Result, Session } from "@/lib/types";
 
@@ -52,47 +60,57 @@ export async function signUpAction(input: unknown): Promise<Result<Session>> {
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
 
-  const limited = await limitSensitive("signup", parsed.data.email, 5, 3, 60 * 60 * 1000);
+  const burst = await enforceClientLimit("signup-burst", 3, 10 * 1000);
+  if (!burst.ok) return tooMany(burst);
+  const limited = await limitSensitive("signup", canonicalEmail(parsed.data.email), 20, 10, 60 * 60 * 1000);
   if (!limited.ok) return tooMany(limited);
 
-  const supabase = await supabaseServer();
   const { email, password, storeName, ownerName, phone } = parsed.data;
-
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    // Read by the handle_new_user trigger, which creates the seller row.
-    options: {
-      data: { store_name: storeName, owner_name: ownerName, phone },
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/auth/confirm`,
-    },
-  });
-  if (error) return { ok: false, error: translate(error.message) };
-  if (!data.user) return { ok: false, error: "تعذر إنشاء الحساب" };
-
-  // The seller row is created inside the database by the handle_new_user trigger,
-  // from the three profile fields above. If that insert fails the signup itself
-  // fails, so no account exists without a seller row. Nothing here needs the
-  // service role.
-
-  if (!data.session) {
-    return {
-      ok: true,
-      data: {
-        userId: data.user.id,
-        email,
-        storeName,
-        isAdmin: false,
-        pendingConfirmation: true,
-      },
-    };
-  }
-
-  revalidatePath("/dashboard");
-  return { ok: true, data: { userId: data.user.id, email, storeName, isAdmin: false } };
+  // The profile fields are read by the handle_new_user trigger, which creates the seller row.
+  const started = await beginEmailSignup(email, password, { store_name: storeName, owner_name: ownerName, phone });
+  if (!started.ok) return { ok: false, error: started.error };
+  await notifyOwnerSignup(storeName).catch(() => undefined);
+  return {
+    ok: true,
+    data: { userId: started.userId, email, storeName, isAdmin: false, pendingConfirmation: true, codeSent: true },
+  };
 }
 
-export async function signInAction(email: string, password: string): Promise<Result<Session>> {
+const codeInputSchema = z.object({
+  email: loginSchema.shape.email,
+  password: z.string().min(1).max(200),
+  code: z.string().trim().regex(/^\d{6}$/, "اكتب الكود المكوّن من 6 أرقام"),
+  audience: z.enum(["seller", "customer"]),
+});
+
+/** Confirms the account with the emailed code, then signs the person in. */
+export async function verifySignupCodeAction(input: unknown): Promise<Result<Session>> {
+  const parsed = codeInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  const byClient = await enforceClientLimit("signup-verify", 30, 60 * 60 * 1000);
+  if (!byClient.ok) return tooMany(byClient);
+  const byEmail = await enforceRateLimit("signup-verify-acct", parsed.data.email.toLowerCase(), 30, 60 * 60 * 1000);
+  if (!byEmail.ok) return tooMany(byEmail);
+  const confirmed = await confirmWithCode(parsed.data.email, parsed.data.code);
+  if (!confirmed.ok) return { ok: false, error: confirmed.error };
+  return signInAction(parsed.data.email, parsed.data.password, parsed.data.audience);
+}
+
+/** Sends a new code to an unconfirmed address. The answer is the same whether or not such an account exists. */
+export async function resendSignupCodeAction(input: unknown): Promise<Result<null>> {
+  const parsed = z.object({ email: loginSchema.shape.email }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  const byClient = await enforceClientLimit("signup-resend", 30, 60 * 60 * 1000);
+  if (!byClient.ok) return tooMany(byClient);
+  const pending = await serviceRpc("unconfirmed_user_by_email", { p_email: parsed.data.email });
+  if (typeof pending.data === "string") {
+    const sent = await sendSignupCode(pending.data, parsed.data.email);
+    if (!sent.ok) return { ok: false, error: sent.error };
+  }
+  return { ok: true, data: null };
+}
+
+export async function signInAction(email: string, password: string, audience?: string): Promise<Result<Session>> {
   const parsed = loginSchema.safeParse({ email, password });
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
 
@@ -111,6 +129,17 @@ export async function signInAction(email: string, password: string): Promise<Res
 
   const isAdmin = (await readAccess(supabase)).admin;
   const isCustomer = !seller && (await isCustomerUser(supabase, data.user.id));
+
+  // Customer and merchant accounts are separate: each sign-in page admits only its own kind.
+  // The mismatch is only revealed after the right password, then the session is dropped.
+  if (audience === "customer" && !isCustomer) {
+    await supabase.auth.signOut();
+    return { ok: false, error: "ده حساب تاجر. سجّل دخولك من صفحة دخول التاجر." };
+  }
+  if (audience !== "customer" && isCustomer) {
+    await supabase.auth.signOut();
+    return { ok: false, error: "ده حساب عميل. سجّل دخولك من صفحة دخول العميل." };
+  }
 
   return {
     ok: true,
@@ -144,10 +173,17 @@ export async function requestPasswordResetAction(email: string): Promise<Result<
   return { ok: true, data: null };
 }
 
-export async function updatePasswordAction(password: string): Promise<Result<null>> {
+export async function updatePasswordAction(password: string, code?: string): Promise<Result<null>> {
   const parsed = updatePasswordSchema.safeParse({ password });
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const supabase = await supabaseServer();
+  if (code) {
+    // The reset link carries a one-time code that only works in the browser that asked for it.
+    const exchanged = await supabase.auth.exchangeCodeForSession(code);
+    if (exchanged.error) {
+      return { ok: false, error: "رابط الاسترجاع غير صالح أو انتهت صلاحيته. افتحه من نفس المتصفح اللي طلبت منه، أو اطلب رابط جديد." };
+    }
+  }
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return { ok: false, error: translate(error.message) };
   return { ok: true, data: null };
@@ -186,10 +222,75 @@ export async function isAdminAction(): Promise<AdminAccess> {
   const access = await readAccess(supabase);
   if (!access.admin) return { admin: false, mfa: "ok" };
   if (access.aal === "aal2") return { admin: true, mfa: "ok" };
+  // the emailed code is always available; an authenticator is an optional alternative
+  return { admin: true, mfa: "required" };
+}
 
-  const { data: factors } = await supabase.auth.mfa.listFactors();
-  const verified = (factors?.totp ?? []).filter((factor) => factor.status === "verified");
-  return { admin: true, mfa: verified.length === 0 ? "enroll" : "required" };
+const CODE_ERRORS: Record<string, string> = {
+  too_soon: "استنى حوالي دقيقة قبل ما تطلب كود جديد",
+  too_many: "طلبت كودات كتير، جرب بعد ساعة",
+};
+
+/** Emails a one-time code to the signed-in admin for the current login session. */
+export async function sendAdminCodeAction(): Promise<Result<null>> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user || !user.email) return { ok: false, error: "يجب تسجيل الدخول" };
+  const access = await readAccess(supabase);
+  if (!access.admin) return { ok: false, error: "غير مسموح" };
+  if (!pepperAvailable() || !mailerConfigured()) return { ok: false, error: "إرسال كود البريد لسه مش مفعّل على الخادم" };
+  const byClient = await enforceClientLimit("admin-code-send", 10, 60 * 60 * 1000);
+  if (!byClient.ok) return tooMany(byClient);
+  const byAccount = await enforceRateLimit("admin-code-send-acct", user.id, 6, 60 * 60 * 1000);
+  if (!byAccount.ok) return tooMany(byAccount);
+
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const sid = sessionIdFromToken(session?.access_token);
+  if (!sid) return { ok: false, error: "سجل دخول من جديد" };
+  const code = newCode();
+  const hash = hashCode(code, user.id, sid, process.env.ADMIN_CODE_PEPPER as string);
+  const { data, error } = await supabase.rpc("admin_issue_email_code", { p_hash: hash });
+  if (error) return { ok: false, error: "تعذر إرسال الكود" };
+  if (data !== "ok") return { ok: false, error: CODE_ERRORS[String(data)] ?? "تعذر إرسال الكود" };
+  const mail = codeMail(code, "admin");
+  const sent = await sendMail(user.email, mail.subject, mail.text, process.env, mail.html);
+  if (!sent) return { ok: false, error: "تعذر إرسال البريد، جرب تاني بعد شوية" };
+  return { ok: true, data: null };
+}
+
+export async function verifyAdminCodeAction(input: string): Promise<Result<null>> {
+  const code = typeof input === "string" ? input.trim() : "";
+  if (!/^\d{6}$/.test(code)) return { ok: false, error: "اكتب الكود المكوّن من 6 أرقام" };
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+  const access = await readAccess(supabase);
+  if (!access.admin) return { ok: false, error: "غير مسموح" };
+  if (!pepperAvailable()) return { ok: false, error: "التحقق بالبريد لسه مش مفعّل على الخادم" };
+  const byClient = await enforceClientLimit("admin-code-verify", 20, 60 * 60 * 1000);
+  if (!byClient.ok) return tooMany(byClient);
+  const byAccount = await enforceRateLimit("admin-code-verify-acct", user.id, 15, 60 * 60 * 1000);
+  if (!byAccount.ok) return tooMany(byAccount);
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const sid = sessionIdFromToken(session?.access_token);
+  if (!sid) return { ok: false, error: "سجل دخول من جديد" };
+  const { data, error } = await supabase.rpc("admin_verify_email_code", {
+    p_hash: hashCode(code, user.id, sid, process.env.ADMIN_CODE_PEPPER as string),
+  });
+  if (error) return { ok: false, error: "تعذر التحقق" };
+  if (data === "ok") return { ok: true, data: null };
+  if (data === "expired") return { ok: false, error: "الكود انتهت صلاحيته، اطلب كود جديد" };
+  if (data === "locked") return { ok: false, error: "محاولات كتير، اطلب كود جديد" };
+  if (data === "no_code") return { ok: false, error: "اطلب كود الأول" };
+  return { ok: false, error: "الكود غير صحيح" };
 }
 
 export async function resendConfirmationAction(email: string): Promise<Result<null>> {

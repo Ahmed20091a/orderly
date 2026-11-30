@@ -1,4 +1,4 @@
-const hits = new Map<string, { n: number; reset: number }>();
+import { enforceClientLimit } from "@/lib/rate-limit";
 
 export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
@@ -11,18 +11,10 @@ export function sameOrigin(req: Request): boolean {
   }
 }
 
-export function limited(req: Request, scope: string, max: number, windowMs = 60_000): boolean {
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-  const id = `${scope}:${ip}`;
-  const now = Date.now();
-  const cur = hits.get(id);
-  if (!cur || cur.reset < now) {
-    if (hits.size > 5000) hits.clear();
-    hits.set(id, { n: 1, reset: now + windowMs });
-    return false;
-  }
-  cur.n += 1;
-  return cur.n > max;
+/** Shared limit kept in the database, so every server instance counts the same requests. */
+export async function limited(_req: Request, scope: string, max: number, windowMs = 60_000): Promise<boolean> {
+  const result = await enforceClientLimit(scope, max, windowMs);
+  return !result.ok;
 }
 
 export const json = (body: unknown, status = 200) =>

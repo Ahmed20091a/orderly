@@ -94,6 +94,13 @@
   main tbody > tr {
     animation: fade-up 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
+  .stagger > * {
+    animation: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .stagger > *:nth-child(2) { animation-delay: 0.06s; }
+  .stagger > *:nth-child(3) { animation-delay: 0.12s; }
+  .stagger > *:nth-child(4) { animation-delay: 0.18s; }
+  .stagger > *:nth-child(n + 5) { animation-delay: 0.24s; }
   main ul > li:nth-child(2), main tbody > tr:nth-child(2) { animation-delay: 0.04s; }
   main ul > li:nth-child(3), main tbody > tr:nth-child(3) { animation-delay: 0.08s; }
   main ul > li:nth-child(4), main tbody > tr:nth-child(4) { animation-delay: 0.12s; }
@@ -119,6 +126,7 @@ html.dark .bg-white\/50,
 html.dark .bg-white\/70 { background-color: rgba(17, 28, 34, 0.7); }
 html.dark .bg-sand-50\/60 { background-color: rgba(10, 18, 21, 0.6); }
 html.dark .bg-sand-50\/90 { background-color: rgba(10, 18, 21, 0.9); }
+html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.14); }
 html.dark .bg-slate-50\/70 { background-color: rgba(21, 34, 41, 0.7); }
 html.dark .bg-white\/85,
 html.dark .bg-sand-50\/85 { background-color: rgba(10, 18, 21, 0.85); }
@@ -130,9 +138,9 @@ html.dark .surface { background-color: #111c22; border-color: #1f313a; box-shado
 html.dark .surface-muted { background-color: rgba(17, 28, 34, 0.6); border-color: #1f313a; }
 html.dark .text-ink { color: #e6efec; }
 html.dark .text-ink-soft { color: #b4c4c0; }
-html.dark .text-ink-mute { color: #8a9e99; }
-html.dark .text-slate-400 { color: #7d9190; }
-html.dark .text-slate-500 { color: #8fa2a0; }
+html.dark .text-ink-mute { color: #9db0ab; }
+html.dark .text-slate-400 { color: #93a7a3; }
+html.dark .text-slate-500 { color: #9db0ab; }
 html.dark .text-slate-600 { color: #a8b9b6; }
 html.dark .text-slate-700 { color: #c0cfcc; }
 html.dark [class*="border-slate-"],
@@ -144,6 +152,7 @@ html.dark textarea,
 html.dark select { background-color: #0f1a1f; color: #e6efec; border-color: #2a3f49; }
 html.dark input::placeholder,
 html.dark textarea::placeholder { color: #6d827e; }
+html.dark .hover\:bg-sand-50\/60:hover { background-color: rgba(23, 38, 44, 0.7); }
 html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-white:hover { background-color: #17262c; }
 html.dark .scroll-thin::-webkit-scrollbar-thumb { background: #2a3f49; }
@@ -155,6 +164,9 @@ html.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14); }
 html.dark .bg-violet-50 { background-color: rgba(139, 92, 246, 0.16); }
 html.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.14); }
 html.dark .bg-brand-50 { background-color: rgba(18, 184, 134, 0.14); }
+html.dark .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, 0.18); }
+html.dark .hover\:bg-brand-50:hover { background-color: rgba(18, 184, 134, 0.2); }
+html.dark .hover\:bg-slate-100:hover { background-color: #1f323b; }
 html.dark .bg-brand-100 { background-color: rgba(18, 184, 134, 0.22); }
 html.dark .text-sky-700 { color: #7dd3fc; }
 html.dark .text-indigo-700 { color: #a5b4fc; }
@@ -186,3 +198,77 @@ html.dark .bg-white\/90 { background-color: rgba(17, 28, 34, 0.9); }
 html.dark .text-amber-600 { color: #fbbf24; }
 html.dark .text-emerald-600,
 html.dark .text-emerald-700 { color: #6ee7bd; }
+
+/* In-site reduce-motion switch. Off by default, independent of the OS setting. */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Soft color pools drawn as gradients. A blur filter on a large element is repainted on every frame on weak devices. */
+.glow-light { background: radial-gradient(closest-side, rgba(167, 243, 208, 0.55), rgba(167, 243, 208, 0)); }
+.glow-dark { background: radial-gradient(closest-side, rgba(13, 150, 104, 0.32), rgba(13, 150, 104, 0)); }
+html.dark .glow-light { opacity: 0.25; }
+
+/* Auth page robot: float, blink, look around, wave, pulsing core and antenna rings, twinkling dots. */
+.bot-float { animation: bot-float 4.2s ease-in-out infinite; }
+.bot-shadow { transform-box: fill-box; transform-origin: center; animation: bot-shadow 4.2s ease-in-out infinite; }
+.bot-eyes { transform-box: fill-box; transform-origin: center; animation: bot-blink 5s infinite; }
+.bot-look { animation: bot-look 7s ease-in-out infinite; translate: var(--lx, 0px) var(--ly, 0px); transition: translate 0.25s ease-out; }
+.bot-wave { transform-box: fill-box; transform-origin: 50% 92%; animation: bot-wave 2.6s ease-in-out infinite; }
+.bot-arm-left { transform-box: fill-box; transform-origin: center; animation: bot-nod 4.2s ease-in-out infinite; }
+.bot-antenna { animation: bot-pulse 2s ease-in-out infinite; }
+.bot-core { transform-box: fill-box; transform-origin: center; animation: bot-core 1.8s ease-in-out infinite; }
+.bot-ring { transform-box: fill-box; transform-origin: center; opacity: 0; animation: bot-ring 3s ease-out infinite; }
+.bot-ring2 { animation-delay: 1.5s; }
+.bot-halo { transform-box: fill-box; transform-origin: center; animation: bot-halo 6s ease-in-out infinite; }
+.bot-twinkle { animation: bot-twinkle 3s ease-in-out infinite; }
+.bot-d2 { animation-delay: 0.7s; }
+.bot-d3 { animation-delay: 1.4s; }
+.bot-d4 { animation-delay: 2.1s; }
+.bot-smile { transform-box: fill-box; transform-origin: center; animation: bot-smile 6s ease-in-out infinite; }
+@keyframes bot-float { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-9px) rotate(1deg); } }
+@keyframes bot-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.35; } 50% { transform: scaleX(0.82); opacity: 0.2; } }
+@keyframes bot-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.08); } }
+@keyframes bot-look { 0%, 20%, 100% { transform: translateX(0); } 30%, 45% { transform: translateX(-5px); } 60%, 75% { transform: translateX(5px); } }
+@keyframes bot-wave { 0%, 50%, 100% { transform: rotate(0deg); } 8% { transform: rotate(-32deg); } 18% { transform: rotate(12deg); } 28% { transform: rotate(-30deg); } 38% { transform: rotate(10deg); } 46% { transform: rotate(-12deg); } }
+@keyframes bot-nod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+@keyframes bot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes bot-core { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.25); opacity: 1; } }
+@keyframes bot-ring { 0% { transform: scale(0.35); opacity: 0.7; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes bot-halo { 0%, 100% { transform: scale(0.96); } 50% { transform: scale(1.04); } }
+@keyframes bot-twinkle { 0%, 100% { opacity: 0.2; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-6px); } }
+@keyframes bot-smile { 0%, 80%, 100% { transform: scaleX(1); } 88% { transform: scaleX(1.25); } }
+.bot-excited .bot-float { animation-duration: 0.9s; }
+.bot-excited .bot-wave { animation-duration: 0.9s; }
+.bot-excited .bot-core { animation-duration: 0.5s; }
+.auth-grid { background-image: linear-gradient(rgba(94, 234, 212, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(94, 234, 212, 0.05) 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(ellipse at 50% 40%, #000 20%, transparent 75%); animation: auth-grid 22s linear infinite; }
+.auth-orb-a { background: radial-gradient(closest-side, rgba(19, 189, 133, 0.28), rgba(19, 189, 133, 0)); animation: auth-drift 14s ease-in-out infinite; }
+.auth-orb-b { background: radial-gradient(closest-side, rgba(56, 189, 248, 0.16), rgba(56, 189, 248, 0)); animation: auth-drift 18s ease-in-out -6s infinite reverse; }
+.auth-shape { animation: auth-spin 16s linear infinite; }
+.auth-shape-b { animation: auth-bob 7s ease-in-out infinite; }
+.auth-shape-c { animation: auth-bob 9s ease-in-out -3s infinite; }
+.auth-form { animation: auth-rise 0.6s ease-out both; }
+.auth-form form > *, .auth-form > h1, .auth-form > p { animation: auth-rise 0.55s ease-out both; }
+.auth-form form > *:nth-child(1) { animation-delay: 0.1s; }
+.auth-form form > *:nth-child(2) { animation-delay: 0.18s; }
+.auth-form form > *:nth-child(3) { animation-delay: 0.26s; }
+.auth-form form > *:nth-child(4) { animation-delay: 0.34s; }
+.auth-form form > *:nth-child(5) { animation-delay: 0.42s; }
+.auth-form input:focus { box-shadow: 0 0 0 4px rgba(19, 189, 133, 0.18); transition: box-shadow 0.2s ease; }
+@keyframes auth-grid { to { background-position: 44px 44px, 44px 44px; } }
+@keyframes auth-drift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(40px, 30px) scale(1.12); } }
+@keyframes auth-spin { to { transform: rotate(360deg) translateY(-8px); } }
+@keyframes auth-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-22px); } }
+.auth-rise { animation: auth-rise 0.7s ease-out both; }
+.auth-rise-2 { animation: auth-rise 0.7s ease-out 0.12s both; }
+.auth-rise-3 { animation: auth-rise 0.7s ease-out 0.24s both; }
+@keyframes auth-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .bot-float, .bot-shadow, .bot-eyes, .bot-look, .bot-wave, .bot-arm-left, .bot-antenna, .bot-core, .bot-ring, .bot-halo, .bot-twinkle, .bot-smile, .auth-rise, .auth-rise-2, .auth-rise-3, .auth-grid, .auth-orb-a, .auth-orb-b, .auth-shape, .auth-form, .auth-form form > *, .auth-form > h1, .auth-form > p { animation: none; }
+}

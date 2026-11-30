@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogOut, Package } from "lucide-react";
+import { LogOut, Package, Store } from "lucide-react";
 import { Logo } from "@/components/site/navbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,19 @@ export default function CustomerOrdersPage() {
     };
   }, [api, router]);
 
+  const [confirming, setConfirming] = useState(false);
+  const [confirmEmail, setConfirmEmail] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  async function deleteAccount() {
+    setDeleteError("");
+    const r = await api.deleteCustomerAccount(confirmEmail);
+    if (!r.ok) {
+      setDeleteError(r.error);
+      return;
+    }
+    router.replace("/account/login");
+  }
+
   async function signOut() {
     await api.signOut();
     router.replace("/account/login");
@@ -61,10 +74,15 @@ export default function CustomerOrdersPage() {
           <Link href="/" aria-label="Orderly">
             <Logo />
           </Link>
-          <Button variant="ghost" size="sm" onClick={signOut}>
-            <LogOut className="h-4 w-4" />
-            خروج
-          </Button>
+          <div className="flex items-center gap-1">
+            <Link href="/stores" className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink">
+              المتاجر
+            </Link>
+            <Button variant="ghost" size="sm" onClick={signOut}>
+              <LogOut className="h-4 w-4" />
+              خروج
+            </Button>
+          </div>
         </header>
         <h1 className="mt-6 text-xl font-extrabold text-ink">طلباتي</h1>
         <p className="mt-1 text-[12.5px] text-ink-mute" dir="ltr">
@@ -80,7 +98,12 @@ export default function CustomerOrdersPage() {
               <Package className="h-6 w-6" />
             </span>
             <p className="mt-3 text-[15px] font-bold text-ink">لسه مفيش طلبات</p>
-            <p className="mt-1 text-[13px] text-ink-mute">الطلبات اللي تبعتها وانت مسجل دخول هتظهر هنا.</p>
+            <p className="mt-1 text-[13px] text-ink-mute">الطلبات اللي تبعتها وانت مسجل دخول هتظهر هنا مع حالتها ورابط التتبع.</p>
+            <Link href="/stores" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-[13.5px] font-bold text-white hover:bg-brand-700">
+              <Store className="h-4 w-4" />
+              تصفّح المتاجر
+            </Link>
+            <p className="mt-3 text-[12px] text-ink-mute">معاك رابط متجر؟ افتحه وهتلاقي نفسك مسجل دخول جاهز تطلب.</p>
           </div>
         ) : (
           <ul className="mt-4 space-y-3">
@@ -112,6 +135,40 @@ export default function CustomerOrdersPage() {
             ))}
           </ul>
         )}
+        <section className="mt-10 rounded-xl border border-slate-200 p-4">
+          <h2 className="text-[13.5px] font-extrabold text-ink">حذف الحساب</h2>
+          <p className="mt-1 text-[12.5px] leading-6 text-ink-mute">
+            هنمسح اسمك ورقمك وعنوانك من طلباتك القديمة وهنقفل الحساب. الطلبات نفسها بتفضل عند المتاجر من غير بياناتك. مش بيترجع.
+          </p>
+          {confirming ? (
+            <div className="mt-3 space-y-2">
+              <label htmlFor="del-email" className="block text-[12.5px] font-semibold text-ink">
+                اكتب بريدك الإلكتروني للتأكيد
+              </label>
+              <input
+                id="del-email"
+                type="email"
+                dir="ltr"
+                value={confirmEmail}
+                onChange={(e) => setConfirmEmail(e.target.value)}
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[13px]"
+              />
+              {deleteError ? <p className="text-[12.5px] text-rose-600" role="alert">{deleteError}</p> : null}
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setConfirming(false)}>
+                  رجوع
+                </Button>
+                <Button size="sm" onClick={deleteAccount}>
+                  احذف حسابي نهائيًا
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button className="mt-3" variant="outline" size="sm" onClick={() => setConfirming(true)}>
+              حذف حسابي
+            </Button>
+          )}
+        </section>
       </div>
     </div>
   );

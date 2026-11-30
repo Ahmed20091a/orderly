@@ -31,7 +31,7 @@ export default function ResetPasswordPage() {
       return;
     }
     setLoading(true);
-    const result = await api.updatePassword(password);
+    const result = await api.updatePassword(password, new URLSearchParams(window.location.search).get("code") ?? undefined);
     setLoading(false);
     if (!result.ok) {
       setError(result.error);

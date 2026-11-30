@@ -1,0 +1,60 @@
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { noticeMail } from "@/lib/email-templates";
+import { mailerConfigured, sendMail } from "@/lib/mailer";
+
+const cairoTime = (d = new Date()) =>
+  new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }).format(d);
+
+/**
+ * Tells the owner a store signed up. Only the store name and the time are sent.
+ * Two global caps keep a bot flood from spamming the inbox or using up the mail quota.
+ */
+export async function notifyOwnerSignup(storeName: string | null): Promise<void> {
+  const to = process.env.OWNER_NOTIFY_EMAIL;
+  if (!to || !mailerConfigured()) return;
+  const hourly = await enforceRateLimit("signup-notify", "all", 10, 60 * 60 * 1000);
+  if (!hourly.ok) return;
+  const daily = await enforceRateLimit("signup-notify-day", "all", 40, 24 * 60 * 60 * 1000);
+  if (!daily.ok) return;
+  if (storeName === null) {
+    const mail = noticeMail("حساب عميل جديد على Orderly", [["النوع", "حساب عميل"], ["الوقت", cairoTime()]]);
+    await sendMail(to, mail.subject, mail.text, process.env, mail.html);
+    return;
+  }
+  const name = storeName.replace(/[\r\n]+/g, " ").slice(0, 80);
+  const mail = noticeMail("تسجيل جديد على Orderly", [["المتجر", name], ["الوقت", cairoTime()]]);
+  await sendMail(to, mail.subject, mail.text, process.env, mail.html);
+}
+
+type Digest = {
+  new_sellers: number; new_customers: number; orders: number; orders_value: number;
+  payments_paid: number; payment_problems: number; total_sellers: number; total_orders: number;
+};
+
+export function digestMail(d: Digest) {
+  return noticeMail(
+    "ملخص Orderly لآخر 24 ساعة",
+    [
+      ["تسجيلات تجار جديدة", String(d.new_sellers)],
+      ["حسابات عملاء جديدة", String(d.new_customers)],
+      ["طلبات جديدة", `${d.orders} (${d.orders_value} جنيه)`],
+      ["مدفوعات ناجحة", String(d.payments_paid)],
+      ["مشاكل دفع", String(d.payment_problems)],
+      ["الإجمالي", `${d.total_sellers} تاجر، ${d.total_orders} طلب`],
+    ],
+    "أخطاء التشغيل التفصيلية موجودة في Vercel، قسم Logs.",
+  );
+}
+
+export function digestText(d: Digest): string {
+  return [
+    "ملخص Orderly لآخر 24 ساعة",
+    `تسجيلات تجار جديدة: ${d.new_sellers}`,
+    `حسابات عملاء جديدة: ${d.new_customers}`,
+    `طلبات جديدة: ${d.orders} (بقيمة ${d.orders_value} جنيه)`,
+    `مدفوعات ناجحة: ${d.payments_paid}`,
+    `مشاكل دفع (فشل أو مبلغ غير مطابق): ${d.payment_problems}`,
+    `الإجمالي: ${d.total_sellers} تاجر، ${d.total_orders} طلب`,
+    "أخطاء التشغيل التفصيلية موجودة في Vercel، قسم Logs.",
+  ].join("\n");
+}

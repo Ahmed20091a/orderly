@@ -1,0 +1,28 @@
+"use client";
+
+import Link from "next/link";
+import { Logo } from "@/components/site/navbar";
+import { Marketplace } from "@/components/site/marketplace";
+
+export default function StoresPage() {
+  return (
+    <div className="min-h-screen bg-sand-50">
+      <div className="mx-auto max-w-5xl px-4 py-8">
+        <header className="flex items-center justify-between">
+          <Link href="/" aria-label="Orderly">
+            <Logo />
+          </Link>
+          <Link href="/account/orders" className="text-[12.5px] font-semibold text-ink-soft hover:text-ink">
+            حسابي
+          </Link>
+        </header>
+        <h1 className="mt-8 text-2xl font-extrabold text-ink">المتاجر والمنتجات</h1>
+        <p className="mt-1 text-[13px] text-ink-mute">اختار متجر، حدد منتجاتك وابعت الطلب. المتجر بيراجعه ويرد عليك.</p>
+
+        <div className="mt-6">
+          <Marketplace />
+        </div>
+      </div>
+    </div>
+  );
+}

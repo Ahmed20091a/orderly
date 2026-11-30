@@ -7,6 +7,8 @@ import { AuthShell } from "@/components/site/auth-shell";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
+import { CodeStep } from "@/components/site/code-step";
+import { safeNext } from "@/lib/safe-next";
 
 export default function CustomerLoginPage() {
   const api = useApi();
@@ -15,18 +17,25 @@ export default function CustomerLoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState<"form" | "code">("form");
+  const [autoSend, setAutoSend] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
     setLoading(true);
-    const result = await api.signIn(email, password);
+    const result = await api.signIn(email, password, "customer");
     setLoading(false);
     if (!result.ok) {
+      if (result.error.includes("تفعّل بريدك")) {
+        setAutoSend(true);
+        setStep("code");
+        return;
+      }
       setError(result.error);
       return;
     }
-    router.push(result.data.isCustomer ? "/account/orders" : result.data.isAdmin ? "/admin" : "/dashboard");
+    router.push(result.data.isCustomer ? (safeNext(window.location.search) ?? "/account/orders") : result.data.isAdmin ? "/admin" : "/dashboard");
   }
 
   return (
@@ -43,6 +52,19 @@ export default function CustomerLoginPage() {
         </p>
       }
     >
+      {step === "code" ? (
+        <CodeStep
+          email={email.trim()}
+          password={password}
+          audience="customer"
+          autoSend={autoSend}
+          onDone={(s) => router.push(safeNext(window.location.search) ?? "/account/orders")}
+          onChangeEmail={() => {
+            setStep("form");
+            setError("");
+          }}
+        />
+      ) : (
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div>
           <Label htmlFor="email" required>
@@ -61,6 +83,7 @@ export default function CustomerLoginPage() {
           دخول
         </Button>
       </form>
+      )}
     </AuthShell>
   );
 }

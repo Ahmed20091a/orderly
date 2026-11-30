@@ -21,16 +21,33 @@ const MIGRATIONS = [
   "0005_round3_hardening.sql",
   "0006_round4_audit_nonempty.sql",
   "0007_storefront_customers.sql",
+  "0008_store_pricing_leads.sql",
+  "0009_pgcrypto_search_path.sql",
+  "0010_gateways.sql",
+  "0011_admin_email_code.sql",
+  "0012_daily_digest.sql",
+  "0013_support_number.sql",
+  "0014_open_stores.sql",
+  "0015_open_stores_ready.sql",
+  "0016_signup_codes.sql",
+  "0017_one_account_per_email.sql",
+  "0018_open_products.sql",
+  "0019_commerce_safety.sql",
+  "0020_review_fixes.sql",
 ];
 
 const migrationSql = (name) =>
   readFileSync(new URL(`../../supabase/migrations/${name}`, import.meta.url), "utf8");
 
 const AUTH_STUBS = `
+  -- the hosted database keeps pgcrypto in the extensions schema; mirror that layout
+  create schema if not exists extensions;
+  create extension if not exists pgcrypto schema extensions;
   create schema if not exists auth;
   create table if not exists auth.users (
     id uuid primary key,
     email text,
+    email_confirmed_at timestamptz,
     raw_user_meta_data jsonb default '{}'::jsonb
   );
   create unique index if not exists users_email_unique on auth.users (lower(email));
@@ -96,6 +113,7 @@ export async function freshDb(migrations = MIGRATIONS) {
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
   await admin.query(`create database ${name} template template0 encoding 'UTF8' lc_collate 'C' lc_ctype 'C'`);
+  await admin.query(`alter database ${name} set search_path = "$user", public, extensions`);
   await admin.end();
   const url = adminUrl.replace(/\/[^/]*$/, `/${name}`);
   const owner = new pg.Client({ connectionString: url });
@@ -116,7 +134,7 @@ export async function actAs(client, who) {
   await client.query("reset role");
   if (who.role === "owner") return;
   await client.query(`set role ${who.role}`);
-  const claims = who.sub ? { sub: who.sub, role: who.role, aal: who.aal ?? "aal1" } : { role: who.role };
+  const claims = who.sub ? { sub: who.sub, role: who.role, aal: who.aal ?? "aal1", ...(who.session ? { session_id: who.session } : {}) } : { role: who.role };
   await client.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify(claims)]);
 }
 

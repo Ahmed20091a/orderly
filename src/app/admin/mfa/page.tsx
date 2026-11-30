@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
+import { sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { IS_DEMO } from "@/lib/config";
 
@@ -16,11 +17,43 @@ export default function AdminMfaPage() {
   const [mode, setMode] = useState<Mode>("verify");
   const [qr, setQr] = useState("");
   const [secret, setSecret] = useState("");
+  const [copied, setCopied] = useState(false);
   const [factorId, setFactorId] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
+  const [method, setMethod] = useState<"email" | "app">("email");
+  const [sent, setSent] = useState(false);
+  const [info, setInfo] = useState("");
+
+  async function sendCode() {
+    setError("");
+    setInfo("");
+    setLoading(true);
+    const r = await sendAdminCodeAction();
+    setLoading(false);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    setSent(true);
+    setInfo("بعتنا كود لبريدك. ممكن يتأخر دقيقة، راجع الـ Spam كمان.");
+  }
+
+  async function verifyEmailCode(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    setLoading(true);
+    const r = await verifyAdminCodeAction(code);
+    setLoading(false);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    router.replace("/admin");
+    router.refresh();
+  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -117,11 +150,23 @@ export default function AdminMfaPage() {
                 <img
                   alt="QR code"
                   className="mx-auto w-44 rounded-xl border border-slate-200 bg-white p-2"
-                  src={`data:image/svg+xml;utf8,${encodeURIComponent(qr)}`}
+                  src={qr.startsWith("data:image/") ? qr : `data:image/svg+xml;utf8,${encodeURIComponent(qr)}`}
                 />
-                <p className="break-all rounded-lg bg-sand-50 px-2 py-1.5 text-[10.5px] text-ink-mute" dir="ltr">
-                  {secret}
-                </p>
+                <div className="rounded-lg bg-sand-50 px-3 py-2">
+                  <p className="text-[11px] text-ink-mute">لو مش قادر تمسح الكود، اكتب المفتاح ده يدوي في التطبيق:</p>
+                  <p className="mt-1 select-all break-all font-mono text-[13px] font-bold leading-6 tracking-wide text-ink" dir="ltr">
+                    {secret}
+                  </p>
+                  <button
+                    type="button"
+                    className="mt-1 text-[12px] font-semibold text-brand-600 underline"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(secret).then(() => setCopied(true));
+                    }}
+                  >
+                    {copied ? "تم النسخ" : "نسخ المفتاح"}
+                  </button>
+                </div>
               </>
             ) : (
               <Button className="w-full" loading={loading} onClick={startEnroll}>
@@ -153,6 +198,41 @@ export default function AdminMfaPage() {
               <FieldError>{error}</FieldError>
             )}
           </div>
+        ) : method === "email" ? (
+          <div className="mt-5 space-y-3">
+            <p className="text-[12.5px] leading-6 text-ink-soft">هنبعتلك كود من 6 أرقام على بريد حساب الإدارة. الكود صالح 10 دقايق ويتستخدم مرة واحدة.</p>
+            <Button className="w-full" loading={loading} variant={sent ? "outline" : "primary"} onClick={sendCode}>
+              {sent ? "ابعت كود جديد" : "ابعت الكود لبريدي"}
+            </Button>
+            <form onSubmit={verifyEmailCode} className="space-y-3">
+              <div>
+                <Label htmlFor="emailcode" required>
+                  الكود اللي وصلك
+                </Label>
+                <Input
+                  id="emailcode"
+                  dir="ltr"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  placeholder="123456"
+                />
+              </div>
+              {info ? <p className="text-[11.5px] text-ink-mute">{info}</p> : null}
+              <FieldError>{error}</FieldError>
+              <Button type="submit" className="w-full" loading={loading}>
+                تأكيد الدخول
+              </Button>
+            </form>
+            <button type="button" className="block w-full text-center text-[11.5px] text-ink-mute hover:text-ink" onClick={() => { setMethod("app"); setError(""); setCode(""); }}>
+              استخدام تطبيق المصادقة بدل البريد
+            </button>
+            <Link href="/admin/login" className="block text-center text-[11.5px] text-ink-mute hover:text-ink">
+              استخدام حساب تاني
+            </Link>
+          </div>
         ) : (
           <form onSubmit={verify} className="mt-5 space-y-3">
             <div>
@@ -172,9 +252,9 @@ export default function AdminMfaPage() {
             <Button type="submit" className="w-full" loading={loading}>
               تأكيد الدخول
             </Button>
-            <Link href="/admin/login" className="block text-center text-[11.5px] text-ink-mute hover:text-ink">
-              استخدام حساب تاني
-            </Link>
+            <button type="button" className="block w-full text-center text-[11.5px] text-ink-mute hover:text-ink" onClick={() => { setMethod("email"); setError(""); setCode(""); }}>
+              الرجوع لكود البريد
+            </button>
           </form>
         )}
       </div>

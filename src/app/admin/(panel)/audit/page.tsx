@@ -69,7 +69,7 @@ export default function AdminAuditPage() {
                   {entry.actorEmail}
                 </p>
                 {entry.details ? (
-                  <p className="mt-1 break-all text-[11px] text-ink-mute/80" dir="ltr">
+                  <p className="mt-1 break-all text-[11px] text-ink-mute" dir="ltr">
                     {JSON.stringify(entry.details)}
                   </p>
                 ) : null}

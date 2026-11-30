@@ -4,7 +4,8 @@ import "./globals.css";
 import { ApiProvider } from "@/lib/api";
 import { ToastProvider } from "@/components/ui/toast";
 import { cookies } from "next/headers";
-import { THEME_COOKIE, parseTheme } from "@/lib/theme";
+import { MOTION_COOKIE, THEME_COOKIE, parseReduceMotion, parseTheme } from "@/lib/theme";
+import { JsonLd } from "@/components/site/json-ld";
 import { SupportWhatsapp } from "@/components/site/support-whatsapp";
 
 const cairo = Cairo({
@@ -18,17 +19,62 @@ const cairo = Cairo({
 // nonce and a strict CSP would block it.
 export const dynamic = "force-dynamic";
 
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://orderly.app";
+const DESCRIPTION =
+  "Orderly برنامج لإدارة الطلبات وفتح متجر أونلاين مجاني في مصر: سجّل طلبات واتساب وفيسبوك وإنستجرام، تابع الدفع عند الاستلام والتوصيل، وابعت للعميل رابط تتبع بدون حساب. ابدأ مجانًا.";
+
 export const metadata: Metadata = {
-  title: "Orderly",
-  description:
-    "Orderly منصة عربية لتسجيل طلبات البائعين على السوشيال ميديا، متابعة حالتها، ورابط تتبع للعميل بدون حساب. ابدأ مجانًا.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://orderly.app"),
+  title: { default: "Orderly | برنامج إدارة الطلبات وفتح متجر أونلاين في مصر", template: "%s | Orderly" },
+  description: DESCRIPTION,
+  applicationName: "Orderly",
+  keywords: [
+    "فتح متجر أونلاين",
+    "افتح متجر إلكتروني مجاني",
+    "البيع أونلاين في مصر",
+    "برنامج إدارة الطلبات",
+    "برنامج إدارة طلبات واتساب",
+    "تتبع الشحن",
+    "الدفع عند الاستلام",
+    "تجار فيسبوك وإنستجرام",
+    "متجر على السوشيال ميديا",
+    "حساب ربح المتجر",
+    "online store Egypt",
+    "sell online Egypt",
+    "order management system",
+    "WhatsApp order management",
+    "order tracking",
+    "cash on delivery Egypt",
+  ],
+  metadataBase: new URL(SITE),
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true },
   openGraph: {
-    title: "Orderly",
-    description: "سجّل طلباتك، حدّث حالتها، وابعت للعميل رابط يتابع منه طلبه.",
+    title: "Orderly | برنامج إدارة الطلبات وفتح متجر أونلاين في مصر",
+    description: DESCRIPTION,
     type: "website",
     locale: "ar_EG",
+    siteName: "Orderly",
+    url: "/",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Orderly" }],
   },
+  twitter: { card: "summary_large_image", title: "Orderly", description: DESCRIPTION, images: ["/og.png"] },
+};
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", name: "Orderly", url: SITE, logo: `${SITE}/icon.svg` },
+    { "@type": "WebSite", name: "Orderly", url: SITE, inLanguage: "ar" },
+    {
+      "@type": "SoftwareApplication",
+      name: "Orderly",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      inLanguage: "ar",
+      description: DESCRIPTION,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "EGP" },
+    },
+  ],
 };
 
 export const viewport: Viewport = {
@@ -38,10 +84,13 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const jar = await cookies();
+  const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
+  const reduceMotion = parseReduceMotion(jar.get(MOTION_COOKIE)?.value);
   return (
-    <html lang="ar" dir="rtl" className={`${cairo.variable}${theme === "dark" ? " dark" : ""}`} suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className={`${cairo.variable}${theme === "dark" ? " dark" : ""}${reduceMotion ? " reduce-motion" : ""}`} suppressHydrationWarning>
       <body className="font-sans">
+        <JsonLd data={structuredData} />
         <ApiProvider>
           <ToastProvider>{children}</ToastProvider>
           <SupportWhatsapp />

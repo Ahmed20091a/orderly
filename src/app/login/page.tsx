@@ -7,6 +7,7 @@ import { AuthShell } from "@/components/site/auth-shell";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
+import { CodeStep } from "@/components/site/code-step";
 import { IS_DEMO } from "@/lib/config";
 
 export default function LoginPage() {
@@ -16,6 +17,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState<"form" | "code">("form");
+  const [autoSend, setAutoSend] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -24,6 +27,11 @@ export default function LoginPage() {
     const result = await api.signIn(email, password);
     setLoading(false);
     if (!result.ok) {
+      if (result.error.includes("تفعّل بريدك")) {
+        setAutoSend(true);
+        setStep("code");
+        return;
+      }
       setError(result.error);
       return;
     }
@@ -51,6 +59,19 @@ export default function LoginPage() {
         </div>
       }
     >
+      {step === "code" ? (
+        <CodeStep
+          email={email.trim()}
+          password={password}
+          audience="seller"
+          autoSend={autoSend}
+          onDone={(s) => router.push(s.isAdmin ? "/admin" : "/dashboard")}
+          onChangeEmail={() => {
+            setStep("form");
+            setError("");
+          }}
+        />
+      ) : (
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div>
           <Label htmlFor="email" required>
@@ -87,6 +108,7 @@ export default function LoginPage() {
           دخول
         </Button>
       </form>
+      )}
 
       {IS_DEMO ? (
         <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[12px] leading-6 text-ink-soft">

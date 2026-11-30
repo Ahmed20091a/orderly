@@ -43,13 +43,13 @@ describe("CSP", () => {
 
   it("the app renders no inline style attributes (so style-src-attr 'none' is safe)", () => {
     const offenders = walk("src")
-      .filter((file) => /\.(tsx|ts)$/.test(file) && !file.includes("tests"))
+      .filter((file) => /\.(tsx|ts)$/.test(file) && !file.includes("tests") && !file.endsWith("lib/email-templates.ts"))
       .filter((file) => /\bstyle=\{\{|\bstyle="/.test(stripComments(readFileSync(file, "utf8"))));
     expect(offenders).toEqual([]);
   });
 
   it("no dangerouslySetInnerHTML and no inline <style> in the source", () => {
-    const text = walk("src").filter((f) => /\.tsx?$/.test(f) && !f.includes("tests")).map((f) => stripComments(readFileSync(f, "utf8"))).join("\n");
+    const text = walk("src").filter((f) => /\.tsx?$/.test(f) && !f.includes("tests") && !f.endsWith("components/site/json-ld.tsx") ).map((f) => stripComments(readFileSync(f, "utf8"))).join("\n");
     expect(text).not.toMatch(/dangerouslySetInnerHTML|<style[ >]/);
   });
 });

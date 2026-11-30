@@ -11,7 +11,7 @@ const cfg = sanitizeConfig({
   fees: { القاهرة: 40 },
   freeAbove: 1000,
   qtyOffer: { minQty: 3, percent: 10 },
-  coupons: [{ code: "save10", kind: "percent", value: 10, minSubtotal: 300, active: true }],
+  coupons: [{ code: "save10", kind: "percent", value: 10, minSubtotal: 300, active: true, maxUses: 0, perPhone: 0, expiresAt: "" }],
 });
 
 describe("pricing", () => {
@@ -42,7 +42,7 @@ describe("pricing", () => {
     expect(computeQuote({ lines: [{ price: 400, quantity: 1 }], governorate: null, couponCode: "NOPE", config: cfg }).couponState).toBe("invalid");
   });
   it("a fixed coupon can never push the total below zero", () => {
-    const c = sanitizeConfig({ defaultFee: 0, coupons: [{ code: "BIG", kind: "fixed", value: 5000, minSubtotal: 0, active: true }] });
+    const c = sanitizeConfig({ defaultFee: 0, coupons: [{ code: "BIG", kind: "fixed", value: 5000, minSubtotal: 0, active: true, maxUses: 0, perPhone: 0, expiresAt: "" }] });
     const q = computeQuote({ lines: [{ price: 100, quantity: 1 }], governorate: null, couponCode: "BIG", config: c });
     expect(q.total).toBe(0);
     expect(q.discount).toBe(100);
@@ -56,9 +56,9 @@ describe("pricing", () => {
       defaultFee: -5,
       fees: { نيويورك: 10, القاهرة: 99999999 },
       coupons: [
-        { code: "a", kind: "percent", value: 10, minSubtotal: 0, active: true },
-        { code: "OK_1", kind: "percent", value: 500, minSubtotal: 0, active: true },
-        { code: "OK_1", kind: "fixed", value: 5, minSubtotal: 0, active: true },
+        { code: "a", kind: "percent", value: 10, minSubtotal: 0, active: true, maxUses: 0, perPhone: 0, expiresAt: "" },
+        { code: "OK_1", kind: "percent", value: 500, minSubtotal: 0, active: true, maxUses: 0, perPhone: 0, expiresAt: "" },
+        { code: "OK_1", kind: "fixed", value: 5, minSubtotal: 0, active: true, maxUses: 0, perPhone: 0, expiresAt: "" },
       ],
       payOptions: ["cash", "bitcoin" as never],
     });

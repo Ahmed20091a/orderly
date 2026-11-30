@@ -1,24 +1,8 @@
-node_modules/
-.next/
-out/
-dist/
-build/
-coverage/
-
-# أسرار
+node_modules
+.next
+out
 .env
-.env.*
-!.env.example
-*.pem
-*.key
-*.p12
-.sealkey
-.vault/
-.vercel/
-
-# نظام التشغيل والمحرر
+.env.local
+*.tsbuildinfo
+next-env.d.ts
 .DS_Store
-Thumbs.db
-*.log
-.idea/
-.vscode/

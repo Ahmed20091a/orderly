@@ -70,7 +70,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-sand-50">
-      <div className="mx-auto flex w-full max-w-7xl">
+      <div className="flex w-full">
         <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-ink px-4 py-6 lg:flex">
           <div className="flex items-center gap-2">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-brand-300">
@@ -78,7 +78,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </span>
             <div>
               <p className="text-[14px] font-extrabold text-white">Orderly Admin</p>
-              <p className="text-[10.5px] text-white/50">لوحة إدارة المنصة</p>
+              <p className="text-[10.5px] text-white/60">لوحة إدارة المنصة</p>
             </div>
           </div>
 
@@ -110,7 +110,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 البيانات محفوظة في المتصفح ده فقط حاليًا.
               </p>
             ) : null}
-            <p className="truncate px-1 text-[11px] text-white/40" dir="ltr">
+            <p className="truncate px-1 text-[11px] text-white/60" dir="ltr">
               {session?.email}
             </p>
             <button
@@ -125,7 +125,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-sand-50/90 px-4 backdrop-blur sm:px-6">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-sand-50 px-4 sm:px-6">
             <div className="flex items-center gap-2 lg:hidden">
               <button
                 type="button"
@@ -174,7 +174,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </div>
           ) : null}
 
-          <main className="px-4 py-6 sm:px-6 lg:py-8">{children}</main>
+          <main className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
         </div>
       </div>
     </div>

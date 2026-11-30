@@ -1,6 +1,7 @@
 /**
  * Content-Security-Policy builder (used by middleware, tested in unit tests).
  *
+ * connect-src allows blob: so the 3D viewer can read its own embedded textures. Nothing external.
  * Production: no 'unsafe-inline' and no 'unsafe-eval' anywhere.
  *   script-src  nonce + 'strict-dynamic'
  *   style-src   'self' + the per-request nonce (covers <style> elements)
@@ -19,7 +20,7 @@ export function buildCsp(nonce: string, isDev: boolean): string {
     isDev ? "style-src-attr 'unsafe-inline'" : "style-src-attr 'none'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co",
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",

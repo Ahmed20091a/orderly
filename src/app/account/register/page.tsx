@@ -1,5 +1,6 @@
 "use client";
 
+import { completeEmail, emailProblem } from "@/lib/email-check";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -8,6 +9,9 @@ import { NameFields, joinName, nameError } from "@/components/ui/name-fields";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
+import { CodeStep } from "@/components/site/code-step";
+import { safeNext } from "@/lib/safe-next";
+import { useCooldown } from "@/lib/use-cooldown";
 import { customerRegisterSchema, fieldErrors } from "@/lib/validation";
 
 export default function CustomerRegisterPage() {
@@ -18,12 +22,29 @@ export default function CustomerRegisterPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState<"form" | "code">("form");
+  const [autoSend, setAutoSend] = useState(false);
+  const cooldown = useCooldown();
+
+  function checkEmail(raw: string) {
+    const value = completeEmail(raw);
+    if (!value) return;
+    if (value !== raw) setForm((prev) => ({ ...prev, email: value }));
+    const problem = emailProblem(value);
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (problem) next.email = problem;
+      else delete next.email;
+      return next;
+    });
+  }
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
+    if (completeEmail(form.email) !== form.email) setForm((prev) => ({ ...prev, email: completeEmail(prev.email) }));
     const nameIssue = nameError(form.firstName, form.lastName);
-    const parsed = customerRegisterSchema.safeParse({ ...form, name: joinName(form.firstName, form.lastName) });
+    const parsed = customerRegisterSchema.safeParse({ ...form, email: completeEmail(form.email), name: joinName(form.firstName, form.lastName) });
     if (nameIssue) {
       setErrors({ ...(parsed.success ? {} : fieldErrors(parsed.error)), name: nameIssue });
       return;
@@ -38,17 +59,23 @@ export default function CustomerRegisterPage() {
     setLoading(false);
     if (!result.ok) {
       setError(result.error);
+      cooldown.fromError(result.error);
       return;
     }
     if (result.data.pendingConfirmation && result.data.confirmToken) {
       router.push(`/confirm-email?sent=1&token=${result.data.confirmToken}&customer=1`);
       return;
     }
+    if (result.data.codeSent) {
+      setAutoSend(false);
+      setStep("code");
+      return;
+    }
     if (result.data.pendingConfirmation) {
       setNotice("بعتنالك رسالة على بريدك، فعّل الحساب وبعدين سجل دخول.");
       return;
     }
-    router.push("/account/orders");
+    router.push(safeNext(window.location.search) ?? "/account/orders");
   }
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value });
@@ -66,6 +93,16 @@ export default function CustomerRegisterPage() {
         </p>
       }
     >
+      {step === "code" ? (
+        <CodeStep
+          email={form.email.trim()}
+          password={form.password}
+          audience="customer"
+          autoSend={autoSend}
+          onDone={() => router.push(safeNext(window.location.search) ?? "/account/orders")}
+          onChangeEmail={() => setStep("form")}
+        />
+      ) : (
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <NameFields idPrefix="cname" first={form.firstName} last={form.lastName} onFirst={(v) => setForm((p) => ({ ...p, firstName: v }))} onLast={(v) => setForm((p) => ({ ...p, lastName: v }))} error={errors.name} />
         <div>
@@ -79,7 +116,7 @@ export default function CustomerRegisterPage() {
           <Label htmlFor="email" required>
             البريد الإلكتروني
           </Label>
-          <Input id="email" type="email" dir="ltr" autoComplete="email" value={form.email} onChange={set("email")} />
+          <Input id="email" type="email" dir="ltr" autoComplete="email" value={form.email} onChange={set("email")} onBlur={() => checkEmail(form.email)} />
           <FieldError>{errors.email}</FieldError>
         </div>
         <div>
@@ -89,12 +126,13 @@ export default function CustomerRegisterPage() {
           <PasswordInput id="password" autoComplete="new-password" value={form.password} onChange={set("password")} />
           <FieldError>{errors.password}</FieldError>
         </div>
-        <FieldError>{error}</FieldError>
+        <FieldError>{cooldown.left > 0 ? `محاولات كثيرة، جرب تاني بعد ${cooldown.left} ثانية` : error}</FieldError>
         {notice ? <p role="status" className="rounded-xl bg-brand-50 p-3 text-[13px] text-brand-800">{notice}</p> : null}
-        <Button type="submit" className="w-full" size="lg" loading={loading}>
+        <Button type="submit" className="w-full" size="lg" loading={loading} disabled={cooldown.left > 0}>
           إنشاء الحساب
         </Button>
       </form>
+      )}
     </AuthShell>
   );
 }

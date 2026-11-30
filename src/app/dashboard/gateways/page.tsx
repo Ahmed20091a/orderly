@@ -146,6 +146,11 @@ export default function GatewaysPage() {
                   </div>
                 ))}
               </div>
+              <ol className="list-decimal space-y-1 pr-5 text-[12.5px] leading-6 text-ink-soft">
+                {info.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
               <p className="flex items-center gap-1.5 text-[12px] text-ink-mute">
                 <Lock className="h-3.5 w-3.5" />
                 المفاتيح السرية بتتشفر على الخادم ومبتظهرش في المتصفح بعد الحفظ.
@@ -159,7 +164,7 @@ export default function GatewaysPage() {
                   {state.enabled ? "إيقاف" : "تفعيل في المتجر"}
                 </Button>
                 <a href={info.docs} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-700 hover:underline">
-                  توثيق {info.label}
+                  توثيق {info.label} (اختياري، ممكن مايفتحش من بعض الشبكات)
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>

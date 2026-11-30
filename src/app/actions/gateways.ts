@@ -1,0 +1,91 @@
+"use server";
+
+import { supabaseServer } from "@/lib/supabase/server";
+import { enforceRateLimit, tooMany } from "@/lib/rate-limit";
+import { sanitizeConfig } from "@/lib/pricing";
+import { EMPTY_GATEWAY, GATEWAY_IDS, GATEWAYS, isGatewayId, type GatewayId, type GatewayMode, type GatewayState } from "@/lib/gateways/catalog";
+import type { Json } from "@/lib/supabase/types";
+import type { Result } from "@/lib/types";
+
+const NOT_READY = "الدفع الإلكتروني المتاح دلوقتي هو Paymob بس";
+const LOGIN = "يجب تسجيل الدخول";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function owner() {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return { supabase: supabase as any, user };
+}
+
+export async function getGatewaysAction(): Promise<Result<Record<GatewayId, GatewayState>>> {
+  const { supabase, user } = await owner();
+  if (!user) return { ok: false, error: LOGIN };
+  const { data, error } = await supabase.from("seller_gateways").select("gateway, enabled, mode, fields").eq("seller_id", user.id);
+  if (error) return { ok: false, error: "تعذر تحميل بيانات الربط" };
+  const out = {} as Record<GatewayId, GatewayState>;
+  for (const id of GATEWAY_IDS) out[id] = { ...EMPTY_GATEWAY };
+  for (const row of (data ?? []) as { gateway: string; enabled: boolean; mode: GatewayMode; fields: Record<string, string> }[]) {
+    if (isGatewayId(row.gateway)) out[row.gateway] = { enabled: row.enabled, mode: row.mode, fields: row.fields ?? {}, hasSecret: true };
+  }
+  return { ok: true, data: out };
+}
+
+export async function saveGatewayAction(
+  id: GatewayId,
+  input: { mode: GatewayMode; fields: Record<string, string>; sealed?: string },
+): Promise<Result<null>> {
+  if (id !== "paymob") return { ok: false, error: NOT_READY };
+  const { supabase, user } = await owner();
+  if (!user) return { ok: false, error: LOGIN };
+  const limited = await enforceRateLimit("gateway-save", user.id, 20, 60 * 60 * 1000);
+  if (!limited.ok) return tooMany(limited);
+  const fields: Record<string, string> = {};
+  for (const f of GATEWAYS[id].fields.filter((x) => !x.secret)) {
+    const v = typeof input?.fields?.[f.key] === "string" ? input.fields[f.key].trim() : "";
+    if (!f.pattern.test(v)) return { ok: false, error: `قيمة غير صالحة: ${f.label}` };
+    fields[f.key] = v;
+  }
+  const mode: GatewayMode = input?.mode === "live" ? "live" : "test";
+  const sealed = typeof input?.sealed === "string" ? input.sealed : "";
+  const existing = await supabase.from("seller_gateways").select("gateway").eq("seller_id", user.id).eq("gateway", id).maybeSingle();
+  if (existing.error) return { ok: false, error: "تعذر الحفظ" };
+  if (!existing.data) {
+    if (!sealed) return { ok: false, error: "أدخل مفاتيح البوابة الأول" };
+    const ins = await supabase.from("seller_gateways").insert({ seller_id: user.id, gateway: id, mode, fields, sealed });
+    if (ins.error) return { ok: false, error: "تعذر الحفظ" };
+    return { ok: true, data: null };
+  }
+  const patch: Record<string, unknown> = { mode, fields };
+  if (sealed) patch.sealed = sealed;
+  const upd = await supabase.from("seller_gateways").update(patch).eq("seller_id", user.id).eq("gateway", id);
+  if (upd.error) return { ok: false, error: "تعذر الحفظ" };
+  // a changed key or mode turns the gateway off in the database, so the store page stops offering it too
+  await syncPayOption(supabase, user.id, id);
+  return { ok: true, data: null };
+}
+
+async function syncPayOption(supabase: any, userId: string, id: GatewayId) {
+  const g = await supabase.from("seller_gateways").select("enabled").eq("seller_id", userId).eq("gateway", id).maybeSingle();
+  const enabled = Boolean(g.data?.enabled);
+  const cur = await supabase.from("store_configs").select("config").eq("seller_id", userId).maybeSingle();
+  const cfg = sanitizeConfig((cur.data?.config ?? {}) as never);
+  const rest = cfg.payOptions.filter((o) => o !== id);
+  const next = { ...cfg, payOptions: enabled ? [...rest, id] : rest };
+  await supabase.from("store_configs").upsert({ seller_id: userId, config: next as unknown as Json }, { onConflict: "seller_id" });
+}
+
+export async function setGatewayEnabledAction(id: GatewayId, enabled: boolean): Promise<Result<null>> {
+  if (id !== "paymob") return { ok: false, error: NOT_READY };
+  const { supabase, user } = await owner();
+  if (!user) return { ok: false, error: LOGIN };
+  const limited = await enforceRateLimit("gateway-toggle", user.id, 30, 60 * 60 * 1000);
+  if (!limited.ok) return tooMany(limited);
+  const found = await supabase.from("seller_gateways").select("gateway").eq("seller_id", user.id).eq("gateway", id).maybeSingle();
+  if (!found.data) return { ok: false, error: "احفظ مفاتيح البوابة الأول" };
+  const upd = await supabase.from("seller_gateways").update({ enabled: Boolean(enabled) }).eq("seller_id", user.id).eq("gateway", id);
+  if (upd.error) return { ok: false, error: "تعذر التحديث" };
+  await syncPayOption(supabase, user.id, id);
+  return { ok: true, data: null };
+}

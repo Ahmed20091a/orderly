@@ -1,0 +1,27 @@
+import { NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
+import { serviceRpc } from "@/lib/supabase/server";
+import { sendMail } from "@/lib/mailer";
+import { digestMail } from "@/lib/owner-notify";
+
+export const dynamic = "force-dynamic";
+
+function authorized(header: string | null) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !header) return false;
+  const a = Buffer.from(header);
+  const b = Buffer.from(`Bearer ${secret}`);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Called once a day by the platform scheduler. Emails the owner the daily numbers. */
+export async function GET(request: Request) {
+  if (!authorized(request.headers.get("authorization"))) return new NextResponse(null, { status: 401 });
+  const to = process.env.OWNER_NOTIFY_EMAIL;
+  if (!to) return NextResponse.json({ ok: false }, { status: 503 });
+  const { data, error } = await serviceRpc("daily_digest", {});
+  if (error || !data) return NextResponse.json({ ok: false }, { status: 500 });
+  const mail = digestMail(data as never);
+  const sent = await sendMail(to, "ملخص Orderly اليومي", mail.text, process.env, mail.html);
+  return NextResponse.json({ ok: sent }, { status: sent ? 200 : 502 });
+}

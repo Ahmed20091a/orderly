@@ -1,0 +1,64 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+// Field order is fixed by Paymob for the transaction callback signature.
+const ORDER = [
+  "amount_cents",
+  "created_at",
+  "currency",
+  "error_occured",
+  "has_parent_transaction",
+  "id",
+  "integration_id",
+  "is_3d_secure",
+  "is_auth",
+  "is_capture",
+  "is_refunded",
+  "is_standalone_payment",
+  "is_voided",
+  "order.id",
+  "owner",
+  "pending",
+  "source_data.pan",
+  "source_data.sub_type",
+  "source_data.type",
+  "success",
+] as const;
+
+function pick(obj: Record<string, unknown>, path: string): string {
+  let cur: unknown = obj;
+  for (const part of path.split(".")) {
+    if (!cur || typeof cur !== "object") return "";
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur === null || cur === undefined ? "" : String(cur);
+}
+
+export function paymobHmac(obj: Record<string, unknown>, secret: string): string {
+  return createHmac("sha512", secret).update(ORDER.map((k) => pick(obj, k)).join("")).digest("hex");
+}
+
+export function paymobHmacValid(obj: Record<string, unknown>, given: string, secret: string): boolean {
+  if (!/^[0-9a-f]{128}$/i.test(given)) return false;
+  const a = Buffer.from(paymobHmac(obj, secret), "hex");
+  const b = Buffer.from(given.toLowerCase(), "hex");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export interface PaymobResult {
+  success: boolean;
+  refPrefix: string;
+  txn: string;
+  amountCents: number;
+  integrationId: string;
+}
+
+/** Reads the fields the app needs, after the signature has been checked. */
+export function readPaymobTransaction(obj: Record<string, unknown>): PaymobResult | null {
+  const order = obj.order && typeof obj.order === "object" ? (obj.order as Record<string, unknown>) : {};
+  const ref = typeof order.merchant_order_id === "string" ? order.merchant_order_id : "";
+  const amount = Number(obj.amount_cents);
+  const txn = pick(obj, "id");
+  if (!/^[0-9a-f]{32}$/.test(ref) || !txn || !Number.isInteger(amount) || amount < 0) return null;
+  const clean = obj.success === true && obj.pending === false && obj.error_occured === false && obj.is_refunded !== true && obj.is_voided !== true && obj.currency === "EGP";
+  return { success: clean, refPrefix: ref, txn, amountCents: amount, integrationId: pick(obj, "integration_id") };
+}

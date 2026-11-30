@@ -16,6 +16,8 @@ export interface GatewayInfo {
   summary: string;
   flow: string;
   docs: string;
+  /** What the merchant does, so the external documentation is optional. */
+  steps: string[];
   fields: GatewayField[];
 }
 
@@ -28,10 +30,17 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
     summary: "بطاقات ومحافظ إلكترونية عبر صفحة دفع Paymob الموحدة",
     flow: "العميل يتحول لصفحة Paymob ويرجع لصفحة تتبع الطلب",
     docs: "https://developers.paymob.com/paymob-docs/intention-apis/create-intention",
+    steps: [
+      "اعمل حساب تاجر على Paymob وفعّل وضع التجربة (Test).",
+      "من لوحة Paymob انسخ المفتاح العام والمفتاح السري ورقم الربط (Integration ID) ومفتاح HMAC.",
+      "الصقهم هنا واحفظ، وبعدين فعّل البوابة في المتجر.",
+      "في Paymob ضيف رابط الإشعارات (Webhook) بتاع متجرك عشان حالة الدفع تتحدث لوحدها.",
+    ],
     fields: [
       { key: "publicKey", label: "المفتاح العام (Public key)", hint: "من لوحة Paymob، قسم المطورين", pattern: /^[A-Za-z0-9_-]{10,200}$/, secret: false },
       { key: "integrationId", label: "رقم الربط (Integration ID)", hint: "رقم واحد أو أكثر مفصولين بفاصلة", pattern: /^\d{1,10}(,\d{1,10}){0,4}$/, secret: false },
       { key: "secretKey", label: "المفتاح السري (Secret key)", hint: "يتخزن مشفر ولا يظهر بعد الحفظ", pattern: token, secret: true },
+      { key: "hmacSecret", label: "مفتاح التحقق من الإشعارات (HMAC)", hint: "من لوحة Paymob، يتخزن مشفر ولا يظهر بعد الحفظ", pattern: /^[A-Za-z0-9]{16,200}$/, secret: true },
     ],
   },
   kashier: {
@@ -40,6 +49,12 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
     summary: "بطاقات ومحافظ عبر جلسة دفع Kashier",
     flow: "العميل يتحول لصفحة Kashier ويرجع لصفحة تتبع الطلب",
     docs: "https://developers.kashier.io/docs/accept-payments/payment-sessions",
+    steps: [
+      "اعمل حساب تاجر على Kashier وابدأ بوضع التجربة (Test).",
+      "من لوحة Kashier انسخ رقم التاجر (يبدأ بـ MID-) ومفتاح الدفع والمفتاح السري.",
+      "الصقهم هنا واحفظ، وبعدين فعّل البوابة في المتجر.",
+      "الدفع بيتأكد من لوحة Kashier، وغيّر حالة الدفع في صفحة الطلب بعد ما تتأكد.",
+    ],
     fields: [
       { key: "merchantId", label: "رقم التاجر (Merchant ID)", hint: "يبدأ بـ MID-", pattern: /^MID-[A-Za-z0-9-]{3,40}$/, secret: false },
       { key: "apiKey", label: "مفتاح الدفع (Payment API key)", hint: "يتخزن مشفر ولا يظهر بعد الحفظ", pattern: token, secret: true },
@@ -52,6 +67,12 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
     summary: "الدفع بالرقم المرجعي من أي منفذ فوري",
     flow: "العميل يستلم رقم مرجعي يدفعه في أي منفذ فوري",
     docs: "https://developer.fawrystaging.com/docs/server-apis/create-payment-refno-apis",
+    steps: [
+      "اطلب تفعيل حساب تاجر من فوري (FawryPay) واحصل على كود التاجر ومفتاح الأمان.",
+      "الصقهم هنا واحفظ، وبعدين فعّل البوابة في المتجر.",
+      "العميل بياخد رقم مرجعي يدفعه في أي منفذ فوري.",
+      "بعد ما العميل يدفع، أكد الدفع من لوحة فوري وغيّر حالة الدفع في صفحة الطلب.",
+    ],
     fields: [
       { key: "merchantCode", label: "كود التاجر (Merchant code)", hint: "من فوري عند تفعيل الحساب", pattern: /^[A-Za-z0-9=+/_-]{6,80}$/, secret: false },
       { key: "securityKey", label: "مفتاح الأمان (Security key)", hint: "يتخزن مشفر ولا يظهر بعد الحفظ", pattern: token, secret: true },

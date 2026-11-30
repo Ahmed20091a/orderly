@@ -1,0 +1,93 @@
+import tls from "node:tls";
+
+/**
+ * Sends one plain text email through the project's SMTP relay (implicit TLS).
+ * Settings come from the server environment; nothing here is ever sent to the browser.
+ */
+export function mailerConfigured(env: NodeJS.ProcessEnv = process.env) {
+  return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && env.MAIL_FROM);
+}
+
+const clean = (v: string) => v.replace(/[\r\n]+/g, " ").trim();
+const b64 = (v: string) => Buffer.from(v, "utf8").toString("base64");
+
+export function buildMessage(from: string, to: string, subject: string, body: string, html?: string) {
+  const head = [
+    `From: ${clean(from)}`,
+    `To: ${clean(to)}`,
+    `Subject: =?UTF-8?B?${b64(clean(subject))}?=`,
+    "MIME-Version: 1.0",
+  ];
+  const wrap = (v: string) => (b64(v).match(/.{1,76}/g) ?? []).join("\r\n");
+  if (!html) {
+    return [...head, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(body)].join("\r\n");
+  }
+  const boundary = "orderly-alt-7f3a";
+  return [
+    ...head,
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrap(body),
+    `--${boundary}`,
+    "Content-Type: text/html; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrap(html),
+    `--${boundary}--`,
+  ].join("\r\n");
+}
+
+export async function sendMail(to: string, subject: string, body: string, env: NodeJS.ProcessEnv = process.env, html?: string): Promise<boolean> {
+  if (!mailerConfigured(env)) return false;
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) return false;
+  const host = env.SMTP_HOST as string;
+  const port = Number(env.SMTP_PORT ?? 465);
+  const fromHeader = env.MAIL_FROM as string;
+  const fromAddr = (fromHeader.match(/<([^>]+)>/)?.[1] ?? fromHeader).trim();
+
+  return new Promise<boolean>((resolve) => {
+    const socket = tls.connect({ host, port, servername: host });
+    socket.setTimeout(15000);
+    let buffer = "";
+    let step = 0;
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(ok);
+    };
+    const script: { send: string | null; expect: string }[] = [
+      { send: null, expect: "220" },
+      { send: "EHLO orderly", expect: "250" },
+      { send: "AUTH LOGIN", expect: "334" },
+      { send: b64(env.SMTP_USER as string), expect: "334" },
+      { send: b64(env.SMTP_PASS as string), expect: "235" },
+      { send: `MAIL FROM:<${fromAddr}>`, expect: "250" },
+      { send: `RCPT TO:<${to}>`, expect: "250" },
+      { send: "DATA", expect: "354" },
+      { send: `${buildMessage(fromHeader, to, subject, body, html).replace(/^\./gm, "..")}\r\n.`, expect: "250" },
+      { send: "QUIT", expect: "221" },
+    ];
+    socket.on("data", (chunk) => {
+      buffer += chunk.toString("utf8");
+      // a reply is complete when its last line has a space after the code
+      const lines = buffer.split("\r\n");
+      if (lines[lines.length - 1] !== "") return;
+      const last = lines[lines.length - 2] ?? "";
+      if (!/^\d{3} /.test(last)) return;
+      buffer = "";
+      if (!last.startsWith(script[step].expect)) return finish(false);
+      step += 1;
+      if (step >= script.length) return finish(true);
+      socket.write(`${script[step].send}\r\n`);
+    });
+    socket.on("timeout", () => finish(false));
+    socket.on("error", () => finish(false));
+    socket.on("close", () => finish(step >= script.length - 1));
+  });
+}

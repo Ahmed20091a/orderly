@@ -36,7 +36,7 @@ export function Modal({
       aria-modal="true"
       aria-label={title}
     >
-      <div className="absolute inset-0 animate-fade-in bg-ink/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 animate-fade-in bg-ink/40" onClick={onClose} />
       <div className="relative w-full max-w-md animate-scale-in rounded-2xl bg-white p-5 shadow-lift">
         <div className="flex items-start justify-between gap-4">
           <div>

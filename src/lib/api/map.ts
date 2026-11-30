@@ -24,6 +24,10 @@ export function mapOrder(row: OrderRow, items: ItemRow[] = []): Order {
     deliveryStatus: row.delivery_status,
     reviewStatus: row.review_status ?? "accepted",
     source: row.source ?? "manual",
+    governorate: row.governorate ?? null,
+    shippingFee: Number(row.shipping_fee ?? 0),
+    discount: Number(row.discount ?? 0),
+    couponCode: row.coupon_code ?? null,
     items: items
       .slice()
       .sort((a, b) => a.position - b.position)

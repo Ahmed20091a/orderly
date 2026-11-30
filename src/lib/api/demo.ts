@@ -24,6 +24,9 @@ export const demoApi: Api = {
     return done(result.session!);
   },
 
+  async deleteCustomerAccount() {
+    return { ok: false as const, error: "غير متاح في النسخة التجريبية" };
+  },
   async signOut() {
     demoStore.signOut();
   },
@@ -137,9 +140,29 @@ export const demoApi: Api = {
     const r = demoStore.setGatewayEnabled(id, enabled);
     return "error" in r ? fail(r.error) : done(null);
   },
-  async gatewayCheckoutData(slug, id) {
-    const r = demoStore.gatewayCheckoutData(slug, id);
-    return "error" in r ? fail(r.error) : done(r);
+  async startGatewayPayment(publicId, gateway, ctx) {
+    const data = demoStore.gatewayCheckoutData(ctx.slug, gateway);
+    if ("error" in data) return fail(data.error);
+    try {
+      const res = await fetch("/api/gateways/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gateway,
+          mode: data.mode,
+          fields: data.fields,
+          sealed: data.sealed,
+          amount: ctx.amount,
+          orderRef: publicId,
+          customerName: ctx.customerName,
+          customerPhone: ctx.customerPhone,
+        }),
+      });
+      const body = (await res.json()) as { url?: string | null; reference?: string | null; error?: string };
+      return body.url || body.reference ? done({ url: body.url, reference: body.reference }) : fail(body.error ?? "x");
+    } catch {
+      return fail("x");
+    }
   },
   async quoteStoreOrder(slug, lines, governorate, couponCode) {
     const r = demoStore.quoteStoreOrder(slug, lines, governorate, couponCode);

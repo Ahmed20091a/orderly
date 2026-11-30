@@ -19,6 +19,10 @@ function translateDbError(message: string) {
   if (message.includes("maintenance_mode")) return "المنصة في وضع الصيانة دلوقتي، إنشاء الطلبات الجديدة متوقف مؤقتًا";
   if (message.includes("order_total_too_large")) return "إجمالي الطلب كبير جدًا";
   if (message.includes("invalid_items")) return "بيانات الأصناف غير صالحة";
+  if (message.includes("order_counted_this_month"))
+    return "الطلب ده محسوب في طلبات الشهر، الغيه بدل ما تحذفه";
+  if (message.includes("order_pending_review"))
+    return "راجع الطلب الأول (قبول أو رفض) قبل تعديل أصنافه";
   if (message.includes("order_not_found")) return "الطلب غير موجود";
   if (message.includes("row-level security") || message.includes("permission denied"))
     return "مش مسموح بالعملية دي";

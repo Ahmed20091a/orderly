@@ -26,6 +26,11 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link className="hover:text-ink" href="/stores">
+                المتاجر
+              </Link>
+            </li>
+            <li>
               <Link className="hover:text-ink" href="/join">
                 إنشاء حساب
               </Link>
@@ -46,15 +51,25 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link className="hover:text-ink" href="/admin/login">
-                دخول الإدارة
+              <Link className="hover:text-ink" href="/contact">
+                تواصل معانا
+              </Link>
+            </li>
+            <li>
+              <Link className="hover:text-ink" href="/terms">
+                شروط الاستخدام
+              </Link>
+            </li>
+            <li>
+              <Link className="hover:text-ink" href="/privacy">
+                سياسة الخصوصية
               </Link>
             </li>
           </ul>
         </div>
       </div>
       <div className="border-t border-slate-200/80 py-5 text-center text-[12px] text-ink-mute">
-        © {new Date().getFullYear()} Orderly — كل الحقوق محفوظة.
+        © {new Date().getFullYear()} Orderly. كل الحقوق محفوظة.
       </div>
     </footer>
   );

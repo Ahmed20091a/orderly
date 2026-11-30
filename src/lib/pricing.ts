@@ -16,6 +16,17 @@ export interface Coupon {
   value: number;
   minSubtotal: number;
   active: boolean;
+  /** total uses allowed, 0 = no limit */
+  maxUses: number;
+  /** uses allowed per customer phone, 0 = no limit */
+  perPhone: number;
+  /** last valid day, YYYY-MM-DD in Cairo time, empty = no expiry */
+  expiresAt: string;
+}
+
+/** End of the coupon's last day in Cairo (UTC+2 all year since 2023 is not guaranteed, so the end is taken at +03:00 to never cut a day short). */
+export function couponExpiryInstant(expiresAt: string): string | null {
+  return /^\d{4}-\d{2}-\d{2}$/.test(expiresAt) ? `${expiresAt}T23:59:59+03:00` : null;
 }
 
 export interface StoreConfig {
@@ -88,7 +99,17 @@ export function sanitizeConfig(input: Partial<StoreConfig> | undefined | null): 
     const value = kind === "percent" ? Math.min(90, Math.max(1, Math.round(Number(raw.value) || 0))) : money(raw.value, 100000);
     if (value <= 0) continue;
     seen.add(code);
-    coupons.push({ code, kind, value, minSubtotal: money(raw.minSubtotal), active: raw.active !== false });
+    const expiresAt = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.expiresAt ?? "")) && !Number.isNaN(Date.parse(String(raw.expiresAt))) ? String(raw.expiresAt) : "";
+    coupons.push({
+      code,
+      kind,
+      value,
+      minSubtotal: money(raw.minSubtotal),
+      active: raw.active !== false,
+      maxUses: Math.min(1000000, Math.max(0, Math.trunc(Number(raw.maxUses) || 0))),
+      perPhone: Math.min(1000, Math.max(0, Math.trunc(Number(raw.perPhone) || 0))),
+      expiresAt,
+    });
   }
   const opts = new Set<PayOption>(["cash"]);
   for (const o of src.payOptions ?? []) if (o === "instapay" || o === "vodafone_cash" || (GATEWAY_IDS as readonly string[]).includes(o)) opts.add(o);
@@ -140,7 +161,8 @@ export function computeQuote(args: {
   const code = normalizeCode(args.couponCode ?? "");
   if (code) {
     const coupon = config.coupons.find((x) => x.active && x.code === code);
-    if (!coupon) couponState = "invalid";
+    const until = coupon ? couponExpiryInstant(coupon.expiresAt) : null;
+    if (!coupon || (until && Date.now() > Date.parse(until))) couponState = "invalid";
     else if (subtotal - qtyDiscount < c(coupon.minSubtotal)) {
       couponState = "minimum";
       couponMinimum = coupon.minSubtotal;

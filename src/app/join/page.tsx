@@ -2,7 +2,16 @@ import Link from "next/link";
 import { ArrowLeft, ShoppingBag, Store } from "lucide-react";
 import { AuthShell } from "@/components/site/auth-shell";
 
-export const metadata = { title: "إنشاء حساب" };
+const JOIN_TITLE = "إنشاء حساب | Orderly";
+const JOIN_TEXT = "اختار نوع حسابك في Orderly: تاجر يدير طلباته، أو عميل يتابع طلباته.";
+
+export const metadata = {
+  title: "إنشاء حساب",
+  description: JOIN_TEXT,
+  alternates: { canonical: "/join" },
+  openGraph: { title: JOIN_TITLE, description: JOIN_TEXT, type: "website", locale: "ar_EG", siteName: "Orderly", url: "/join", images: [{ url: "/og.png", width: 1200, height: 630, alt: "Orderly" }] },
+  twitter: { card: "summary_large_image", title: JOIN_TITLE, description: JOIN_TEXT, images: ["/og.png"] },
+};
 
 const cards = [
   {

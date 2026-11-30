@@ -17,7 +17,7 @@ const config: Config = {
           800: "#0d5f47",
           900: "#0c4e3c",
         },
-        ink: { DEFAULT: "#0f1c24", soft: "#33474f", mute: "#6b7c84" },
+        ink: { DEFAULT: "#0f1c24", soft: "#33474f", mute: "#566770" },
         sand: { 50: "#fbf9f5", 100: "#f5f1e9", 200: "#e9e2d5" },
       },
       fontFamily: { sans: ["var(--font-cairo)", "system-ui", "sans-serif"] },

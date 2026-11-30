@@ -24,6 +24,11 @@ const PAY_LABEL: Record<PayOption, string> = {
   fawry: "الدفع من منفذ فوري",
 };
 
+/** One random key per order form, so a double click or a retry cannot create two orders. */
+function newOrderKey() {
+  return (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "").slice(0, 40);
+}
+
 export default function StorePage() {
   const api = useApi();
   const params = useParams<{ slug: string }>();
@@ -43,6 +48,7 @@ export default function StorePage() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<{ publicId: string; total: number; shipping: number; reference?: string; payNote?: string } | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const orderKey = useRef(newOrderKey());
   const leadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -121,7 +127,7 @@ export default function StorePage() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setSubmitError("");
-    const payload = { ...form, lines, governorate, couponCode: appliedCode || undefined, paymentMethod: payment };
+    const payload = { ...form, lines, governorate, couponCode: appliedCode || undefined, paymentMethod: payment, idempotencyKey: orderKey.current };
     const parsed = storeOrderSchema.safeParse(payload);
     const errs: Record<string, string> = parsed.success ? {} : fieldErrors(parsed.error);
     if (!governorate) errs.governorate = "اختار المحافظة";
@@ -143,6 +149,7 @@ export default function StorePage() {
       couponCode: appliedCode || undefined,
       paymentMethod: payment,
       website: parsed.data.website,
+      idempotencyKey: orderKey.current,
     });
     setSending(false);
     if (!result.ok) {
@@ -153,29 +160,13 @@ export default function StorePage() {
     let reference: string | undefined;
     let payNote: string | undefined;
     if (payment === "paymob" || payment === "kashier" || payment === "fawry") {
-      const data = await api.gatewayCheckoutData(params.slug, payment);
-      let outcome: { url?: string | null; reference?: string | null; error?: string } = { error: "x" };
-      if (data.ok) {
-        try {
-          const res = await fetch("/api/gateways/checkout", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              gateway: payment,
-              mode: data.data.mode,
-              fields: data.data.fields,
-              sealed: data.data.sealed,
-              amount: total,
-              orderRef: result.data.publicId,
-              customerName: parsed.data.customerName,
-              customerPhone: parsed.data.customerPhone,
-            }),
-          });
-          outcome = await res.json();
-        } catch {
-          outcome = { error: "x" };
-        }
-      }
+      const started = await api.startGatewayPayment(result.data.publicId, payment, {
+        slug: params.slug,
+        amount: total,
+        customerName: parsed.data.customerName,
+        customerPhone: parsed.data.customerPhone,
+      });
+      const outcome: { url?: string | null; reference?: string | null } = started.ok ? started.data : {};
       if (outcome.url) {
         window.location.assign(outcome.url);
         return;
@@ -183,6 +174,7 @@ export default function StorePage() {
       if (outcome.reference) reference = outcome.reference;
       else payNote = "الطلب اتسجل لكن الدفع الإلكتروني مش شغال دلوقتي. المتجر هيتواصل معاك لإتمام الدفع.";
     }
+    orderKey.current = newOrderKey();
     setSent({ publicId: result.data.publicId, total, shipping: quote?.shipping ?? 0, reference, payNote });
     setQty({});
     setAppliedCode("");
@@ -258,7 +250,7 @@ export default function StorePage() {
         {!session ? (
           <p className="mt-4 text-[12.5px] text-ink-mute">
             عايز تشوف كل طلباتك في مكان واحد؟{" "}
-            <Link href="/account/register" className="font-semibold text-brand-700 hover:underline">
+            <Link href={`/account/register?next=/s/${params.slug}`} className="font-semibold text-brand-700 hover:underline">
               اعمل حساب
             </Link>
           </p>
@@ -287,7 +279,7 @@ export default function StorePage() {
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Link href={session ? "/account/orders" : "/account/login"} className="text-[12.5px] font-semibold text-ink-soft hover:text-ink">
+          <Link href={session ? "/account/orders" : `/account/login?next=/s/${params.slug}`} className="text-[12.5px] font-semibold text-ink-soft hover:text-ink">
             {session ? "طلباتي" : "دخول العميل"}
           </Link>
         </div>

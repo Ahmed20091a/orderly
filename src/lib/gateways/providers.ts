@@ -10,6 +10,7 @@ export interface PayRequest {
   orderRef: string;
   returnUrl: string;
   customer: { name: string; phone: string };
+  notifyUrl?: string;
 }
 
 export type PayResult = { ok: true; url?: string; reference?: string } | { ok: false; error: string };
@@ -43,6 +44,7 @@ export function paymobRequest(r: PayRequest) {
         },
         special_reference: r.orderRef.slice(0, 32),
         redirection_url: r.returnUrl,
+        ...(r.notifyUrl ? { notification_url: r.notifyUrl } : {}),
       }),
     } satisfies RequestInit,
   };

@@ -300,7 +300,7 @@ function seed(): DemoState {
           fees: { "القاهرة": 45, "الجيزة": 45, "الإسكندرية": 65 },
           freeAbove: 1000,
           qtyOffer: { minQty: 3, percent: 10 },
-          coupons: [{ code: "WELCOME10", kind: "percent", value: 10, minSubtotal: 300, active: true }],
+          coupons: [{ code: "WELCOME10", kind: "percent", value: 10, minSubtotal: 300, active: true, maxUses: 0, perPhone: 0, expiresAt: "" }],
           payOptions: ["cash", "instapay"],
           transferHandle: "noor@instapay",
         },

@@ -22,7 +22,7 @@ export default function OffersPage() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [coupon, setCoupon] = useState({ code: "", kind: "percent" as Coupon["kind"], value: "", minSubtotal: "" });
+  const [coupon, setCoupon] = useState({ code: "", kind: "percent" as Coupon["kind"], value: "", minSubtotal: "", maxUses: "", perPhone: "", expiresAt: "" });
   const [feeGov, setFeeGov] = useState("");
   const [feeValue, setFeeValue] = useState("");
 
@@ -53,8 +53,8 @@ export default function OffersPage() {
     if (!(value > 0)) return toast.push("قيمة الخصم غير صالحة", "error");
     if (coupon.kind === "percent" && value > 90) return toast.push("النسبة بحد أقصى 90", "error");
     if (config.coupons.some((c) => c.code === code)) return toast.push("الكود موجود بالفعل", "error");
-    void save({ ...config, coupons: [...config.coupons, { code, kind: coupon.kind, value, minSubtotal: Number(coupon.minSubtotal) || 0, active: true }] });
-    setCoupon({ code: "", kind: "percent", value: "", minSubtotal: "" });
+    void save({ ...config, coupons: [...config.coupons, { code, kind: coupon.kind, value, minSubtotal: Number(coupon.minSubtotal) || 0, active: true, maxUses: Math.max(0, Math.trunc(Number(coupon.maxUses) || 0)), perPhone: Math.max(0, Math.trunc(Number(coupon.perPhone) || 0)), expiresAt: coupon.expiresAt }] });
+    setCoupon({ code: "", kind: "percent", value: "", minSubtotal: "", maxUses: "", perPhone: "", expiresAt: "" });
   }
 
   if (!loaded) return null;
@@ -234,6 +234,18 @@ export default function OffersPage() {
               <Label htmlFor="cmin">أقل طلب</Label>
               <Input id="cmin" type="number" min="0" dir="ltr" value={coupon.minSubtotal} onChange={(e) => setCoupon({ ...coupon, minSubtotal: e.target.value })} />
             </div>
+            <div>
+              <Label htmlFor="cmax">عدد الاستخدامات</Label>
+              <Input id="cmax" type="number" min="0" dir="ltr" placeholder="بلا حد" value={coupon.maxUses} onChange={(e) => setCoupon({ ...coupon, maxUses: e.target.value })} />
+            </div>
+            <div>
+              <Label htmlFor="cper">مرات لكل عميل</Label>
+              <Input id="cper" type="number" min="0" dir="ltr" placeholder="بلا حد" value={coupon.perPhone} onChange={(e) => setCoupon({ ...coupon, perPhone: e.target.value })} />
+            </div>
+            <div>
+              <Label htmlFor="cexp">آخر يوم</Label>
+              <Input id="cexp" type="date" dir="ltr" value={coupon.expiresAt} onChange={(e) => setCoupon({ ...coupon, expiresAt: e.target.value })} />
+            </div>
             <div className="flex items-end">
               <Button type="button" onClick={addCoupon}>
                 <Plus className="h-4 w-4" />
@@ -252,6 +264,9 @@ export default function OffersPage() {
                     <span className="mr-3 text-ink-mute">
                       {c.kind === "percent" ? `${c.value}%` : `${c.value} ج.م`}
                       {c.minSubtotal > 0 ? ` · من ${c.minSubtotal} ج.م` : ""}
+                      {c.maxUses > 0 ? ` · ${c.maxUses} استخدام` : ""}
+                      {c.perPhone > 0 ? ` · ${c.perPhone} لكل عميل` : ""}
+                      {c.expiresAt ? ` · لحد ${c.expiresAt}` : ""}
                       {c.active ? "" : " · موقوف"}
                     </span>
                   </div>

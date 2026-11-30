@@ -12,22 +12,22 @@ import {
   CalendarDays,
   BadgeCheck,
   Boxes,
+  Store,
   ClipboardList,
-  Gauge,
+  LogIn,
   Link2,
   ShieldCheck,
-  Sparkles,
   Truck,
   Wallet,
 } from "lucide-react";
 import { SiteNavbar } from "@/components/site/navbar";
 import { SiteFooter } from "@/components/site/footer";
+import { Marketplace } from "@/components/site/marketplace";
 import { Reveal } from "@/components/site/reveal";
 import { LiveDashboardMock } from "@/components/site/live-mock";
 import { TrackingMock } from "@/components/site/tracking-mock";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { IS_DEMO } from "@/lib/config";
 import { useApi } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
 
@@ -61,7 +61,15 @@ const steps = [
 const faqs = [
   {
     q: "محتاج متجر إلكتروني أو دومين؟",
-    a: "لأ. Orderly بتدير الطلبات اللي بتوصلك على السوشيال ميديا، ومش بتستبدل المتجر لو عندك واحد.",
+    a: "لأ. تقدر تبدأ بسجل الطلبات بس، ولو عايز تفتح متجر أونلاين مجاني تفعّل صفحة متجرك برابط واحد تبعته لعملائك، من غير دومين ولا استضافة.",
+  },
+  {
+    q: "إزاي أبدأ أبيع أونلاين في مصر بـ Orderly؟",
+    a: "سجّل حساب تاجر، ضيف منتجاتك، وفعّل رابط المتجر. العميل يطلب منه أو من رسالة واتساب، وانت تتابع الطلب والدفع عند الاستلام والتوصيل من لوحة واحدة.",
+  },
+  {
+    q: "هل Orderly برنامج إدارة طلبات؟",
+    a: "أيوه. هي نظام لإدارة طلبات البيع أونلاين: تسجيل الطلبات، حالة الشحن والدفع، تتبع الطلب للعميل، وحساب الربح.",
   },
   {
     q: "العميل محتاج حساب؟",
@@ -89,30 +97,33 @@ export default function LandingPage() {
     <div className="min-h-screen bg-sand-50">
       <SiteNavbar />
 
-      <main>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-ink focus:shadow-lg">
+        تخطي للمحتوى
+      </a>
+      <main id="main">
         {/* Hero */}
         <section className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0 grid-lines opacity-60" aria-hidden />
           <div
-            className="pointer-events-none absolute -top-40 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-brand-200/40 blur-3xl"
+            className="pointer-events-none absolute -top-40 left-1/2 h-[420px] w-[720px] -translate-x-1/2 glow-light"
             aria-hidden
           />
           <div className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-[1.05fr_.95fr] lg:pb-24 lg:pt-20">
-            <div className="animate-fade-up">
+            <div className="stagger">
               <Badge tone="bg-white text-brand-700 ring-brand-200">
-                <Sparkles className="h-3.5 w-3.5" />
-                منصة عربية للبائعين على السوشيال ميديا
+                <Store className="h-3.5 w-3.5" />
+                برنامج إدارة طلبات ومتجر أونلاين للبائعين في مصر
               </Badge>
               <h1 className="mt-5 text-balance text-[34px] font-extrabold leading-[1.25] text-ink sm:text-[46px] sm:leading-[1.2]">
-                كل طلباتك من واتساب وفيسبوك وإنستجرام
+                كل طلباتك من واتساب وفيسبوك وإنستجرام{" "}
                 <span className="relative mx-2 inline-block">
                   <span className="relative z-10 text-brand-700">في لوحة واحدة</span>
                   <span className="absolute inset-x-0 bottom-1 z-0 h-3 rounded bg-brand-200/70" />
                 </span>
               </h1>
               <p className="mt-5 max-w-xl text-[15px] leading-8 text-ink-soft">
-                سجّل الطلب، حدّد حالته وحالة الدفع والتوصيل، وابعت للعميل رابط يتابع منه طلبه بدون
-                حساب. من غير متجر إلكتروني ومن غير تعقيد.
+                افتح متجر أونلاين مجاني أو سجّل طلباتك بس. تابع حالة الطلب والدفع عند الاستلام والتوصيل،
+                وابعت للعميل رابط يتابع منه طلبه بدون حساب. مناسب لو بتبيع أونلاين في مصر من غير تعقيد.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link href="/join">
@@ -121,10 +132,10 @@ export default function LandingPage() {
                     <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover/btn:-translate-x-1" />
                   </Button>
                 </Link>
-                <Link href={IS_DEMO ? "/login" : "/dashboard"}>
+                <Link href="/login">
                   <Button size="lg" variant="outline">
-                    <Gauge className="h-4 w-4" />
-                    {IS_DEMO ? "جرّب بحساب تجريبي" : "افتح لوحة التحكم"}
+                    <LogIn className="h-4 w-4" />
+                    عندي حساب، دخول
                   </Button>
                 </Link>
               </div>
@@ -172,6 +183,14 @@ export default function LandingPage() {
         </section>
 
         {/* At a glance */}
+        <section id="stores" aria-labelledby="stores-h" className="mx-auto w-full max-w-6xl px-4 pt-16 sm:px-6">
+          <div className="mb-6 max-w-2xl">
+            <h2 id="stores-h" className="text-2xl font-extrabold text-ink sm:text-3xl">متاجر على Orderly</h2>
+            <p className="mt-2 text-[14px] leading-7 text-ink-mute">اتفرج على المتاجر المفتوحة ومنتجاتها، وافتح أي متجر تبعت منه طلبك.</p>
+          </div>
+          <Marketplace compact />
+        </section>
+
         <section id="glance" className="mx-auto w-full max-w-6xl px-4 pt-16 sm:px-6">
           <div className="grid gap-8 lg:grid-cols-[.9fr_1.1fr] lg:items-center">
             <Reveal>
@@ -268,7 +287,7 @@ export default function LandingPage() {
                 delay={(fi % 3) as 0 | 1 | 2}
                 className={`surface group relative overflow-hidden p-5 transition duration-300 hover:-translate-y-1 hover:shadow-lift`}
               >
-                <span className="pointer-events-none absolute -left-10 -top-10 h-28 w-28 rounded-full bg-brand-100/0 blur-2xl transition duration-500 group-hover:bg-brand-100/80" aria-hidden />
+                
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-700 transition group-hover:bg-brand-600 group-hover:text-white">
                   <feature.icon className="h-5 w-5" />
                 </span>
@@ -282,7 +301,7 @@ export default function LandingPage() {
         {/* Tracking highlight (dark) */}
         <section aria-labelledby="trk" className="mx-auto mt-16 w-full max-w-6xl px-4 sm:px-6">
           <div className="relative overflow-hidden rounded-3xl bg-ink px-6 py-12 sm:px-12">
-            <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-brand-500/25 blur-3xl" aria-hidden />
+            <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 glow-dark" aria-hidden />
             <div className="relative grid items-center gap-10 lg:grid-cols-2">
               <Reveal>
                 <p className="text-[12px] font-bold tracking-wide text-brand-300">رابط التتبع</p>
@@ -430,7 +449,7 @@ export default function LandingPage() {
         <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
           <Reveal className="relative overflow-hidden rounded-3xl bg-ink px-6 py-12 text-center sm:px-12">
             <div
-              className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-brand-500/25 blur-3xl"
+              className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 glow-dark"
               aria-hidden
             />
             <h2 className="relative text-2xl font-extrabold text-white sm:text-3xl">

@@ -92,6 +92,7 @@ export interface Session {
   storeName: string;
   isAdmin: boolean;
   pendingConfirmation?: boolean;
+  codeSent?: boolean;
   /** Preview build only: the confirmation link token, because no mail is sent. */
   confirmToken?: string;
   /** Customer account (store buyer), not a seller. */
@@ -134,6 +135,7 @@ export interface StoreOrderInput {
   paymentMethod?: "cash" | "instapay" | "vodafone_cash" | "paymob" | "kashier" | "fawry";
   /** Honeypot: real people never fill it. */
   website?: string;
+  idempotencyKey?: string;
 }
 
 /** A visitor who typed a phone number with items in the cart and did not finish. Seller view. */

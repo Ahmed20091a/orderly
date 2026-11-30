@@ -23,16 +23,31 @@ describe("service role review (every use is enumerated)", () => {
     for (const file of appFiles) expect(read(file)).not.toMatch(/supabaseAdmin/);
   });
 
-  it("the service role can only call the three listed RPCs", () => {
+  it("the service role can only call the listed RPCs", () => {
     const text = read("src/lib/supabase/server.ts");
-    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order"]');
+    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer"]');
     const callers = appFiles.filter((f) => /serviceRpc\(/.test(read(f)) && f !== "src/lib/supabase/server.ts");
     const names = callers.flatMap((f) => [...read(f).matchAll(/serviceRpc\(\s*"([a-z_]+)"/g)].map((m) => `${f}:${m[1]}`));
     expect(names.sort()).toEqual([
       "src/app/actions/admin.ts:claim_first_admin",
+      "src/app/actions/auth.ts:unconfirmed_user_by_email",
       "src/app/actions/orders.ts:get_public_order",
+      "src/app/actions/store.ts:anonymize_customer",
+      "src/app/actions/store.ts:capture_lead",
       "src/app/actions/store.ts:get_public_store",
+      "src/app/actions/store.ts:get_quote_data",
+      "src/app/actions/store.ts:get_quote_data",
+      "src/app/actions/store.ts:list_open_products",
+      "src/app/actions/store.ts:list_open_stores",
       "src/app/actions/store.ts:submit_store_order",
+      "src/app/api/cron/daily/route.ts:daily_digest",
+      "src/app/api/pay/start/route.ts:prepare_gateway_checkout",
+      "src/app/api/webhooks/paymob/[seller]/route.ts:get_gateway_for_webhook",
+      "src/app/api/webhooks/paymob/[seller]/route.ts:record_gateway_payment",
+      "src/lib/signup-code.ts:check_signup_code",
+      "src/lib/signup-code.ts:issue_signup_code",
+      "src/lib/signup-code.ts:prepare_signup_email",
+      "src/lib/signup-code.ts:unconfirmed_user_by_email",
     ]);
   });
 
@@ -42,16 +57,16 @@ describe("service role review (every use is enumerated)", () => {
 });
 
 describe("every server action is covered by a check", () => {
-  const actionFiles = ["admin", "auth", "orders", "seller", "store"].map((n) => `src/app/actions/${n}.ts`);
+  const actionFiles = ["admin", "auth", "orders", "seller", "store", "gateways"].map((n) => `src/app/actions/${n}.ts`);
   it("each exported action authenticates, validates, or is a public entry point on the allowlist", () => {
-    const publicEntryPoints = new Set(["signUpAction", "signInAction", "requestPasswordResetAction", "getPublicOrderAction", "claimAdminAction", "getPlatformSettingsAction", "signOutAction", "getSessionAction", "isAdminAction", "getPublicStoreAction", "submitStoreOrderAction", "signUpCustomerAction"]);
+    const publicEntryPoints = new Set(["signUpAction", "signInAction", "requestPasswordResetAction", "getPublicOrderAction", "claimAdminAction", "getPlatformSettingsAction", "signOutAction", "getSessionAction", "isAdminAction", "getPublicStoreAction", "submitStoreOrderAction", "signUpCustomerAction", "quoteStoreOrderAction", "captureLeadAction", "listOpenStoresAction", "listOpenProductsAction", "verifySignupCodeAction", "resendSignupCodeAction"]);
     for (const file of actionFiles) {
       const text = read(file);
       const parts = text.split(/export async function /).slice(1);
       for (const part of parts) {
         const name = part.slice(0, part.indexOf("("));
         const body = part.slice(0, part.search(/\nexport async function |$/));
-        const guarded = /requireAdmin\(\)|auth\.getUser\(\)|safeParse|publicIdSchema/.test(body);
+        const guarded = /requireAdmin\(\)|auth\.getUser\(\)|await owner\(\)|safeParse|publicIdSchema/.test(body);
         expect(guarded || publicEntryPoints.has(name), `${file}:${name}`).toBe(true);
         if (file.endsWith("admin.ts") && !name.startsWith("claim")) expect(body, `${name} must call requireAdmin`).toContain("requireAdmin()");
       }
@@ -61,7 +76,14 @@ describe("every server action is covered by a check", () => {
 
 describe("tracking token hygiene", () => {
   it("nothing logs tokens or errors from tracking actions", () => {
-    for (const file of appFiles) expect(read(file), file).not.toMatch(/console\.(log|error|warn|info|debug)/);
+    for (const file of appFiles.filter((f) => !f.endsWith("api/client-error/route.ts"))) expect(read(file), file).not.toMatch(/console\.(log|error|warn|info|debug)/);
+  });
+
+  it("the client error route logs only the sanitized report", () => {
+    const route = read("src/app/api/client-error/route.ts");
+    expect(route.match(/console\./g)?.length).toBe(1);
+    expect(route).toContain('console.error("client-error", JSON.stringify(report))');
+    expect(route).toContain("sanitizeClientError");
   });
 
   it("token generation uses a CSPRNG, never Math.random", () => {

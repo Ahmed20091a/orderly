@@ -19,7 +19,12 @@ export function middleware(request: NextRequest) {
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("content-security-policy", csp);
   response.headers.set("x-content-type-options", "nosniff");
-  response.headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  if (/^\/(admin|dashboard|track|account|api|auth|reset-password|confirm-email)(\/|$)/.test(request.nextUrl.pathname)) {
+    response.headers.set("x-robots-tag", "noindex, nofollow, noarchive");
+  }
+  // links that carry a secret in the address never go out in the Referer header
+  const secretLink = /^\/(track|reset-password|confirm-email|auth)(\/|$)/.test(request.nextUrl.pathname);
+  response.headers.set("referrer-policy", secretLink ? "no-referrer" : "strict-origin-when-cross-origin");
   response.headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
   return response;
 }

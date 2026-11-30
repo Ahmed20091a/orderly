@@ -36,7 +36,7 @@ export default function AdminBootstrapPage() {
             <ShieldCheck className="h-6 w-6" />
           </span>
           <h1 className="mt-4 text-xl font-extrabold text-white">تهيئة أول حساب إدارة</h1>
-          <p className="mt-1 text-[12.5px] leading-6 text-white/50">
+          <p className="mt-1 text-[12.5px] leading-6 text-white/60">
             الصفحة دي بتشتغل مرة واحدة فقط: لازم جدول الأدمن يكون فاضي، ورمز التهيئة يكون مضبوط على
             السيرفر.
           </p>
@@ -78,7 +78,7 @@ export default function AdminBootstrapPage() {
           </form>
         )}
 
-        <p className="mt-4 text-center text-[12px] text-white/40">
+        <p className="mt-4 text-center text-[12px] text-white/60">
           <Link href="/admin/login" className="hover:text-white/70">
             رجوع لدخول الإدارة
           </Link>

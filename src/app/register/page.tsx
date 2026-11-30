@@ -1,5 +1,6 @@
 "use client";
 
+import { completeEmail, emailProblem } from "@/lib/email-check";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -8,6 +9,8 @@ import { NameFields, joinName, nameError } from "@/components/ui/name-fields";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
+import { CodeStep } from "@/components/site/code-step";
+import { useCooldown } from "@/lib/use-cooldown";
 import { registerSchema, fieldErrors } from "@/lib/validation";
 import { useToast } from "@/components/ui/toast";
 
@@ -26,18 +29,35 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState<"form" | "code">("form");
+  const [autoSend, setAutoSend] = useState(false);
+  const cooldown = useCooldown();
 
   function update(key: keyof typeof form) {
     return (event: React.ChangeEvent<HTMLInputElement>) =>
       setForm((prev) => ({ ...prev, [key]: event.target.value }));
   }
 
+  function checkEmail(raw: string) {
+    const value = completeEmail(raw);
+    if (!value) return;
+    if (value !== raw) setForm((prev) => ({ ...prev, email: value }));
+    const problem = emailProblem(value);
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (problem) next.email = problem;
+      else delete next.email;
+      return next;
+    });
+  }
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
+    if (completeEmail(form.email) !== form.email) setForm((prev) => ({ ...prev, email: completeEmail(prev.email) }));
 
     const nameIssue = nameError(form.firstName, form.lastName);
-    const parsed = registerSchema.safeParse({ ...form, ownerName: joinName(form.firstName, form.lastName) });
+    const parsed = registerSchema.safeParse({ ...form, email: completeEmail(form.email), ownerName: joinName(form.firstName, form.lastName) });
     if (nameIssue) {
       setErrors({ ...(parsed.success ? {} : fieldErrors(parsed.error)), ownerName: nameIssue });
       return;
@@ -53,10 +73,16 @@ export default function RegisterPage() {
 
     if (!result.ok) {
       setError(result.error);
+      cooldown.fromError(result.error);
       return;
     }
     if (result.data.pendingConfirmation && result.data.confirmToken) {
       router.push(`/confirm-email?sent=1&token=${result.data.confirmToken}`);
+      return;
+    }
+    if (result.data.codeSent) {
+      setAutoSend(false);
+      setStep("code");
       return;
     }
     if (result.data.pendingConfirmation) {
@@ -85,6 +111,19 @@ export default function RegisterPage() {
         </p>
       }
     >
+      {step === "code" ? (
+        <CodeStep
+          email={form.email.trim()}
+          password={form.password}
+          audience="seller"
+          autoSend={autoSend}
+          onDone={() => {
+            toast.push("تم إنشاء المتجر. أهلاً بيك", "success");
+            router.push("/dashboard");
+          }}
+          onChangeEmail={() => setStep("form")}
+        />
+      ) : (
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div>
           <Label htmlFor="storeName" required>
@@ -131,6 +170,7 @@ export default function RegisterPage() {
             autoComplete="email"
             value={form.email}
             onChange={update("email")}
+            onBlur={() => checkEmail(form.email)}
             placeholder="name@example.com"
             required
           />
@@ -153,15 +193,16 @@ export default function RegisterPage() {
           <FieldError>{errors.password}</FieldError>
         </div>
 
-        <FieldError>{error}</FieldError>
+        <FieldError>{cooldown.left > 0 ? `محاولات كثيرة، جرب تاني بعد ${cooldown.left} ثانية` : error}</FieldError>
 
-        <Button type="submit" className="w-full" size="lg" loading={loading}>
+        <Button type="submit" className="w-full" size="lg" loading={loading} disabled={cooldown.left > 0}>
           إنشاء الحساب
         </Button>
         <p className="text-[11.5px] leading-5 text-ink-mute">
           بإنشاء الحساب أنت موافق على استخدام المنصة لإدارة طلبات متجرك.
         </p>
       </form>
+      )}
     </AuthShell>
   );
 }

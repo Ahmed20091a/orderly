@@ -18,7 +18,8 @@ export default function AuthConfirmPage() {
     // Drop the fragment so tokens never stay in the address bar or history.
     window.history.replaceState(null, "", window.location.pathname);
     if (failed || code) setState(code === "otp_expired" ? "expired" : "invalid");
-    else if (hash.get("type") === "signup" || hash.get("access_token")) setState("done");
+    // Supabase has already verified the address by the time it redirects here, with either a fragment or a ?code= (PKCE).
+    else if (hash.get("type") === "signup" || hash.get("access_token") || query.get("code")) setState("done");
     else setState("invalid");
   }, []);
 

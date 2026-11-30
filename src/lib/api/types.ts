@@ -36,11 +36,12 @@ export interface Api {
     ownerName: string;
     phone: string;
   }): Promise<Result<Session>>;
-  signIn(email: string, password: string): Promise<Result<Session>>;
+  signIn(email: string, password: string, audience?: "seller" | "customer"): Promise<Result<Session>>;
   confirmEmail(token: string): Promise<Result<null>>;
   signOut(): Promise<void>;
+  deleteCustomerAccount(confirmEmail: string): Promise<Result<null>>;
   requestPasswordReset(email: string): Promise<Result<null>>;
-  updatePassword(password: string): Promise<Result<null>>;
+  updatePassword(password: string, code?: string): Promise<Result<null>>;
   getSession(): Promise<Session | null>;
 
   getSeller(): Promise<Result<Seller>>;
@@ -80,7 +81,12 @@ export interface Api {
   getGateways(): Promise<Result<Record<GatewayId, GatewayState>>>;
   saveGateway(id: GatewayId, input: { mode: GatewayMode; fields: Record<string, string>; sealed?: string }): Promise<Result<null>>;
   setGatewayEnabled(id: GatewayId, enabled: boolean): Promise<Result<null>>;
-  gatewayCheckoutData(slug: string, id: GatewayId): Promise<Result<{ mode: GatewayMode; fields: Record<string, string>; sealed: string }>>;
+  /** Starts the online payment for an order that was just placed. Returns where to send the customer, or a Fawry reference. */
+  startGatewayPayment(
+    publicId: string,
+    gateway: GatewayId,
+    ctx: { slug: string; amount: number; customerName: string; customerPhone: string },
+  ): Promise<Result<{ url?: string | null; reference?: string | null }>>;
   quoteStoreOrder(slug: string, lines: { productId: string; quantity: number }[], governorate: string, couponCode: string): Promise<Result<Quote>>;
   captureLead(slug: string, input: { name: string; phone: string; lines: { productId: string; quantity: number }[] }): Promise<void>;
   listLeads(): Promise<Result<AbandonedCheckout[]>>;

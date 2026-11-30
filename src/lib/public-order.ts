@@ -12,7 +12,7 @@ export const PUBLIC_ITEM_KEYS: readonly string[] = fields.item;
 
 function pick(source: Record<string, unknown>, keys: readonly string[]) {
   const out: Record<string, unknown> = {};
-  for (const key of keys) if (key in source) out[key] = source[key];
+  for (const key of keys) if (Object.hasOwn(source, key)) out[key] = source[key];
   return out;
 }
 

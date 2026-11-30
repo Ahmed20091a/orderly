@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { completeEmail, emailProblem } from "./email-check";
 import { FREE_PLAN_MAX, FREE_PLAN_MIN, MAX_FORM_ITEMS, MAX_ITEM_PRICE, MAX_ITEM_QUANTITY, MAX_ORDER_TOTAL, orderTotalCents, toCents } from "./limits";
 
 // Zod 4 probes Function("") to decide on JIT; under our CSP (no unsafe-eval) that probe
@@ -6,11 +7,16 @@ import { FREE_PLAN_MAX, FREE_PLAN_MIN, MAX_FORM_ITEMS, MAX_ITEM_PRICE, MAX_ITEM_
 z.config({ jitless: true });
 
 const email = z
-  .string()
+  .preprocess((v) => (typeof v === "string" ? completeEmail(v) : v), z.string()
   .trim()
   .min(5, "البريد الإلكتروني مطلوب")
   .max(160)
-  .regex(/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/, "بريد إلكتروني غير صالح");
+  .regex(/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/, "بريد إلكتروني غير صالح"));
+
+const signupEmail = email.superRefine((value, ctx) => {
+  const problem = emailProblem(value);
+  if (problem) ctx.addIssue({ code: "custom", message: problem });
+});
 
 const password = z
   .string()
@@ -47,7 +53,7 @@ export const registerSchema = z.object({
   storeName: z.string().trim().min(2, "اسم المتجر مطلوب").max(80),
   ownerName: z.string().trim().min(2, "اسمك مطلوب").max(80),
   phone,
-  email,
+  email: signupEmail,
   password,
 });
 
@@ -137,7 +143,7 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
 export const customerRegisterSchema = z.object({
   name: z.string().trim().min(2, "اسمك مطلوب").max(80),
   phone,
-  email,
+  email: signupEmail,
   password,
 });
 
@@ -184,4 +190,5 @@ export const storeOrderSchema = z.object({
   couponCode: z.string().max(24).optional(),
   paymentMethod: z.enum(["cash", "instapay", "vodafone_cash", "paymob", "kashier", "fawry"]).optional(),
   website: z.string().max(200).optional(),
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional(),
 });

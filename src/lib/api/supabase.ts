@@ -14,6 +14,7 @@ import {
   requestPasswordResetAction,
   isAdminAction,
 } from "@/app/actions/auth";
+import { getGatewaysAction, saveGatewayAction, setGatewayEnabledAction } from "@/app/actions/gateways";
 import { getSellerAction, updateSellerAction, getPlatformSettingsAction } from "@/app/actions/seller";
 import {
   createOrderAction,
@@ -24,6 +25,12 @@ import {
 } from "@/app/actions/orders";
 import {
   customerOrdersAction,
+  captureLeadAction,
+  dismissLeadAction,
+  getStoreConfigAction,
+  listLeadsAction,
+  quoteStoreOrderAction,
+  saveStoreConfigAction,
   deleteProductAction,
   getPublicStoreAction,
   getStoreSettingsAction,
@@ -33,6 +40,7 @@ import {
   setStoreAction,
   signUpCustomerAction,
   submitStoreOrderAction,
+  deleteCustomerAccountAction,
 } from "@/app/actions/store";
 import {
   adminAuditLogAction,
@@ -86,10 +94,11 @@ export const supabaseApi: Api = {
   mode: "supabase",
 
   signUp: (input) => signUpAction(input),
-  signIn: (email, password) => signInAction(email, password),
+  signIn: (email, password, audience) => signInAction(email, password, audience),
   signOut: () => signOutAction(),
+  deleteCustomerAccount: (confirmEmail) => deleteCustomerAccountAction(confirmEmail),
   requestPasswordReset: (email) => requestPasswordResetAction(email),
-  updatePassword: (password) => updatePasswordAction(password),
+  updatePassword: (password, code) => updatePasswordAction(password, code),
   getSession: () => getSessionAction(),
 
   getSeller: () => getSellerAction(),
@@ -124,19 +133,30 @@ export const supabaseApi: Api = {
   listProducts: () => listProductsAction(),
   saveProduct: (input) => saveProductAction(input),
   deleteProduct: (id) => deleteProductAction(id),
-  // Delivery prices, offers, coupons and abandoned checkouts exist in the demo build only for now.
-  // They need new tables and RLS (a later migration), so the live-database build says so plainly.
+  // Gateways (sealed keys) and admin replacement orders exist in the demo build only for now.
   confirmEmail: async () => fail("التأكيد بيتم من الرابط في رسالة البريد"),
-  getStoreConfig: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
-  saveStoreConfig: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
-  getGateways: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
-  saveGateway: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
-  setGatewayEnabled: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
-  gatewayCheckoutData: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
-  quoteStoreOrder: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
-  captureLead: async () => undefined,
-  listLeads: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
-  dismissLead: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  getStoreConfig: () => getStoreConfigAction(),
+  saveStoreConfig: (input) => saveStoreConfigAction(input),
+  getGateways: () => getGatewaysAction(),
+  saveGateway: (id, input) => saveGatewayAction(id, input),
+  setGatewayEnabled: (id, enabled) => setGatewayEnabledAction(id, enabled),
+  startGatewayPayment: async (publicId, gateway) => {
+    try {
+      const res = await fetch("/api/pay/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ publicId, gateway }),
+      });
+      const body = (await res.json()) as { url?: string | null; error?: string };
+      return body.url ? done({ url: body.url }) : fail(body.error ?? "x");
+    } catch {
+      return fail("x");
+    }
+  },
+  quoteStoreOrder: (slug, lines, governorate, couponCode) => quoteStoreOrderAction(slug, lines, governorate, couponCode),
+  captureLead: (slug, input) => captureLeadAction(slug, input),
+  listLeads: () => listLeadsAction(),
+  dismissLead: (id) => dismissLeadAction(id),
   reviewOrder: (id, decision) => reviewOrderAction(id, decision),
   getPublicStore: (slug) => getPublicStoreAction(slug),
   submitStoreOrder: (slug, input) => submitStoreOrderAction(slug, input),
@@ -149,7 +169,7 @@ export const supabaseApi: Api = {
   adminSetSellerStatus: (id, status) => adminSetSellerStatusAction(id, status),
   adminUpdateSettings: (patch) => adminUpdateSettingsAction(patch),
   adminAuditLog: () => adminAuditLogAction(),
-  adminLookupOrder: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
-  adminCreateReplacement: async () => fail("متاح في النسخة التجريبية فقط حاليًا"),
+  adminLookupOrder: async () => fail("الميزة دي لسه مش متاحة، هتتفعّل قريبًا"),
+  adminCreateReplacement: async () => fail("الميزة دي لسه مش متاحة، هتتفعّل قريبًا"),
   claimAdmin: (token) => claimAdminAction(token),
 };

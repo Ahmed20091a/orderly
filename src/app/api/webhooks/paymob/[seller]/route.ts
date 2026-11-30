@@ -1,0 +1,48 @@
+import { paymobHmacValid, readPaymobTransaction } from "@/lib/gateways/paymob-webhook";
+import { unseal } from "@/lib/gateways/seal";
+import { serviceRpc } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+
+const reply = (status: number, body: Record<string, unknown> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+// Paymob transaction callback. Nothing is trusted until the signature matches the seller's own key;
+// the paid amount is then compared with the order total inside the database.
+export async function POST(req: Request, ctx: { params: Promise<{ seller: string }> }) {
+  const { seller } = await ctx.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(seller)) return reply(400);
+  const hmac = new URL(req.url).searchParams.get("hmac") ?? "";
+  const text = await req.text();
+  if (text.length > 20000) return reply(413);
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return reply(400);
+  }
+  const obj = payload && typeof payload === "object" ? (payload as Record<string, unknown>).obj : null;
+  if (!obj || typeof obj !== "object") return reply(400);
+
+  const cfg = await serviceRpc("get_gateway_for_webhook", { p_seller: seller, p_gateway: "paymob" });
+  const row = cfg.data as { fields: Record<string, string>; sealed: string } | null;
+  const secrets = row ? unseal("paymob", row.sealed) : null;
+  if (!row || !secrets?.hmacSecret) return reply(401);
+  if (!paymobHmacValid(obj as Record<string, unknown>, hmac, secrets.hmacSecret)) return reply(401);
+
+  const tx = readPaymobTransaction(obj as Record<string, unknown>);
+  if (!tx) return reply(400);
+  const allowed = (row.fields.integrationId ?? "").split(",");
+  if (!allowed.includes(tx.integrationId)) return reply(400);
+
+  const result = await serviceRpc("record_gateway_payment", {
+    p_seller: seller,
+    p_gateway: "paymob",
+    p_ref_prefix: tx.refPrefix,
+    p_txn: tx.txn,
+    p_amount_cents: tx.amountCents,
+    p_success: tx.success,
+  });
+  if (result.error) return reply(500);
+  return reply(200, { result: result.data });
+}

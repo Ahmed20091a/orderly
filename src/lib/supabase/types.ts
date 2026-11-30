@@ -67,6 +67,10 @@ export interface Database {
           review_status: "pending" | "accepted" | "rejected";
           source: "manual" | "storefront";
           customer_user_id: string | null;
+          governorate: string | null;
+          shipping_fee: number;
+          discount: number;
+          coupon_code: string | null;
           total: number;
           created_at: string;
           updated_at: string;
@@ -175,6 +179,18 @@ export interface Database {
         Update: { name?: string; price?: number; active?: boolean };
         Relationships: [];
       };
+      store_configs: {
+        Row: { seller_id: string; config: Json; updated_at: string };
+        Insert: { seller_id: string; config: Json };
+        Update: { config?: Json };
+        Relationships: [];
+      };
+      leads: {
+        Row: { id: string; seller_id: string; name: string; phone: string; phone_key: string; items_count: number; total: number; created_at: string };
+        Insert: { seller_id: string; name: string; phone: string; phone_key: string; items_count: number; total: number };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -220,7 +236,22 @@ export interface Database {
       set_store: { Args: { p_slug: string; p_open: boolean }; Returns: undefined };
       review_order: { Args: { p_order_id: string; p_decision: string }; Returns: string };
       get_public_store: { Args: { p_slug: string }; Returns: Json | null };
-      submit_store_order: { Args: { p_slug: string; p_customer: Json; p_lines: Json; p_user: string | null }; Returns: string };
+      submit_store_order: { Args: { p_slug: string; p_customer: Json; p_lines: Json; p_user: string | null; p_pricing?: Json | null; p_idem?: string | null }; Returns: string };
+      anonymize_customer: { Args: { p_user: string }; Returns: number };
+      get_quote_data: { Args: { p_slug: string }; Returns: Json | null };
+      capture_lead: { Args: { p_slug: string; p_name: string; p_phone: string; p_lines: Json }; Returns: undefined };
+      prepare_gateway_checkout: { Args: { p_public_id: string; p_gateway: string }; Returns: Json };
+      daily_digest: { Args: Record<string, never>; Returns: Json };
+      list_open_stores: { Args: { p_limit?: number }; Returns: Json };
+      unconfirmed_user_by_email: { Args: { p_email: string }; Returns: string | null };
+      prepare_signup_email: { Args: { p_email: string }; Returns: string };
+      list_open_products: { Args: { p_q?: string | null; p_limit?: number }; Returns: Json };
+      issue_signup_code: { Args: { p_user: string; p_hash: string }; Returns: string };
+      check_signup_code: { Args: { p_user: string; p_hash: string }; Returns: string };
+      get_gateway_for_webhook: { Args: { p_seller: string; p_gateway: string }; Returns: Json | null };
+      record_gateway_payment: { Args: { p_seller: string; p_gateway: string; p_ref_prefix: string; p_txn: string; p_amount_cents: number; p_success: boolean }; Returns: string };
+      admin_issue_email_code: { Args: { p_hash: string }; Returns: string };
+      admin_verify_email_code: { Args: { p_hash: string }; Returns: string };
       customer_orders: { Args: Record<string, never>; Returns: Json };
     };
     Enums: { [_ in never]: never };

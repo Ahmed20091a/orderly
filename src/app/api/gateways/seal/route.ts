@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return json({ error: "طلب غير مسموح" }, 403);
-  if (limited(req, "seal", 20)) return json({ error: "محاولات كتير، استنى شوية" }, 429);
+  if (await limited(req, "seal", 20)) return json({ error: "محاولات كتير، استنى شوية" }, 429);
   if (!sealingAvailable()) return json({ error: "تخزين المفاتيح غير مفعّل على الخادم" }, 503);
   const body = await readBody(req);
   if (!body || !isGatewayId(body.gateway) || !body.fields || typeof body.fields !== "object") return json({ error: "بيانات غير صالحة" }, 400);

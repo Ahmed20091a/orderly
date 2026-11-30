@@ -36,7 +36,7 @@ export async function supabaseServer() {
  * Anything else the app needs runs as the signed-in user (RLS) or through an
  * admin RPC that re-checks admin + AAL2 inside the database.
  */
-export const SERVICE_RPC_NAMES = ["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order"] as const;
+export const SERVICE_RPC_NAMES = ["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer"] as const;
 type ServiceFn = (typeof SERVICE_RPC_NAMES)[number];
 type Fns = Database["public"]["Functions"];
 
@@ -64,3 +64,15 @@ export const serviceRpc: ServiceRpc = async (name, args) => {
   const result = await (cached.client.rpc as any)(name, args);
   return { data: result.data ?? null, error: result.error ? { message: result.error.message } : null };
 };
+
+
+/** Auth admin calls (create or confirm an account). Same key, same file as every other service use. */
+export async function authAdminFetch(path: string, init: { method: string; body: unknown }): Promise<Response | null> {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key || !SUPABASE_URL) return null;
+  return fetch(`${SUPABASE_URL}/auth/v1/admin/${path}`, {
+    method: init.method,
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify(init.body),
+  });
+}

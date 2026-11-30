@@ -57,7 +57,7 @@ async function register(p, theme) {
 const pub = ["/", "/login", "/register", "/account/login", "/account/register", "/confirm-email?sent=1&token=x", "/forgot-password", "/reset-password", "/admin/login", "/s/noor-store", "/track/none", "/join"];
 const priv = ["/dashboard", "/dashboard/orders", "/dashboard/orders/new", "/dashboard/store", "/dashboard/offers", "/dashboard/leads", "/dashboard/profit", "/dashboard/gateways", "/dashboard/settings"];
 const report = [];
-for (const theme of ["dark", "light"]) for (const [size, vp, mob] of [["desktop", { width: 1360, height: 820 }, false], ["mobile", { width: 390, height: 844 }, true]]) {
+for (const theme of (process.env.THEME ? [process.env.THEME] : ["dark", "light"])) for (const [size, vp, mob] of ([["desktop", { width: 1360, height: 820 }, false], ["mobile", { width: 390, height: 844 }, true]]).filter(([s]) => !process.env.SIZE || s === process.env.SIZE)) {
   const ctx = await b.newContext({ viewport: vp, isMobile: mob, locale: "ar-EG" });
   await ctx.addCookies([{ name: "orderly-theme", value: theme, url: BASE }]);
   const p = await ctx.newPage();

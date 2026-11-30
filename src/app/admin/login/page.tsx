@@ -45,7 +45,7 @@ export default function AdminLoginPage() {
             <ShieldCheck className="h-6 w-6" />
           </span>
           <h1 className="mt-4 text-xl font-extrabold text-white">لوحة إدارة Orderly</h1>
-          <p className="mt-1 text-[12.5px] text-white/50">
+          <p className="mt-1 text-[12.5px] text-white/60">
             الدخول مخصص لحساب الإدارة فقط.
           </p>
         </div>
@@ -82,7 +82,7 @@ export default function AdminLoginPage() {
           </Button>
         </form>
 
-        <p className="mt-4 text-center text-[12px] text-white/40">
+        <p className="mt-4 text-center text-[12px] text-white/60">
           <Link href="/" className="hover:text-white/70">
             رجوع للموقع
           </Link>

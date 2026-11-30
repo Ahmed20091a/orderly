@@ -10,7 +10,7 @@ const str = (v: unknown, max: number) => (typeof v === "string" && v.length <= m
 
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return json({ error: "طلب غير مسموح" }, 403);
-  if (limited(req, "checkout", 10)) return json({ error: "محاولات كتير، استنى شوية" }, 429);
+  if (await limited(req, "checkout", 10)) return json({ error: "محاولات كتير، استنى شوية" }, 429);
   const body = await readBody(req);
   if (!body || !isGatewayId(body.gateway)) return json({ error: "بيانات غير صالحة" }, 400);
   const gateway = body.gateway;
