@@ -70,14 +70,6 @@ async function loadQuote(slug: string, lines: QuoteLine[], governorate: string, 
   return { config, quote: computeQuote({ lines: priced, governorate: governorate || null, couponCode, config }) };
 }
 
-function translateAuth(message: string) {
-  const text = message.toLowerCase();
-  if (text.includes("user already registered")) return "البريد الإلكتروني مستخدم بالفعل";
-  if (text.includes("rate limit") || text.includes("too many")) return "محاولات كثيرة، جرب بعد شوية";
-  if (text.includes("password")) return "كلمة السر ضعيفة، استخدم 8 حروف ورقم على الأقل";
-  return "تعذر إنشاء الحساب، جرب تاني";
-}
-
 /* ----------------------------- public store ----------------------------- */
 
 /** Public store page. Unknown, closed and suspended stores all answer the same way. */

@@ -145,7 +145,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         {/* Main */}
         <div className="min-w-0 flex-1">
-          <header className="print:hidden sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-sand-50 px-4 sm:px-6">
+          <header className="print:hidden sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-slate-200/80 bg-sand-50 px-3 sm:gap-3 sm:px-6">
             <div className="flex items-center gap-2 lg:hidden">
               <button
                 type="button"
@@ -165,10 +165,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Link href="/dashboard/store">
+              <Link href="/dashboard/store" aria-label="رابط المتجر">
                 <Button size="sm" variant="outline">
                   <Store className="h-4 w-4" />
-                  رابط المتجر
+                  <span className="hidden sm:inline">رابط المتجر</span>
                 </Button>
               </Link>
             </div>

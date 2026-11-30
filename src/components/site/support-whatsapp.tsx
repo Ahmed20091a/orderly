@@ -28,7 +28,7 @@ export function SupportWhatsapp() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="كلّم فريق Orderly على واتساب"
-      className={`fixed left-5 z-40 ${pathname.startsWith("/dashboard/orders/") ? "bottom-24" : "bottom-5"} flex items-center gap-2 rounded-full bg-[#1fa855] px-4 py-3 text-[13px] font-bold text-white shadow-lift transition hover:scale-[1.03] hover:bg-[#188a45]`}
+      className={`fixed left-5 z-40 ${pathname.startsWith("/dashboard/orders/") ? "bottom-24" : "bottom-5"} flex items-center gap-2 rounded-full bg-[#157f3c] px-4 py-3 text-[13px] font-bold text-white shadow-lift transition hover:scale-[1.03] hover:bg-[#0f6a31]`}
     >
       <MessageCircle className="h-5 w-5" />
       <span className="hidden sm:inline">كلّمنا على واتساب</span>

@@ -22,9 +22,16 @@ const shirt = (await o.query("select id from public.products where seller_id=$1"
 const lines = JSON.stringify([{ product_id: shirt, quantity: 1 }]);
 const cust = (phone) => JSON.stringify({ name: "منى", phone, address: "شارع 1", notes: "" });
 const price = (extra = {}) => JSON.stringify({ governorate: "القاهرة", shipping: 0, discount: 15, coupon: "SAVE10", payment: "cash", ...extra });
-const submit = (phone, pr, idem = null, user = null) =>
-  expectError(c, "select public.submit_store_order('shop-a', $1::jsonb, $2::jsonb, $3::uuid, $4::jsonb, $5) as pub", [cust(phone), lines, user, pr, idem]);
+// the order function reads the coupon from the store's saved settings, so each case saves the coupon it is about to use
+const cfgFor = async (pr) => {
+  const p = JSON.parse(pr);
+  const coupons = p.coupon ? [{ code: p.coupon, kind: "fixed", value: 15, minSubtotal: 0, active: true, maxUses: p.coupon_max_uses ?? 0, perPhone: p.coupon_per_phone ?? 0, expiresAt: p.coupon_expires ? p.coupon_expires.slice(0, 10) : "" }] : [];
+  await o.query("insert into public.store_configs (seller_id, config) values ($1, $2::jsonb) on conflict (seller_id) do update set config = excluded.config", [IDS.A, JSON.stringify({ coupons })]);
+};
+const submit = async (phone, pr, idem = null, user = null) => { await cfgFor(pr);
+  return expectError(c, "select public.submit_store_order('shop-a', $1::jsonb, $2::jsonb, $3::uuid, $4::jsonb, $5) as pub", [cust(phone), lines, user, pr, idem]); };
 const run = async (phone, pr, idem = null, user = null) => {
+  await cfgFor(pr);
   await asService();
   try {
     return (await c.query("select public.submit_store_order('shop-a', $1::jsonb, $2::jsonb, $3::uuid, $4::jsonb, $5) as pub", [cust(phone), lines, user, pr, idem])).rows[0].pub;
@@ -68,6 +75,7 @@ e = await submit("01033330003", price({ coupon: "BAD", coupon_max_uses: -1 }));
 suite.check("negative limits are rejected: invalid_pricing", /invalid_pricing/.test(e ?? ""), e ?? "");
 
 // ---- concurrency: 12 parallel uses of a coupon limited to 3
+await cfgFor(price({ coupon: "RACE", coupon_max_uses: 3 }));
 const clients = await Promise.all(Array.from({ length: 12 }, async () => { const x = await connect(db.url); await actAs(x, { role: "service_role" }); return x; }));
 const results = await Promise.all(clients.map(async (x, i) => {
   try {
@@ -140,5 +148,20 @@ suite.check("the account can now be deleted", del === null, del ?? "");
 await asOwner();
 const e2 = await expectError(c, "update public.orders set customer_user_id = null where customer_user_id is not null");
 suite.check("outside anonymize_customer the customer link still cannot be edited", /order_field_locked/.test(e2 ?? ""), e2 ?? "");
+
+// ---- the order function re-checks the discount and coupon against the saved settings (0030)
+await o.query("insert into public.store_configs (seller_id, config) values ($1, $2::jsonb) on conflict (seller_id) do update set config = excluded.config", [IDS.A, JSON.stringify({ coupons: [{ code: "TEN", kind: "percent", value: 10, minSubtotal: 0, active: true, maxUses: 0, perPhone: 0, expiresAt: "" }, { code: "OFF", kind: "percent", value: 50, minSubtotal: 0, active: false, maxUses: 0, perPhone: 0, expiresAt: "" }] })]);
+await asService();
+e = await expectError(c, "select public.submit_store_order('shop-a', $1::jsonb, $2::jsonb, null::uuid, $3::jsonb, null)", [cust("01077770001"), lines, price({ coupon: undefined, discount: 15 })]);
+suite.check("a discount with no offer behind it is refused", /invalid_pricing/.test(e ?? ""), e ?? "");
+e = await expectError(c, "select public.submit_store_order('shop-a', $1::jsonb, $2::jsonb, null::uuid, $3::jsonb, null)", [cust("01077770002"), lines, price({ coupon: "NOPE", discount: 15 })]);
+suite.check("a coupon that is not in the store settings is refused", /invalid_pricing/.test(e ?? ""), e ?? "");
+e = await expectError(c, "select public.submit_store_order('shop-a', $1::jsonb, $2::jsonb, null::uuid, $3::jsonb, null)", [cust("01077770003"), lines, price({ coupon: "OFF", discount: 75 })]);
+suite.check("a switched-off coupon is refused", /invalid_pricing/.test(e ?? ""), e ?? "");
+e = await expectError(c, "select public.submit_store_order('shop-a', $1::jsonb, $2::jsonb, null::uuid, $3::jsonb, null)", [cust("01077770004"), lines, price({ coupon: "TEN", discount: 40 })]);
+suite.check("a discount bigger than the coupon gives is refused", /invalid_pricing/.test(e ?? ""), e ?? "");
+e = await expectError(c, "select public.submit_store_order('shop-a', $1::jsonb, $2::jsonb, null::uuid, $3::jsonb, null)", [cust("01077770005"), lines, price({ coupon: "TEN", discount: 15 })]);
+suite.check("the exact coupon discount is accepted", e === null, e ?? "");
+await asOwner();
 suite.finish();
 process.exit(process.exitCode ?? 0);

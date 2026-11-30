@@ -56,6 +56,7 @@ await asA();
 suite.check("a seller cannot call get_quote_data", /permission denied/.test((await expectError(c, "select public.get_quote_data('shop-a')")) ?? ""));
 
 // ---- priced orders
+await o.query("insert into public.store_configs (seller_id, config) values ($1, $2::jsonb) on conflict (seller_id) do update set config = excluded.config", [IDS.A, JSON.stringify({ coupons: [{ code: "SAVE", kind: "fixed", value: 30.05, minSubtotal: 0, active: true, maxUses: 0, perPhone: 0, expiresAt: "" }] })]);
 await asService();
 const submit = (cu, ln, pr) => expectError(c, "select public.submit_store_order('shop-a', $1::jsonb, $2::jsonb, null, $3::jsonb)", [JSON.stringify(cu), ln, pr === null ? null : JSON.stringify(pr)]);
 e = await submit(cust, lines([[shirt, 2], [shoes, 1]]), { governorate: "القاهرة", shipping: 60, discount: 30.05, coupon: "SAVE", payment: "instapay" });

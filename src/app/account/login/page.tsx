@@ -71,7 +71,7 @@ export default function CustomerLoginPage() {
           password={password}
           audience="customer"
           autoSend={autoSend}
-          onDone={(s) => router.push(safeNext(window.location.search) ?? "/account/orders")}
+          onDone={() => router.push(safeNext(window.location.search) ?? "/account/orders")}
           onChangeEmail={() => {
             setStep("form");
             setError("");

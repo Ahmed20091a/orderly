@@ -17,6 +17,7 @@ await c.query("select public.set_store('shop-a', true)");
 await c.query("insert into public.products (seller_id, name, price) values ($1,'قميص',150)", [IDS.A]);
 await as("owner");
 const prod = (await o.query("select id from public.products where seller_id=$1", [IDS.A])).rows[0].id;
+await o.query("insert into public.store_configs (seller_id, config) values ($1, $2::jsonb) on conflict (seller_id) do update set config = excluded.config", [IDS.A, JSON.stringify({ qtyOffer: { minQty: 2, percent: 10 } })]);
 await as("service_role");
 const pub = (await c.query("select public.submit_store_order('shop-a', $1::jsonb, $2::jsonb, null, $3::jsonb) p", [
   JSON.stringify({ name: "منى", phone: "01012345678", address: "شارع 1", notes: "" }),

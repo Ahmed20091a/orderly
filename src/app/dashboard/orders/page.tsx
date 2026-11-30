@@ -118,7 +118,7 @@ export default function OrdersPage() {
               type="button"
               onClick={() => setStatus(filter.value)}
               className={cn(
-                "shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition",
+                "shrink-0 rounded-full px-3.5 min-h-10 py-2 text-[12px] font-semibold transition",
                 status === filter.value
                   ? "bg-ink text-white"
                   : "bg-white text-ink-soft ring-1 ring-inset ring-slate-200 hover:bg-slate-50",

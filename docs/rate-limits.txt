@@ -1,0 +1,50 @@
+ORDERLY - RATE LIMITS (per action)
+Each limit is counted in the database (consume_rate_limit). If the limit service cannot be reached, the action is refused (fail closed), never allowed. Covered by src/tests/rate-limit.test.ts.
+Per-visitor limits use the address from the trusted proxy header. When no trusted address exists, all such visitors share one bucket with a 10x higher count.
+Format: name: max N per window (window in milliseconds as written in code)
+
+admin-action: max 120 per 60 * 1000
+admin-bootstrap (per visitor): max 5 per 60 * 60 * 1000
+admin-bootstrap: max 20 per 60 * 60 * 1000
+admin-code-send (per visitor): max 10 per 60 * 60 * 1000
+admin-code-send-acct: max 6 per 60 * 60 * 1000
+admin-code-verify (per visitor): max 20 per 60 * 60 * 1000
+admin-code-verify-acct: max 15 per 60 * 60 * 1000
+cdelete: max 3 per 60 * 60 * 1000
+csignup (per visitor): max 20 per 60 * 60 * 1000
+csignup-burst (per visitor): max 3 per 10 * 1000
+enforceRateLimit("csignup-acct", canonicalEmail(parsed.data.email)
+enforceRateLimit("reset-verify-acct", parsed.data.email.trim()
+enforceRateLimit("signin-probe-acct", canonicalEmail(parsed.data.email)
+enforceRateLimit("signup-verify-acct", parsed.data.email.toLowerCase()
+enforceRateLimit("signup-wait", parsed.data.email.trim()
+gateway-save: max 20 per 60 * 60 * 1000
+gateway-toggle: max 30 per 60 * 60 * 1000
+google-callback (per visitor): max 30 per 15 * 60 * 1000
+google-complete: max 10 per 60 * 60 * 1000
+google-start (per visitor): max 20 per 15 * 60 * 1000
+order-create: max 30 per 60 * 1000
+order-review: max 60 per 60 * 1000
+platform-request: max 10 per 60 * 60 * 1000
+product-save: max 60 per 60 * 1000
+products-list (per visitor): max 40 per 60 * 1000
+public-order (per visitor): max 30 per 60 * 1000
+public-order-token: max 60 per 60 * 1000
+reset-verify (per visitor): max 20 per 60 * 60 * 1000
+signin-probe (per visitor): max 5 per 15 * 60 * 1000
+signup-burst (per visitor): max 3 per 10 * 1000
+signup-resend (per visitor): max 30 per 60 * 60 * 1000
+signup-verify (per visitor): max 30 per 60 * 60 * 1000
+source-step: max 60 per 60 * 60 * 1000
+store-config: max 60 per 60 * 60 * 1000
+store-lead (per visitor): max 10 per 60 * 60 * 1000
+store-lead-phone: max 6 per 60 * 60 * 1000
+store-order (per visitor): max 5 per 10 * 60 * 1000
+store-order-phone: max 5 per 60 * 60 * 1000
+store-order-slug: max 60 per 60 * 60 * 1000
+store-quote (per visitor): max 120 per 60 * 1000
+store-quote-slug: max 600 per 60 * 1000
+store-read (per visitor): max 60 per 60 * 1000
+store-read-slug: max 300 per 60 * 1000
+store-set: max 20 per 60 * 60 * 1000
+stores-list (per visitor): max 30 per 60 * 1000

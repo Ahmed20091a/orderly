@@ -1,0 +1,22 @@
+ORDERLY - OPERATIONS NOTES
+
+1) Delete a merchant or customer account (admin only)
+- Merchant: Admin panel > merchants > delete. This removes the seller row; products, orders, items, configs and gateway secrets cascade. Customers' own accounts are separate and stay.
+- Customer: the customer deletes their own account from the account page. Their orders are anonymized first (name and phone removed, order kept for the merchant's books), then the login is deleted.
+- Never delete the admin account. Every admin action is written to audit_log.
+- Manual fallback (database owner only): delete from auth.users where id = '<user id>'. Cascades handle the rest.
+
+2) Backup and restore
+- Supabase keeps daily backups on its plan; the free plan does not include point-in-time restore. Before any risky change, export the data with pg_dump using the database password (from the vault) and keep the file private.
+- The schema is fully rebuilt from supabase/migrations 0001..0030. scripts/lib/pg-harness.mjs applies all of them to an empty database in every test run, so a fresh restore of the schema is proven continuously.
+- Restore order: apply migrations to a new project, then load the data dump, then set the environment variables on Vercel and deploy.
+
+3) Rollback of a bad deploy
+- Vercel keeps every deployment. Promote the previous good deployment (Vercel dashboard > Deployments > the previous one > Promote to Production), or run: vercel promote <deployment url>.
+- Database migrations are additive; each file states its rollback in the first lines. Apply the rollback only if the new code is also rolled back.
+
+4) After every deploy
+- Run: SITE=https://orderly-eg.vercel.app node scripts/smoke.mjs  (read-only, public pages and headers only).
+
+5) Secrets
+- Secrets live only in Vercel environment variables and the vault. Nothing secret is in the repository or in the browser bundle (checked by a build scan: build with marker values and search .next/static and .next/server).

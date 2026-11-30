@@ -7,7 +7,6 @@ import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
-import { IS_DEMO } from "@/lib/config";
 
 export default function AdminLoginPage() {
   const api = useApi();
