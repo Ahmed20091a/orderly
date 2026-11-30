@@ -14,6 +14,20 @@ export function middleware(request: NextRequest) {
   if (path === "/account/orders" && !request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) {
     return NextResponse.redirect(new URL("/account/login", request.url));
   }
+  if (request.method === "POST" && request.headers.has("next-action")) {
+    const origin = request.headers.get("origin");
+    const host = request.headers.get("host");
+    const site = request.headers.get("sec-fetch-site");
+    let same = false;
+    try {
+      same = Boolean(origin && host && new URL(origin).host === host);
+    } catch {
+      same = false;
+    }
+    if (!same || (site && site !== "same-origin")) {
+      return new NextResponse(null, { status: 403 });
+    }
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV !== "production";
 

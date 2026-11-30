@@ -2,6 +2,8 @@
 
 import { canonicalEmail } from "@/lib/email-canon";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { ROLE_COOKIE } from "@/lib/role-hint";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -126,7 +128,8 @@ export async function signInAction(email: string, password: string, audience?: s
     // so the page cannot be used to test lists of addresses.
     if ((error?.message ?? "").toLowerCase().includes("invalid login credentials")) {
       const probe = await enforceClientLimit("signin-probe", 5, 15 * 60 * 1000);
-      if (probe.ok) {
+      const probeAcct = await enforceRateLimit("signin-probe-acct", canonicalEmail(parsed.data.email), 3, 15 * 60 * 1000);
+      if (probe.ok && probeAcct.ok) {
         const known = await serviceRpc("account_exists_by_email", { p_email: parsed.data.email });
         if (known.data === false) return { ok: false, error: NO_ACCOUNT };
       }
@@ -154,6 +157,8 @@ export async function signInAction(email: string, password: string, audience?: s
     return { ok: false, error: "ده حساب عميل. سجّل دخولك من صفحة دخول العميل." };
   }
 
+  const jar = await cookies();
+  jar.set(ROLE_COOKIE, isAdmin ? "admin" : isCustomer ? "customer" : "seller", { path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 7 });
   return {
     ok: true,
     data: {
@@ -169,6 +174,7 @@ export async function signInAction(email: string, password: string, audience?: s
 export async function signOutAction(): Promise<void> {
   const supabase = await supabaseServer();
   await supabase.auth.signOut();
+  (await cookies()).delete(ROLE_COOKIE);
   revalidatePath("/");
 }
 

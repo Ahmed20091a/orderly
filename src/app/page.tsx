@@ -21,6 +21,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { SiteNavbar } from "@/components/site/navbar";
+import { roleHref, roleLabel, useRoleHint } from "@/components/site/role-hint-context";
 import { SiteFooter } from "@/components/site/footer";
 import { Marketplace } from "@/components/site/marketplace";
 import { Reveal } from "@/components/site/reveal";
@@ -86,6 +87,7 @@ const faqs = [
 ];
 
 export default function LandingPage() {
+  const role = useRoleHint();
   const api = useApi();
   const [limit, setLimit] = useState(50);
 
@@ -126,18 +128,20 @@ export default function LandingPage() {
                 وابعت للعميل رابط يتابع منه طلبه بدون حساب. مناسب لو بتبيع أونلاين في مصر من غير تعقيد.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link href="/join">
+                <Link href={role ? roleHref(role) : "/join"}>
                   <Button size="lg">
-                    ابدأ مجانًا
+                    {role ? roleLabel(role) : "ابدأ مجانًا"}
                     <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover/btn:-translate-x-1" />
                   </Button>
                 </Link>
-                <Link href="/login">
-                  <Button size="lg" variant="outline">
-                    <LogIn className="h-4 w-4" />
-                    عندي حساب، دخول
-                  </Button>
-                </Link>
+                {role ? null : (
+                  <Link href="/login">
+                    <Button size="lg" variant="outline">
+                      <LogIn className="h-4 w-4" />
+                      عندي حساب، دخول
+                    </Button>
+                  </Link>
+                )}
               </div>
               <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] font-medium text-ink-mute">
                 {["بدون كارت بنكي", "بدون متجر إلكتروني", "واجهة عربية RTL"].map((item) => (
@@ -389,8 +393,8 @@ export default function LandingPage() {
                   سجل حالات كامل للطلب
                 </li>
               </ul>
-              <Link href="/join" className="mt-6 block">
-                <Button className="w-full">ابدأ مجانًا</Button>
+              <Link href={role ? roleHref(role) : "/join"} className="mt-6 block">
+                <Button className="w-full">{role ? roleLabel(role) : "ابدأ مجانًا"}</Button>
               </Link>
             </Reveal>
 
@@ -459,14 +463,22 @@ export default function LandingPage() {
               سجّل حساب، ضيف أول طلب، وابعت الرابط للعميل. من غير التزام ومن غير بيانات دفع.
             </p>
             <div className="relative mt-7 flex flex-wrap justify-center gap-3">
-              <Link href="/join">
-                <Button size="lg">إنشاء حساب مجاني</Button>
-              </Link>
-              <Link href="/login">
-                <Button size="lg" variant="outline" className="border-white/20 bg-white/5 text-white hover:bg-white/10">
-                  عندي حساب
-                </Button>
-              </Link>
+              {role ? (
+                <Link href={roleHref(role)}>
+                  <Button size="lg">{roleLabel(role)}</Button>
+                </Link>
+              ) : (
+                <>
+                  <Link href="/join">
+                    <Button size="lg">إنشاء حساب مجاني</Button>
+                  </Link>
+                  <Link href="/login">
+                    <Button size="lg" variant="outline" className="border-white/20 bg-white/5 text-white hover:bg-white/10">
+                      عندي حساب
+                    </Button>
+                  </Link>
+                </>
+              )}
             </div>
           </Reveal>
         </section>

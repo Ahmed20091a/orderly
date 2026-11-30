@@ -3,6 +3,8 @@ import { Cairo } from "next/font/google";
 import "./globals.css";
 import { ApiProvider } from "@/lib/api";
 import { ToastProvider } from "@/components/ui/toast";
+import { RoleHintProvider } from "@/components/site/role-hint-context";
+import { ROLE_COOKIE, parseRoleHint } from "@/lib/role-hint";
 import { cookies } from "next/headers";
 import { MOTION_COOKIE, THEME_COOKIE, parseReduceMotion, parseTheme } from "@/lib/theme";
 import { JsonLd } from "@/components/site/json-ld";
@@ -87,12 +89,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const jar = await cookies();
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   const reduceMotion = parseReduceMotion(jar.get(MOTION_COOKIE)?.value);
+  const hint = parseRoleHint(jar.get(ROLE_COOKIE)?.value);
+  const signedIn = jar.getAll().some((c) => c.name.startsWith("sb-"));
+  const role = signedIn ? (hint ?? "seller") : null;
   return (
     <html lang="ar" dir="rtl" className={`${cairo.variable}${theme === "dark" ? " dark" : ""}${reduceMotion ? " reduce-motion" : ""}`} suppressHydrationWarning>
       <body className="font-sans">
         <JsonLd data={structuredData} />
         <ApiProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <RoleHintProvider role={role}>
+            <ToastProvider>{children}</ToastProvider>
+          </RoleHintProvider>
           <SupportWhatsapp />
         </ApiProvider>
       </body>

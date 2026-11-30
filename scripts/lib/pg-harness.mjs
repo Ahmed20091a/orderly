@@ -35,6 +35,7 @@ const MIGRATIONS = [
   "0019_commerce_safety.sql",
   "0020_review_fixes.sql",
   "0021_account_exists.sql",
+  "0022_privacy_retention.sql",
 ];
 
 const migrationSql = (name) =>

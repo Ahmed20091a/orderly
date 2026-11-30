@@ -87,5 +87,15 @@ suite.check("unknown address does not exist", (await ex("nobody@shop.test")) ===
 await asA();
 e = await expectError(c, "select public.account_exists_by_email('admin@shop.test')");
 suite.check("signed-in users cannot call account_exists_by_email", /permission denied/.test(e ?? ""), e ?? "");
+// retention: old leads are removed by the daily job, recent ones stay
+await asOwner();
+const lead = (await o.query("select id from public.sellers limit 1")).rows[0].id;
+await o.query("insert into public.leads (seller_id, name, phone, phone_key, items_count, total) values ($1,'قديم','01055550001','01055550001',1,10),($1,'جديد','01055550002','01055550002',1,10)", [lead]);
+await o.query("update public.leads set created_at = now() - interval '120 days' where phone_key='01055550001'");
+await asService();
+const dg = (await c.query("select public.daily_digest() d")).rows[0].d;
+await asOwner();
+suite.check("daily job still returns the digest", dg && typeof dg.total_orders === "number");
+suite.check("a lead older than 90 days is removed, a recent one stays", (await n("select count(*) n from public.leads where phone_key='01055550001'")) === 0 && (await n("select count(*) n from public.leads where phone_key='01055550002'")) === 1);
 suite.finish();
 process.exit(process.exitCode ?? 0);

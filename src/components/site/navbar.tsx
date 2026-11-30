@@ -8,6 +8,7 @@ import { IS_DEMO } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import { useApi } from "@/lib/api";
 import { ThemeToggle } from "./theme-toggle";
+import { roleHref, roleLabel, useRoleHint } from "./role-hint-context";
 import type { Session } from "@/lib/types";
 
 export function Logo({ className }: { className?: string }) {
@@ -31,11 +32,16 @@ const links = [
 export function SiteNavbar() {
   const api = useApi();
   const [open, setOpen] = useState(false);
-  const [session, setSession] = useState<Session | null>(null);
+  const hint = useRoleHint();
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
 
   useEffect(() => {
     api.getSession().then(setSession);
   }, [api]);
+
+  // Until the live session answers, the server hint decides, so the button never flashes.
+  const role: "seller" | "customer" | "admin" | null =
+    session === undefined ? hint : session ? (session.isAdmin ? "admin" : session.isCustomer ? "customer" : "seller") : null;
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-sand-50">
@@ -63,10 +69,10 @@ export function SiteNavbar() {
             </span>
           ) : null}
           <ThemeToggle />
-          {session ? (
-            <Link href={session.isAdmin ? "/admin" : session.isCustomer ? "/account/orders" : "/dashboard"}>
+          {role ? (
+            <Link href={roleHref(role)}>
               <Button size="sm" variant="primary">
-                {session.isAdmin ? "لوحة الإدارة" : session.isCustomer ? "طلباتي" : "لوحة التحكم"}
+                {roleLabel(role)}
                 <ArrowLeft className="h-4 w-4" />
               </Button>
             </Link>
@@ -111,9 +117,9 @@ export function SiteNavbar() {
             ))}
           </nav>
           <div className="mt-3 flex gap-2">
-            {session ? (
-              <Link href={session.isAdmin ? "/admin" : session.isCustomer ? "/account/orders" : "/dashboard"} className="flex-1">
-                <Button className="w-full">{session.isAdmin ? "لوحة الإدارة" : session.isCustomer ? "طلباتي" : "لوحة التحكم"}</Button>
+            {role ? (
+              <Link href={roleHref(role)} className="flex-1">
+                <Button className="w-full">{roleLabel(role)}</Button>
               </Link>
             ) : (
               <>
