@@ -27,7 +27,8 @@ export function decideGoogle(f: GoogleFacts): GoogleOutcome {
     if (f.state !== f.intent.type) return { kind: "refuse", reason: "other_type", cleanup: undo(f) };
     return { kind: "signin", as: f.state };
   }
-  if (f.intent.mode === "login" && f.createdNow) return { kind: "refuse", reason: "no_account", cleanup: "delete_user" };
+  // the login page never creates or completes an account, whether this attempt made the user or an earlier half-finished one did
+  if (f.intent.mode === "login") return { kind: "refuse", reason: "no_account", cleanup: undo(f) };
   return { kind: "choose" };
 }
 

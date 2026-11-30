@@ -29,6 +29,10 @@ describe("google decision", () => {
   it("login with no account does not create one", () => {
     expect(decideGoogle(f({ createdNow: true }))).toEqual({ kind: "refuse", reason: "no_account", cleanup: "delete_user" });
   });
+  it("login never continues a half-finished account either", () => {
+    expect(decideGoogle(f({}))).toEqual({ kind: "refuse", reason: "no_account", cleanup: "none" });
+    expect(decideGoogle(f({ linkedNow: true }))).toEqual({ kind: "refuse", reason: "no_account", cleanup: "unlink" });
+  });
   it("register with no account asks for the type details", () => {
     expect(decideGoogle(f({ intent: { type: "seller", mode: "register" }, createdNow: true }))).toEqual({ kind: "choose" });
   });

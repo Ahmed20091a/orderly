@@ -35,5 +35,11 @@ suite.check("no TRUNCATE, TRIGGER or REFERENCES for anon, signed-in users or PUB
 const defs = (await o.query(`select r.rolname, d.defaclacl::text acl from pg_default_acl d join pg_roles r on r.oid=d.defaclrole join pg_namespace n on n.oid=d.defaclnamespace where n.nspname='public' and d.defaclobjtype='r'`)).rows;
 const badDefault = defs.filter((d) => /(anon|authenticated)=[a-zA-Z*]*[Dxtm]/.test(d.acl));
 suite.check("default privileges in public give anon and signed-in users no TRUNCATE, REFERENCES or TRIGGER on future tables", badDefault.length === 0, JSON.stringify(badDefault));
+// a function created now, the way a migration creates it, must not be executable by anon or signed-in users
+await o.query("begin");
+await o.query("create function public.zz_new_fn() returns int language sql as $$ select 1 $$");
+const nf = (await o.query("select has_function_privilege('anon','public.zz_new_fn()','EXECUTE') a, has_function_privilege('authenticated','public.zz_new_fn()','EXECUTE') u")).rows[0];
+await o.query("rollback");
+suite.check("a function created after the migrations is not executable by anon or signed-in users (no PUBLIC default)", nf.a === false && nf.u === false, JSON.stringify(nf));
 suite.finish();
 await stopServer();

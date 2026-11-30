@@ -56,6 +56,26 @@ const frozen = await rows(`select tablename from pg_policies where schemaname='p
 const need = ["orders","order_items","products","seller_gateways","leads","store_configs","seller_sources","platform_requests","order_payments"];
 const missing = need.filter((t) => !frozen.some((f) => f.tablename === t));
 check("every merchant-owned table has the restrictive suspended-merchant policy", missing.length === 0, missing.join());
+
+// 9. a brand-new table, sequence and function created the way migrations create them (as the migration role, in public):
+// created inside a transaction that is rolled back. Anonymous and signed-in roles must get nothing from the defaults.
+await c.query("begin");
+try {
+  await c.query("create table public.zz_acl_probe (id bigserial primary key, note text)");
+  await c.query("create function public.zz_acl_probe_fn() returns int language sql as $$ select 1 $$");
+  const t = await rows(`select grantee, privilege_type from information_schema.role_table_grants where table_schema='public' and table_name='zz_acl_probe' and grantee in ('anon','authenticated','PUBLIC')`);
+  check("a new table gets no rights for anon, signed-in users or PUBLIC", t.length === 0, JSON.stringify(t));
+  const rls = await rows(`select relrowsecurity from pg_class where oid = 'public.zz_acl_probe'::regclass`);
+  check("a new table has row level security OFF by default (so the every-table-has-RLS check above stays mandatory)", rls[0].relrowsecurity === false);
+  const sq = await rows(`select has_sequence_privilege('anon', 'public.zz_acl_probe_id_seq', 'USAGE') a, has_sequence_privilege('authenticated', 'public.zz_acl_probe_id_seq', 'USAGE') u, has_sequence_privilege('anon', 'public.zz_acl_probe_id_seq', 'SELECT') a2, has_sequence_privilege('authenticated', 'public.zz_acl_probe_id_seq', 'SELECT') u2`);
+  check("a new sequence gets no rights for anon or signed-in users", !sq[0].a && !sq[0].u && !sq[0].a2 && !sq[0].u2, JSON.stringify(sq[0]));
+  const fn = await rows(`select has_function_privilege('anon', 'public.zz_acl_probe_fn()', 'EXECUTE') a, has_function_privilege('authenticated', 'public.zz_acl_probe_fn()', 'EXECUTE') u`);
+  check("a new function is not executable by anon or signed-in users", !fn[0].a && !fn[0].u, JSON.stringify(fn[0]));
+} finally {
+  await c.query("rollback");
+}
+const left = await rows(`select count(*)::int n from pg_class where relname like 'zz_acl_probe%'`);
+check("the probe objects were rolled back", left[0].n === 0, String(left[0].n));
 console.log(failed ? `\n${failed} check(s) FAILED` : "\nall live checks passed");
 await c.end();
 process.exit(failed ? 1 : 0);

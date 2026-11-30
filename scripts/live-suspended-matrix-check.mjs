@@ -1,5 +1,5 @@
 // Freeze matrix on the LIVE database: all 9 merchant tables x read/insert/update/delete, one throwaway merchant, one transaction, rolled back.
-// Needs DB_PASSWORD_FILE. Admin suspend/reactivate is covered on the PostgreSQL copy (needs an admin and an aal2 session).
+// Needs DB_PASSWORD_FILE. The admin suspend/reactivate part acts as the existing admin through JWT claims only, inside the rolled-back transaction.
 import pg from "pg";
 import fs from "node:fs";
 const raw = new pg.Client({ host: process.env.DB_HOST ?? "aws-0-eu-west-1.pooler.supabase.com", port: 5432, database: "postgres", user: process.env.DB_USER ?? "postgres.wtbsaufjnfgscoczeksm", password: fs.readFileSync(process.env.DB_PASSWORD_FILE, "utf8").trim(), ssl: { rejectUnauthorized: false } });
@@ -117,6 +117,34 @@ for (const [name, sql] of calls) {
   suite.check(`function ${name}: active control works, suspended is refused or sees nothing`, a.ok && refused, `active=${a.ok ? "ok/" + a.rows : a.msg} suspended=${s.ok ? "ok/" + s.rows : s.msg.slice(0, 40)}`);
 }
 
+
+// Admin suspend and reactivate through the real admin function, live. The throwaway merchant above is the only row touched.
+// The admin identity is only a JWT claim inside this rolled-back transaction (aal2): no sign-in, no change to the admin account.
+{
+  await raw.query("reset role");
+  const adm = (await raw.query("select user_id from public.admins order by created_at limit 1")).rows[0];
+  suite.check("live: an admin row exists to act as (read only)", !!adm, adm ? "found" : "none");
+  if (adm) {
+    const asAdmin = async () => { await raw.query("reset role"); await raw.query("set local role authenticated"); await raw.query("select set_config('request.jwt.claims',$1,true), set_config('request.jwt.claim.sub',$2,true), set_config('request.jwt.claim.role','authenticated',true)", [JSON.stringify({ sub: adm.user_id, role: "authenticated", aal: "aal2" }), adm.user_id]); };
+    const status = async () => (await o.query("select status from public.sellers where id=$1", [A])).rows[0].status;
+    const call = async (st) => { await raw.query("savepoint adm"); try { await asAdmin(); await raw.query("select public.admin_set_seller_status($1, $2)", [A, st]); await raw.query("release savepoint adm"); return { ok: true }; } catch (e) { await raw.query("rollback to savepoint adm"); return { ok: false, msg: e.message }; } };
+    await o.query("update public.sellers set status='active' where id=$1", [A]);
+    let r = await call("suspended");
+    suite.check("live: admin (aal2) suspends the throwaway merchant", r.ok && (await status()) === "suspended", r.msg ?? "ok");
+    await asMerchant();
+    const frozen = await probe("select 1 from public.products");
+    suite.check("live: while suspended the merchant reads 0 products (it owns rows)", frozen.ok && frozen.rows === 0 && mine.products > 0, `rows=${frozen.rows}`);
+    r = await call("active");
+    suite.check("live: admin (aal2) reactivates the throwaway merchant", r.ok && (await status()) === "active", r.msg ?? "ok");
+    await asMerchant();
+    const back = await probe("select 1 from public.products");
+    suite.check("live: after reactivation the merchant reads its products again", back.ok && back.rows === mine.products, `rows=${back.rows}`);
+    const upd = await probe("update public.products set price = price");
+    suite.check("live: after reactivation the merchant updates its products again", upd.ok && upd.rows === mine.products, `rows=${upd.rows}`);
+    const au = (await o.query("select count(*)::int n from public.audit_log where action='seller.status_changed' and target_id=$1", [String(A)])).rows[0].n;
+    suite.check("live: both status changes wrote audit rows (rolled back with the rest)", au === 2, `rows=${au}`);
+  }
+}
 
 await raw.query("reset role");
 await raw.query("rollback");
