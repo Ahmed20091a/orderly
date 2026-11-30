@@ -24,6 +24,7 @@ function ThemeButton({ className }: { className?: string }) {
     <button
       type="button"
       onClick={toggle}
+      aria-pressed={theme === "dark"}
       aria-label={theme === "dark" ? "التبديل للوضع الفاتح" : "التبديل للوضع الداكن"}
       title={theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}
       className={cn(
