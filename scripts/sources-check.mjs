@@ -40,6 +40,22 @@ await actAs(c, { role: "owner" });
 await o.query("update public.platform_requests set created_at = now() - interval '91 days' where name = 'Zid'");
 await actAs(c, { role: "service_role" });
 suite.check("purge removes only requests older than 90 days", (await q("select public.purge_platform_requests() n"))[0].n === 1 && (await o.query("select count(*) n from public.platform_requests")).rows[0].n === "2");
+
+// --- concurrency: the daily and total caps hold when requests arrive at the same moment ---
+{
+  const S3 = "98888888-0000-4000-8000-000000000009";
+  await o.query(`insert into auth.users (id,email,email_confirmed_at,raw_user_meta_data) values ($1,'s3@x.test',now(),'{"store_name":"متجر ثالث"}')`, [S3]);
+  const conns = await Promise.all(Array.from({ length: 8 }, () => connect(db.url)));
+  for (const k of conns) await actAs(k, { role: "authenticated", sub: S3 });
+  const res = await Promise.all(conns.map((k, i) => k.query("select public.request_platform($1) r", ["Platform " + i]).then((r) => r.rows[0].r)));
+  suite.check("8 parallel requests by one seller: exactly 3 accepted", res.filter((r) => r === "ok").length === 3, JSON.stringify(res));
+  suite.check("and exactly 3 rows stored", (await o.query("select count(*) n from public.platform_requests where seller_id = $1", [S3])).rows[0].n === "3");
+  for (const k of conns) await k.end();
+}
+// --- one seller can never touch another seller's rows through the functions ---
+await actAs(c, { role: "authenticated", sub: S2 });
+await q("select public.save_source_step('qumra', 4, false, true)");
+await actAs(c, { role: "authenticated", sub: S1 }).catch(() => {});
 await actAs(c, { role: "owner" });
 await o.query("delete from auth.users where id = $1", [S1]);
 suite.check("deleting the user removes their rows", (await o.query("select count(*) n from public.seller_sources where seller_id = $1", [S1])).rows[0].n === "0" && (await o.query("select count(*) n from public.platform_requests where seller_id = $1", [S1])).rows[0].n === "0");

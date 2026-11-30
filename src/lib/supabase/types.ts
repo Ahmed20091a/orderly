@@ -259,6 +259,7 @@ export interface Database {
       list_open_stores: { Args: { p_limit?: number }; Returns: Json };
       unconfirmed_user_by_email: { Args: { p_email: string }; Returns: string | null };
       account_exists_by_email: { Args: { p_email: string }; Returns: boolean };
+      purge_platform_requests: { Args: Record<string, never>; Returns: number };
       google_account_state: { Args: { p_user: string }; Returns: string };
       complete_google_profile: { Args: { p_user: string; p_type: string; p_name: string; p_phone: string }; Returns: string };
       confirmed_user_by_email: { Args: { p_email: string }; Returns: string | null };

@@ -58,6 +58,8 @@ begin
   if uid is null or not exists (select 1 from public.sellers s where s.id = uid) then
     raise exception 'not_a_seller' using errcode = '42501';
   end if;
+  -- one request at a time per seller, so two parallel calls cannot both read the old count
+  perform pg_advisory_xact_lock(hashtextextended('platform_request:' || uid::text, 0));
   delete from public.platform_requests where created_at < now() - interval '90 days';
   if char_length(nm) not between 2 and 60 then return 'bad_name'; end if;
   if (select count(*) from public.platform_requests r where r.seller_id = uid and r.created_at > now() - interval '1 day') >= 3 then return 'rate_limited'; end if;

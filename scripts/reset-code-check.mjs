@@ -36,6 +36,27 @@ for (const who of [{ role: "anon" }, { role: "authenticated", sub: IDS.A }]) {
     suite.check(`${who.role} cannot run ${s.slice(7, 45)}`, /permission denied/.test(e ?? ""), e ?? "ALLOWED");
   }
 }
+
+// --- concurrency: single use and the guess cap hold under parallel connections ---
+{
+  await o.query("delete from public.password_reset_codes");
+  await o.query("insert into public.password_reset_codes (user_id, code_hash, expires_at) values ($1,'good', now() + interval '10 minutes')", [IDS.A]);
+  const conns = await Promise.all(Array.from({ length: 8 }, () => connect(db.url)));
+  for (const k of conns) await actAs(k, { role: "service_role" });
+  const res = await Promise.all(conns.map((k) => k.query("select public.check_reset_code($1,'good') r", [IDS.A]).then((r) => r.rows[0].r)));
+  suite.check("8 parallel uses of the right code: exactly one succeeds", res.filter((r) => r === "ok").length === 1, JSON.stringify(res));
+  await o.query("delete from public.password_reset_codes");
+  await o.query("insert into public.password_reset_codes (user_id, code_hash, expires_at) values ($1,'good', now() + interval '10 minutes')", [IDS.A]);
+  const bad = await Promise.all(conns.map((k) => k.query("select public.check_reset_code($1,'nope') r", [IDS.A]).then((r) => r.rows[0].r)));
+  const used = (await o.query("select attempts from public.password_reset_codes where user_id = $1", [IDS.A])).rows[0].attempts;
+  suite.check("8 parallel wrong guesses: attempts never pass the cap of 5", used === 5 && bad.filter((r) => r === "bad").length === 5, JSON.stringify({ used, bad }));
+  suite.check("after the parallel guesses the right code is still refused (locked)", (await conns[0].query("select public.check_reset_code($1,'good') r", [IDS.A])).rows[0].r === "locked");
+  await o.query("delete from public.password_reset_codes");
+  const issues = await Promise.all(conns.map((k, i) => k.query("select public.issue_reset_code($1,$2) r", [IDS.A, "h" + i]).then((r) => r.rows[0].r)));
+  suite.check("8 parallel resends: one issued, the rest in cooldown", issues.filter((r) => r === "ok").length === 1, JSON.stringify(issues));
+  suite.check("only one code row exists", (await o.query("select count(*) n from public.password_reset_codes")).rows[0].n === "1");
+  for (const k of conns) await k.end();
+}
 await c.end();
 suite.finish();
 await stopServer();

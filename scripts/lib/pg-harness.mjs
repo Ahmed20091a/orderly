@@ -40,6 +40,8 @@ const MIGRATIONS = [
   "0024_password_reset_codes.sql",
   "0025_google_profiles.sql",
   "0026_seller_sources.sql",
+  "0027_reset_issue_lock.sql",
+  "0028_trigger_function_grants.sql",
 ];
 
 const migrationSql = (name) =>

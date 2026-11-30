@@ -21,6 +21,8 @@ export async function GET(request: Request) {
   if (!to) return NextResponse.json({ ok: false }, { status: 503 });
   const { data, error } = await serviceRpc("daily_digest", {});
   if (error || !data) return NextResponse.json({ ok: false }, { status: 500 });
+  // retention for the "other platform" requests; a failure here must not stop the digest
+  await serviceRpc("purge_platform_requests", {});
   const mail = digestMail(data as never);
   const sent = await sendMail(to, "ملخص Orderly اليومي", mail.text, process.env, mail.html);
   return NextResponse.json({ ok: sent }, { status: sent ? 200 : 502 });
