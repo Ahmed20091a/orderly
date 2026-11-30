@@ -27,6 +27,7 @@ export function Reveal({
     const el = ref.current;
     if (!el) return;
     if (!("IntersectionObserver" in window)) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("reduce-motion")) return;
     const rect = el.getBoundingClientRect();
     if (rect.top < window.innerHeight * 0.92) return;
     setState("hidden");

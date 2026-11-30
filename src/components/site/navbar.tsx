@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Menu, X, ArrowLeft, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,9 +38,35 @@ export function SiteNavbar() {
   const [leaving, setLeaving] = useState(false);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
 
+  const [scrolled, setScrolled] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+
   useEffect(() => {
     api.getSession().then(setSession);
   }, [api]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
 
   // Until the live session answers, the server hint decides, so the button never flashes.
   const role: "seller" | "customer" | "admin" | null =
@@ -59,7 +85,7 @@ export function SiteNavbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-sand-50">
+    <header ref={headerRef} className={cn("nav-enter sticky top-0 z-40 border-b border-slate-200/70 bg-sand-50", scrolled && "nav-scrolled")}>
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link href="/" aria-label="Orderly" className="inline-flex min-h-11 items-center">
           <Logo />
@@ -70,7 +96,7 @@ export function SiteNavbar() {
             <a
               key={link.href}
               href={link.href}
-              className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-ink-soft transition hover:bg-white hover:text-ink lg:px-3"
+              className="nav-link whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-ink-soft transition hover:bg-white hover:text-ink lg:px-3"
             >
               {link.label}
             </a>
@@ -118,12 +144,12 @@ export function SiteNavbar() {
           aria-label="القائمة"
           aria-expanded={open}
         >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {open ? <X key="x" className="icon-swap h-5 w-5" /> : <Menu key="m" className="icon-swap h-5 w-5" />}
         </button>
       </div>
 
       {open ? (
-        <div className="border-t border-slate-200/70 bg-sand-50 px-4 pb-4 pt-2 md:hidden">
+        <div className="menu-enter border-t border-slate-200/70 bg-sand-50 px-4 pb-4 pt-2 md:hidden">
           <nav className="flex flex-col">
             {links.map((link) => (
               <a

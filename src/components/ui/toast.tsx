@@ -4,7 +4,7 @@ import * as React from "react";
 import { CheckCircle2, AlertTriangle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type Toast = { id: number; message: string; tone: "success" | "error" };
+type Toast = { id: number; message: string; tone: "success" | "error"; leaving?: boolean };
 
 const ToastContext = React.createContext<{
   push: (message: string, tone?: "success" | "error") => void;
@@ -17,8 +17,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, message, tone }]);
     window.setTimeout(() => {
+      setToasts((prev) => prev.map((toast) => (toast.id === id ? { ...toast, leaving: true } : toast)));
+    }, 4000);
+    window.setTimeout(() => {
       setToasts((prev) => prev.filter((toast) => toast.id !== id));
-    }, 4200);
+    }, 4220);
   }, []);
 
   return (
@@ -29,7 +32,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             className={cn(
-              "pointer-events-auto flex animate-fade-up items-center gap-2.5 rounded-xl px-4 py-3 text-[13px] font-medium shadow-lift",
+              toast.leaving ? "toast-out" : "animate-fade-up",
+              "pointer-events-auto flex items-center gap-2.5 rounded-xl px-4 py-3 text-[13px] font-medium shadow-lift",
               toast.tone === "success" ? "bg-ink text-white" : "bg-rose-600 text-white",
             )}
           >

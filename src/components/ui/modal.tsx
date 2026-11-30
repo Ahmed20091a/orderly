@@ -18,6 +18,23 @@ export function Modal({
   children?: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const [mounted, setMounted] = React.useState(open);
+  const [closing, setClosing] = React.useState(false);
+  React.useEffect(() => {
+    if (open) {
+      setMounted(true);
+      setClosing(false);
+      return;
+    }
+    if (!mounted) return;
+    setClosing(true);
+    const t = window.setTimeout(() => {
+      setMounted(false);
+      setClosing(false);
+    }, 180);
+    return () => window.clearTimeout(t);
+  }, [open, mounted]);
+
   React.useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -27,7 +44,7 @@ export function Modal({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open && !mounted) return null;
 
   return (
     <div
@@ -36,8 +53,8 @@ export function Modal({
       aria-modal="true"
       aria-label={title}
     >
-      <div className="absolute inset-0 animate-fade-in bg-ink/40" onClick={onClose} />
-      <div className="relative w-full max-w-md animate-scale-in rounded-2xl bg-white p-5 shadow-lift">
+      <div className={closing ? "modal-backdrop-out absolute inset-0 bg-ink/40" : "absolute inset-0 animate-fade-in bg-ink/40"} onClick={onClose} />
+      <div className={`relative w-full max-w-md rounded-2xl bg-white p-5 shadow-lift ${closing ? "modal-panel-out" : "animate-scale-in"}`}>
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-base font-bold text-ink">{title}</h2>

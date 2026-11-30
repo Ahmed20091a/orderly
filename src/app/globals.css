@@ -277,3 +277,60 @@ html.dark .glow-light { opacity: 0.25; }
 .hero-mark { background-color: rgba(18, 184, 134, 0.3); }
 html.dark .hero-mark { background-color: rgba(18, 184, 134, 0.26); }
 .secret-mask{-webkit-text-security:disc;text-security:disc}
+
+/* ---------- Motion layer (animation pass) ----------
+   Class based only (CSP has no inline styles). transform and opacity only.
+   Content is never hidden by CSS alone: hiding is added by Reveal after mount. */
+@keyframes nav-drop { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes menu-item-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes icon-swap { from { opacity: 0; transform: rotate(-80deg) scale(.6); } to { opacity: 1; transform: rotate(0) scale(1); } }
+@keyframes backdrop-out { to { opacity: 0; } }
+@keyframes scale-out { to { opacity: 0; transform: scale(.97) translateY(6px); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes error-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes hero-drift { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -10px, 0); } }
+
+.nav-enter { animation: nav-drop 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.nav-scrolled { box-shadow: 0 8px 24px -16px rgba(15, 28, 36, 0.35); transition: box-shadow 0.25s ease; }
+.menu-enter { animation: menu-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.menu-enter > nav > a { animation: menu-item-in 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.menu-enter > nav > a:nth-child(2) { animation-delay: 0.05s; }
+.menu-enter > nav > a:nth-child(3) { animation-delay: 0.1s; }
+.menu-enter > nav > a:nth-child(4) { animation-delay: 0.15s; }
+.icon-swap { animation: icon-swap 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.modal-backdrop-out { animation: backdrop-out 0.18s ease forwards; }
+.modal-panel-out { animation: scale-out 0.18s ease forwards; }
+.toast-out { animation: toast-out 0.2s ease forwards; }
+.field-error-in { animation: error-in 0.2s ease-out both; }
+
+/* Link underline that grows from the reading side (works in RTL). */
+.nav-link { position: relative; }
+.nav-link::after { content: ""; position: absolute; inset-inline: 12px; bottom: 4px; height: 2px; border-radius: 2px; background: #13bd85; transform: scaleX(0); transform-origin: right; transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.nav-link:hover::after, .nav-link:focus-visible::after { transform: scaleX(1); }
+
+/* Hover lifts only on devices that really hover, so phones do not get stuck states. */
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):not(.no-lift):hover, a > button:not(:disabled):hover { translate: 0 -1px; }
+  button:not(:disabled):active, a > button:not(:disabled):active { translate: 0 0; }
+  button:hover > svg.lucide-arrow-left { translate: -3px 0; }
+  button > svg.lucide-arrow-left { transition: translate 0.2s ease; }
+  .surface.p-6:hover, .surface.p-5:hover { box-shadow: 0 2px 4px rgba(15,28,36,.05), 0 24px 48px -16px rgba(15,28,36,.2); }
+  .img-zoom img { transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .img-zoom:hover img { transform: scale(1.04); }
+}
+.surface { transition: box-shadow 0.25s ease, border-color 0.25s ease; }
+
+/* Same rules as the in-site switch, driven by the OS setting. Everything stays visible and usable. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal-hidden { opacity: 1; transform: none; }
+  .nav-link::after { transition: none; }
+}
+html.reduce-motion .reveal-hidden { opacity: 1; transform: none; }

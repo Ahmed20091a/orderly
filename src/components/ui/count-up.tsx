@@ -8,7 +8,7 @@ export function CountUp({ value, format, duration = 900 }: { value: number; form
   const first = useRef(true);
 
   useEffect(() => {
-    const skip = document.documentElement.classList.contains("reduce-motion") || !Number.isFinite(value) || value <= 0;
+    const skip = document.documentElement.classList.contains("reduce-motion") || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !Number.isFinite(value) || value <= 0;
     if (skip || !first.current) {
       first.current = false;
       setShown(value);
