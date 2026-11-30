@@ -1,12 +1,14 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const STEPS = ["التسجيل", "التأكيد", "المتجر", "المصدر", "الربط", "الشحن"] as const;
+const ACCOUNT = ["التسجيل", "التأكيد"] as const;
+const SETUP = ["المتجر", "المصدر", "الربط", "الشحن"] as const;
 
-/** One progress bar for a new merchant, from sign-up to the last setup step. `current` is 1 to 6. */
-export function OnboardingSteps({ current, className }: { current: 1 | 2 | 3 | 4 | 5 | 6; className?: string }) {
+/** Two separate progress bars: account (sign-up, confirm) on the auth pages, setup inside the merchant area. */
+export function OnboardingSteps({ kind, current, className }: { kind: "account" | "setup"; current: 1 | 2 | 3 | 4; className?: string }) {
+  const STEPS: readonly string[] = kind === "account" ? ACCOUNT : SETUP;
   return (
-    <ol className={cn("flex w-full items-start", className)} aria-label="خطوات إنشاء الحساب وإعداد المتجر">
+    <ol className={cn("flex w-full items-start", className)} aria-label={kind === "account" ? "خطوات إنشاء الحساب" : "خطوات إعداد المتجر"}>
       {STEPS.map((label, i) => {
         const n = i + 1;
         const state = n < current ? "done" : n === current ? "now" : "next";

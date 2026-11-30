@@ -91,7 +91,7 @@ export function SetupCard() {
 
   return (
     <section className="surface space-y-4 p-4 sm:p-5" aria-label="إعداد المتجر">
-      <OnboardingSteps current={(Math.min(Math.max(step, 1), 4) + 2) as 3 | 4 | 5 | 6} />
+      <OnboardingSteps kind="setup" current={Math.min(Math.max(step, 1), 4) as 1 | 2 | 3 | 4} />
 
       {step === 1 ? (
         <div className="space-y-3">

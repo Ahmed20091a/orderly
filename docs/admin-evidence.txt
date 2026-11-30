@@ -1,0 +1,11 @@
+ADMIN AREA: EVIDENCE PACKAGE (produced without touching the real admin account)
+
+1. Who is admin: a row in the admins table (one account). The panel layout (src/app/admin/(panel)/layout.tsx) asks the database (admin_access) on the server and redirects: not admin -> /admin/login, authenticator not enrolled -> /admin/mfa?mode=enroll, authenticator needed -> /admin/mfa?mode=verify.
+2. Pages: /admin/login, /admin/mfa, /admin/bootstrap (first admin only), and the panel: /admin, /admin/sellers, /admin/audit, /admin/replacements, /admin/settings. Anonymous visitors get a server redirect (checked live, no page content returned).
+3. Database functions (all refuse non-admins): admin_access (status only), admin_email_verified (status only), admin_issue_email_code, admin_verify_email_code, admin_list_sellers, admin_set_seller_status, admin_stats, admin_get_settings, admin_update_settings, admin_audit_log. Each real action runs assert_admin_aal2: needs the logged-in user, the admin row, and either an authenticator session (aal2) or an emailed code bound to the session (12 hours).
+4. Test results:
+   - admin-mfa suite on a PostgreSQL copy of all migrations: 70/70 (admin and 4 other actors plus anonymous).
+   - live-admin-denied-check (live database, rolled back): a signed-in non-admin merchant and an anonymous caller are refused by every admin function (status-only functions answer "not admin"). Output: live-admin-denied-output.txt.
+   - live anonymous redirects for /admin and /dashboard/*: 307 to login.
+5. Not tested (needs the owner): real admin login, authenticator enrollment, the admin pages with real data, admin audit log entries from real actions.
+6. Audit log: every admin action writes a row to audit_log (actor email, action, time). Table is closed to anon and signed-in users (live ACL check).

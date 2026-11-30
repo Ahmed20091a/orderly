@@ -81,11 +81,11 @@ export function ShopifyPullCard({ onChanged }: { onChanged?: () => void }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="pull-host">عنوان المتجر</Label>
-            <Input id="pull-host" dir="ltr" placeholder="name.myshopify.com" autoComplete="off" value={host} onChange={(e) => setHost(e.target.value)} />
+            <Input id="pull-host" name="shop-domain" type="text" inputMode="url" dir="ltr" placeholder="name.myshopify.com" autoComplete="off" data-lpignore="true" data-1p-ignore="true" value={host} onChange={(e) => setHost(e.target.value)} />
           </div>
           <div>
             <Label htmlFor="pull-token">Admin API access token</Label>
-            <Input id="pull-token" type="password" dir="ltr" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
+            <Input id="pull-token" name="shop-access-token" type="text" className="secret-mask" dir="ltr" autoComplete="off" spellCheck={false} data-lpignore="true" data-1p-ignore="true" value={token} onChange={(e) => setToken(e.target.value)} />
           </div>
         </div>
         <Button type="button" onClick={connect} disabled={busy !== "" || host.trim().length < 2 || token.trim().length < 10}>

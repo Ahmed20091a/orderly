@@ -276,3 +276,4 @@ html.dark .glow-light { opacity: 0.25; }
 /* highlight bar under the hero phrase */
 .hero-mark { background-color: rgba(18, 184, 134, 0.3); }
 html.dark .hero-mark { background-color: rgba(18, 184, 134, 0.26); }
+.secret-mask{-webkit-text-security:disc;text-security:disc}

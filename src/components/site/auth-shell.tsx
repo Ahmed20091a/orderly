@@ -80,7 +80,7 @@ export function AuthShell({
         <p className="text-center text-[11.5px] text-ink-mute">Orderly، إدارة طلبات المتاجر من مكان واحد</p>
       </div>
 
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0e1311] px-14 py-8 text-white lg:flex">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0e1311] px-14 py-8 text-white lg:sticky lg:top-0 lg:flex lg:h-screen">
         <div className="auth-grid pointer-events-none absolute inset-0" aria-hidden />
         <span className="auth-orb auth-orb-a pointer-events-none absolute -top-24 -start-20 h-96 w-96 rounded-full" aria-hidden />
         <span className="auth-orb auth-orb-b pointer-events-none absolute -bottom-32 -end-24 h-[26rem] w-[26rem] rounded-full" aria-hidden />
@@ -88,14 +88,14 @@ export function AuthShell({
         <span className="auth-shape auth-shape-b pointer-events-none absolute end-[14%] top-[34%] h-4 w-4 rounded-full border border-brand-300/40" aria-hidden />
         <span className="auth-shape auth-shape-c pointer-events-none absolute start-[20%] top-[58%] h-5 w-5 rotate-45 border border-brand-400/30" aria-hidden />
         <p className="auth-rise relative z-10 text-[12.5px] text-white/60">نظام لإدارة طلبات متجرك من أول رسالة لحد التسليم</p>
-        <div className="absolute inset-x-0 top-14 bottom-[270px] z-0">
+        <div className="absolute inset-x-12 top-20 bottom-[330px] z-0">
           <MascotSwitch />
         </div>
-        <div className="relative z-10 mt-auto">
-          <h2 className="auth-rise-2 max-w-lg text-[23px] font-bold leading-[1.7] text-white">
+        <div className="relative z-10 mt-auto text-center">
+          <h2 className="auth-rise-2 mx-auto max-w-lg text-[22px] font-bold leading-[1.7] text-white">
             الطلب اللي ما اتسجلش ما بيتشحنش. هنا كل طلب له مكان وحالة وصاحب.
           </h2>
-          <ul className="auth-rise-3 mt-5 space-y-2.5">
+          <ul className="auth-rise-3 mx-auto mt-5 flex w-fit flex-col space-y-2.5 text-start">
             {(points ?? defaultPoints).map((point) => (
               <li key={point} className="flex items-start gap-3 text-[13px] leading-6 text-white/70">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />

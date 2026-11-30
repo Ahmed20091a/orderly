@@ -120,7 +120,7 @@ export default function ConnectionsPage() {
   return (
     <div className="space-y-5">
       <div>
-        {welcome ? <OnboardingSteps current={5} className="mb-4" /> : null}
+        {welcome ? <OnboardingSteps kind="setup" current={3} className="mb-4" /> : null}
         {welcome ? (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3">
             <p className="text-[13px] font-semibold text-brand-800">أهلاً بيك. اربط متجرك الأول علشان طلباتك توصل لوحدها.</p>

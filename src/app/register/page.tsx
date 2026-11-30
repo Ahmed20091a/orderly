@@ -123,7 +123,7 @@ export default function RegisterPage() {
         </p>
       }
     >
-      <OnboardingSteps current={step === "code" ? 2 : 1} className="mb-6" />
+      <OnboardingSteps kind="account" current={step === "code" ? 2 : 1} className="mb-6" />
       {step === "code" ? (
         <CodeStep
           email={form.email.trim()}

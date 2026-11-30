@@ -65,7 +65,7 @@ export default function MascotModel({ calm, onFail, onReady, onProgress }: { cal
     }
     let disposed = false;
     let frame = 0;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? 1 : 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? 1 : 1.25));
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.domElement.className = "block h-full w-full";
@@ -125,7 +125,7 @@ export default function MascotModel({ calm, onFail, onReady, onProgress }: { cal
       fit();
     }
     function fit() {
-      const dist = (height / 2 / Math.tan((camera.fov * Math.PI) / 360)) * 1.2 / Math.min(1, camera.aspect * 1.25);
+      const dist = (height / 2 / Math.tan((camera.fov * Math.PI) / 360)) * 1.6 / Math.min(1, camera.aspect * 1.25);
       camera.position.set(0, height * 0.5, dist);
       camera.lookAt(0, height * 0.45, 0);
     }
@@ -237,7 +237,7 @@ export default function MascotModel({ calm, onFail, onReady, onProgress }: { cal
       if (!model) onFail("التحميل بطيء، الروبوت المسطح شغال");
     }, 90000);
 
-    const frameGap = weak ? 1 / 30 : 0;
+    const frameGap = 1 / 30;
     let acc = 0;
     function tick() {
       frame = requestAnimationFrame(tick);
