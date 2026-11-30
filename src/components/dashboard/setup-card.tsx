@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { getSourceStateAction, requestPlatformAction, saveSourceStepAction } from "@/app/actions/sources";
+import { listPullAction } from "@/app/actions/platform-pull";
+import { listConnectionsAction } from "@/app/actions/platforms";
 import type { SourcePlatform } from "@/lib/source-types";
 
 const STEPS = ["المتجر", "مصدر الطلبات", "الربط", "الشحن"] as const;
@@ -30,6 +32,23 @@ export function SetupCard() {
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [pending, start] = useTransition();
+  const [linked, setLinked] = useState<boolean | null>(null);
+  const stepNow = view?.step ?? 0;
+  const platformNow = view?.platform ?? "unset";
+  useEffect(() => {
+    // "linked" means an order really arrived from the platform (webhook) or a pull worked, not just that a platform was picked
+    if (stepNow !== 3 || !(platformNow === "shopify" || platformNow === "woocommerce" || platformNow === "easyorders")) return;
+    let live = true;
+    Promise.all([listConnectionsAction(), platformNow === "shopify" ? listPullAction() : Promise.resolve(null)]).then(([c, pull]) => {
+      if (!live) return;
+      const hook = c.ok && c.data.some((x) => x.platform === platformNow && x.lastEventAt);
+      const pulled = !!pull && pull.ok && pull.data.some((x) => x.platform === "shopify" && x.lastStatus === "ok");
+      setLinked(hook || pulled);
+    });
+    return () => {
+      live = false;
+    };
+  }, [stepNow, platformNow]);
 
   useEffect(() => {
     let live = true;
@@ -182,6 +201,7 @@ export function SetupCard() {
               <Link href="/dashboard/connections" className="inline-flex h-9 items-center rounded-xl bg-brand-600 px-3.5 text-[13px] font-semibold text-white hover:bg-brand-700">
                 ربط {chosen?.label}
               </Link>
+              <p className="text-[12px] text-ink-mute">{linked === true ? "الربط شغال ووصلت طلبات منه." : "لسه ما وصلش أي طلب من المنصة دي."}</p>
             </div>
           ) : (
             <p className="text-[13px] leading-6 text-ink-soft">
@@ -193,7 +213,7 @@ export function SetupCard() {
               رجوع
             </Button>
             <Button size="sm" onClick={() => save({ ...view, step: 4 })} loading={pending}>
-              التالي
+              {(view.platform === "shopify" || view.platform === "woocommerce" || view.platform === "easyorders") && linked !== true ? "كمّل من غير ربط" : "التالي"}
             </Button>
           </div>
         </div>

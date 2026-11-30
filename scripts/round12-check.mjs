@@ -17,6 +17,19 @@ const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
   suite.check("only one signup code row", (await n("select count(*) n from public.signup_codes")) === 1);
   const hash = (await o.query("select code_hash from public.signup_codes")).rows[0].code_hash;
   suite.check("the stored code is the one the winner issued, and it verifies once", (await conns[0].query("select public.check_signup_code($1,$2) r", [IDS.B, hash])).rows[0].r === "ok");
+  {
+    // hourly cap: with the 10 s cooldown moved aside, the 9th code inside an hour is refused
+    const k = conns[0];
+    await o.query("update public.signup_codes set hour_start = now(), hour_count = 0, last_sent_at = now() - interval '1 minute' where user_id = $1", [IDS.B]);
+    const out = [];
+    for (let i = 0; i < 9; i++) {
+      out.push((await k.query("select public.issue_signup_code($1,$2) r", [IDS.B, "cap" + i])).rows[0].r);
+      await o.query("update public.signup_codes set last_sent_at = now() - interval '1 minute' where user_id = $1", [IDS.B]);
+    }
+    suite.check("8 codes per hour are issued, the 9th is refused", out.slice(0, 8).every((r) => r === "ok") && out[8] === "cooldown", JSON.stringify(out));
+    await o.query("update public.signup_codes set hour_start = now() - interval '2 hours', last_sent_at = now() - interval '1 minute' where user_id = $1", [IDS.B]);
+    suite.check("the cap resets after an hour", (await k.query("select public.issue_signup_code($1,$2) r", [IDS.B, "again"])).rows[0].r === "ok");
+  }
   for (const k of conns) await k.end();
   await actAs(c, { role: "anon" });
   const e = await expectError(c, `select public.issue_signup_code('${IDS.B}','h')`);

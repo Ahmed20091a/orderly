@@ -47,6 +47,7 @@ const MIGRATIONS = [
   "0031_platform_connections.sql",
   "0032_fingerprint_expiry.sql",
   "0033_platform_pull.sql",
+  "0034_signup_code_hour_cap.sql",
 ];
 
 const migrationSql = (name) =>

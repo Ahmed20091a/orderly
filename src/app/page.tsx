@@ -61,8 +61,8 @@ const steps = [
 
 const faqs = [
   {
-    q: "محتاج متجر إلكتروني أو دومين؟",
-    a: "لأ. تقدر تبدأ بسجل الطلبات بس، ولو عايز تفتح متجر أونلاين مجاني تفعّل صفحة متجرك برابط واحد تبعته لعملائك، من غير دومين ولا استضافة.",
+    q: "محتاج موقع خاص أو دومين؟",
+    a: "لأ. تقدر تبدأ بسجل الطلبات بس، ولو عايز تفعّل صفحة متجر مجانية برابط واحد تبعته لعملائك، من غير دومين ولا استضافة.",
   },
   {
     q: "إزاي أبدأ أبيع أونلاين في مصر بـ Orderly؟",
@@ -114,7 +114,7 @@ export default function LandingPage() {
             <div className="stagger">
               <Badge tone="bg-white text-brand-700 ring-brand-200">
                 <Store className="h-3.5 w-3.5" />
-                برنامج إدارة طلبات ومتجر أونلاين للبائعين في مصر
+                برنامج إدارة طلبات وصفحة متجر للبائعين في مصر
               </Badge>
               <h1 className="mt-5 text-balance text-[34px] font-extrabold leading-[1.25] text-ink sm:text-[46px] sm:leading-[1.2]">
                 كل طلباتك من واتساب وفيسبوك وإنستجرام{" "}
@@ -124,7 +124,7 @@ export default function LandingPage() {
                 </span>
               </h1>
               <p className="mt-5 max-w-xl text-[15px] leading-8 text-ink-soft">
-                افتح متجر أونلاين مجاني أو سجّل طلباتك بس. تابع حالة الطلب والدفع عند الاستلام والتوصيل،
+                فعّل صفحة متجر مجانية أو سجّل طلباتك بس. تابع حالة الطلب والدفع عند الاستلام والتوصيل،
                 وابعت للعميل رابط يتابع منه طلبه بدون حساب. مناسب لو بتبيع أونلاين في مصر من غير تعقيد.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -144,7 +144,7 @@ export default function LandingPage() {
                 )}
               </div>
               <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] font-medium text-ink-mute">
-                {["بدون كارت بنكي", "بدون متجر إلكتروني", "واجهة عربية RTL"].map((item) => (
+                {["بدون كارت بنكي", "بدون موقع خاص", "واجهة عربية RTL"].map((item) => (
                   <li key={item} className="flex items-center gap-1.5">
                     <BadgeCheck className="h-4 w-4 text-brand-600" />
                     {item}
@@ -201,7 +201,7 @@ export default function LandingPage() {
               <p className="text-[12px] font-bold tracking-wide text-brand-700">إيه هو Orderly</p>
               <h2 className="mt-2 text-3xl font-extrabold leading-[1.3] text-ink">سجل طلبات بسيط للبائع، ورابط تتبع للعميل</h2>
               <p className="mt-3 text-[14.5px] leading-8 text-ink-soft">
-                لو بتبيع على واتساب أو فيسبوك أو إنستجرام، Orderly بيحوّل المحادثة لطلب منظم. مش متجر إلكتروني ومش بوت، هو المكان اللي بتتابع منه كل طلب.
+                لو بتبيع على واتساب أو فيسبوك أو إنستجرام، Orderly بيحوّل المحادثة لطلب منظم. مش منصة متاجر ومش بوت، هو المكان اللي بتتابع منه كل طلب.
               </p>
               <dl className="mt-6 grid gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 text-[13px] sm:grid-cols-2">
                 {[
@@ -281,7 +281,7 @@ export default function LandingPage() {
             <p className="text-[12px] font-bold tracking-wide text-brand-700">المميزات</p>
             <h2 className="mt-2 text-3xl font-extrabold text-ink">مبنية لحاجة البائع الحقيقية</h2>
             <p className="mt-3 text-[14.5px] leading-7 text-ink-soft">
-              مش نظام ERP ومش متجر إلكتروني. أدوات بسيطة تغطي رحلة الطلب من الرسالة لحد التسليم.
+              مش نظام ERP ومش منصة متاجر كاملة. أدوات بسيطة تغطي رحلة الطلب من الرسالة لحد التسليم.
             </p>
           </Reveal>
           <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://orderly.app";
 const DESCRIPTION =
-  "Orderly برنامج لإدارة الطلبات وفتح متجر أونلاين مجاني في مصر: سجّل طلبات واتساب وفيسبوك وإنستجرام، تابع الدفع عند الاستلام والتوصيل، وابعت للعميل رابط تتبع بدون حساب. ابدأ مجانًا.";
+  "Orderly برنامج لإدارة الطلبات مع صفحة متجر مجانية في مصر: سجّل طلبات واتساب وفيسبوك وإنستجرام، تابع الدفع عند الاستلام والتوصيل، وابعت للعميل رابط تتبع بدون حساب. ابدأ مجانًا.";
 
 export const metadata: Metadata = {
   title: { default: "Orderly", template: "%s | Orderly" },
@@ -32,8 +32,8 @@ export const metadata: Metadata = {
   appleWebApp: { title: "Orderly", capable: true, statusBarStyle: "black-translucent" },
   icons: { icon: "/icon.svg", apple: "/icon-180.png" },
   keywords: [
-    "فتح متجر أونلاين",
-    "افتح متجر إلكتروني مجاني",
+    "صفحة متجر مجانية",
+    "صفحة متجر مجاني",
     "البيع أونلاين في مصر",
     "برنامج إدارة الطلبات",
     "برنامج إدارة طلبات واتساب",

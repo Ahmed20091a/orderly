@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { serviceRpc } from "@/lib/supabase/server";
 import { sendMail } from "@/lib/mailer";
 import { syncShopify } from "@/lib/platforms/pull-sync";
+import { proxyMode } from "@/lib/client-ip";
 import { digestMail } from "@/lib/owner-notify";
 
 export const dynamic = "force-dynamic";
@@ -33,5 +34,5 @@ export async function GET(request: Request) {
   }
   const mail = digestMail(data as never);
   const sent = await sendMail(to, "ملخص Orderly اليومي", mail.text, process.env, mail.html);
-  return NextResponse.json({ ok: sent, purge: purgeFailed ? "failed" : "ok" }, { status: sent ? 200 : 502 });
+  return NextResponse.json({ ok: sent, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok" }, { status: sent ? 200 : 502 });
 }
