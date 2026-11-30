@@ -1,5 +1,5 @@
 /** 0044: a login cannot be both a merchant and a buyer. Real PostgreSQL, fake data. */
-import { startServer, stopServer, freshDb, connect, expectError, createSuite } from "./lib/pg-harness.mjs";
+import { startServer, stopServer, freshDb, expectError, createSuite } from "./lib/pg-harness.mjs";
 const suite = createSuite("one-profile");
 await startServer();
 const db = await freshDb(); const o = db.owner;
