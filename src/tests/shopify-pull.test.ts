@@ -61,4 +61,57 @@ describe("shopify pull", () => {
     expect(n).toBe(4);
     expect(r.ok && r.orders.length).toBe(4);
   });
+
+  it("pulls at most 200 orders per run and keeps the cursor at the last one it took, so the next run continues", async () => {
+    let page = 0;
+    const impl = (async () => {
+      const start = page * 50;
+      page++;
+      const nodes = Array.from({ length: 50 }, (_, i) => node({ legacyResourceId: String(start + i + 1), createdAt: new Date(Date.UTC(2026, 10, 30, 0, 0, start + i)).toISOString() }));
+      return reply(nodes, true);
+    }) as unknown as typeof fetch;
+    const r = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date("2026-11-30T00:00:00Z"), impl);
+    expect(page).toBe(4);
+    expect(r.ok && r.orders.length).toBe(200);
+    expect(r.ok && r.newest).toBe(new Date(Date.UTC(2026, 10, 30, 0, 0, 199)).toISOString());
+  });
+  it("asks for orders from the cursor time inclusive, so orders sharing the last second are not lost", async () => {
+    let body = "";
+    const impl = (async (_u: string, init: RequestInit) => {
+      body = String(init.body);
+      return reply([]);
+    }) as unknown as typeof fetch;
+    await fetchShopifyOrders("my-store.myshopify.com", "t", new Date("2026-11-30T00:00:00Z"), impl);
+    expect(body).toContain("created_at:>=");
+  });
+  it("refuses an order with more than one page of lines, and accepts exactly 50", () => {
+    const line = { title: "x", quantity: 1, originalUnitPriceSet: { shopMoney: { amount: "5.00" } } };
+    expect(mapShopifyNode(node({ lineItems: { pageInfo: { hasNextPage: true }, nodes: Array.from({ length: 50 }, () => line) } }))).toBeNull();
+    const ok = mapShopifyNode(node({ lineItems: { pageInfo: { hasNextPage: false }, nodes: Array.from({ length: 50 }, () => line) } }));
+    expect(ok?.items.length).toBe(50);
+  });
+  it("stops reading an answer larger than 1 MB and reports an error, including on the permission fallback", async () => {
+    let cancelled = false;
+    const big = () =>
+      new Response(
+        new ReadableStream({
+          pull(c) {
+            c.enqueue(new Uint8Array(400_000));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        }),
+        { status: 200 },
+      );
+    const r = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), (async () => big()) as unknown as typeof fetch);
+    expect(r).toEqual({ ok: false, reason: "error" });
+    expect(cancelled).toBe(true);
+    // permission-denied first, then a huge fallback answer: no import, and no unbounded read either
+    let n = 0;
+    const denied = new Response(JSON.stringify({ errors: [{ extensions: { code: "ACCESS_DENIED" } }], data: null }), { status: 200 });
+    const r2 = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), (async () => (n++ === 0 ? denied : big())) as unknown as typeof fetch);
+    expect(r2.ok).toBe(false);
+    expect(n).toBe(2);
+  });
 });

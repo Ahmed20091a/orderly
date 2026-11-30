@@ -8,7 +8,7 @@ const MAX_BYTES = 1_000_000;
 /** Accepts "name", "name.myshopify.com" or a pasted https address, and returns the fixed-form host, or null. */
 export function normalizeShopHost(input: string): string | null {
   let v = input.trim().toLowerCase();
-  v = v.replace(/^https:\/\//, "").replace(/\/.*$/, "");
+  v = v.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   if (/^[a-z0-9][a-z0-9-]{0,60}$/.test(v)) v += ".myshopify.com";
   return HOST.test(v) ? v : null;
 }
@@ -22,7 +22,7 @@ const FULL_QUERY = `query($q: String!, $after: String) {
       shippingAddress { name phone address1 address2 city province }
       totalDiscountsSet { shopMoney { amount } }
       shippingLine { originalPriceSet { shopMoney { amount } } }
-      lineItems(first: 50) { nodes { title quantity originalUnitPriceSet { shopMoney { amount } } } }
+      lineItems(first: 50) { pageInfo { hasNextPage } nodes { title quantity originalUnitPriceSet { shopMoney { amount } } } }
     }
   }
 }`;
@@ -36,10 +36,40 @@ const LEAN_QUERY = `query($q: String!, $after: String) {
       legacyResourceId createdAt
       totalDiscountsSet { shopMoney { amount } }
       shippingLine { originalPriceSet { shopMoney { amount } } }
-      lineItems(first: 50) { nodes { title quantity originalUnitPriceSet { shopMoney { amount } } } }
+      lineItems(first: 50) { pageInfo { hasNextPage } nodes { title quantity originalUnitPriceSet { shopMoney { amount } } } }
     }
   }
 }`;
+
+/** Reads the body chunk by chunk and stops as soon as it is larger than the cap, so a huge answer is never held in memory. */
+async function readLimited(res: Response): Promise<string | null> {
+  const declared = Number(res.headers.get("content-length") ?? 0);
+  if (declared > MAX_BYTES || !res.body) return null;
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.byteLength;
+  }
+  return size ? new TextDecoder().decode(all) : null;
+}
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -53,6 +83,8 @@ export function mapShopifyNode(node: unknown): ParsedOrder | null {
   const ship = isObj(node.shippingAddress) ? node.shippingAddress : {};
   const cust = isObj(node.customer) ? node.customer : {};
   const items: ParsedOrder["items"] = [];
+  // an order with more lines than one page holds is refused, never imported with some lines missing
+  if (isObj(node.lineItems) && isObj(node.lineItems.pageInfo) && node.lineItems.pageInfo.hasNextPage === true) return null;
   const lines = isObj(node.lineItems) && Array.isArray(node.lineItems.nodes) ? node.lineItems.nodes : [];
   for (const l of lines) {
     if (!isObj(l)) return null;
@@ -90,15 +122,15 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
         headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
-        body: JSON.stringify({ query, variables: { q: `created_at:>'${since.toISOString()}'`, after } }),
+        body: JSON.stringify({ query, variables: { q: `created_at:>='${since.toISOString()}'`, after } }),
       });
     } catch {
       return { ok: false, reason: "error" };
     }
     if (res.status === 401 || res.status === 403) return { ok: false, reason: "auth" };
     if (!res.ok) return { ok: false, reason: "error" };
-    const raw = await res.text().catch(() => "");
-    if (!raw || raw.length > MAX_BYTES) return { ok: false, reason: "error" };
+    const raw = await readLimited(res);
+    if (!raw) return { ok: false, reason: "error" };
     let json: unknown;
     try {
       json = JSON.parse(raw);
@@ -116,9 +148,15 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
           redirect: "error",
           signal: AbortSignal.timeout(10_000),
           headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
-          body: JSON.stringify({ query: LEAN_QUERY, variables: { q: `created_at:>'${since.toISOString()}'`, after: null } }),
+          body: JSON.stringify({ query: LEAN_QUERY, variables: { q: `created_at:>='${since.toISOString()}'`, after: null } }),
         }).catch(() => null);
-        const body = probe && probe.ok ? ((await probe.json().catch(() => null)) as unknown) : null;
+        const probeRaw = probe && probe.ok ? await readLimited(probe) : null;
+        let body: unknown = null;
+        try {
+          body = probeRaw ? JSON.parse(probeRaw) : null;
+        } catch {
+          body = null;
+        }
         const clean = isObj(body) && isObj(body.data) && !(Array.isArray(body.errors) && body.errors.length > 0);
         return { ok: false, reason: clean ? "pii" : "auth" };
       }
