@@ -17,6 +17,7 @@
     "test:admin": "node scripts/admin-mfa-check.mjs",
     "test:concurrency": "node scripts/concurrency-check.mjs",
     "test:privacy": "node scripts/tracking-privacy-check.mjs",
+    "test:one-profile": "node scripts/one-profile-check.mjs",
     "test:signup": "node scripts/signup-trigger-check.mjs",
     "test:orders": "node scripts/orders-check.mjs",
     "test:round3": "node scripts/round3-check.mjs",

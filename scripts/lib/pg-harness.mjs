@@ -57,6 +57,7 @@ const MIGRATIONS = [
   "0041_suspended_freeze.sql",
   "0042_audit_target_strict.sql",
   "0043_default_function_privileges.sql",
+  "0044_one_profile_per_login.sql",
   "0045_shopify_id_cursor.sql",
 ];
 
