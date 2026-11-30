@@ -36,6 +36,9 @@ export function decideGoogle(f: GoogleFacts): GoogleOutcome {
  * Google was just attached to an account that already existed and that account's email only became confirmed through this very login.
  * That is the shape of an account somebody opened with this address before its owner did, so any password set on it is not the owner's.
  */
-export function shouldRotatePassword(f: { linkedNow: boolean; confirmedNow: boolean }): boolean {
-  return f.linkedNow && f.confirmedNow;
+export function shouldRotatePassword(f: { linkedNow: boolean; confirmedNow: boolean; identityFresh?: boolean; otherIdentity?: boolean }): boolean {
+  if (f.linkedNow && f.confirmedNow) return true;
+  // the user row can be younger than the freshness window and still be somebody else's pre-registered account:
+  // a Google identity that just appeared next to a password-style identity is enough, whatever the account's age.
+  return f.identityFresh === true && f.otherIdentity === true;
 }

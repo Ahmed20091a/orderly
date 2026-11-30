@@ -41,10 +41,15 @@ export async function GET(req: NextRequest) {
   };
   if (!identity) return refuse("failed");
 
-  const now = Date.now();
-  const identityFresh = now - new Date(identity.created_at ?? 0).getTime() < FRESH_MS;
-  const userFresh = now - new Date(user.created_at).getTime() < FRESH_MS;
+  // a missing or unparseable time is never read as "old": identity unknown = fresh, user unknown = not fresh (both lean to "linked", never "created")
+  const isFresh = (iso: string | null | undefined, whenUnknown: boolean) => {
+    const t = iso ? Date.parse(iso) : NaN;
+    return Number.isFinite(t) ? Date.now() - t < FRESH_MS : whenUnknown;
+  };
+  const identityFresh = isFresh(identity.created_at, true);
+  const userFresh = isFresh(user.created_at, false);
   const state = await serviceRpc("google_account_state", { p_user: user.id });
+  if (state.error) return refuse("failed"); // before any decision or destructive cleanup
   const outcome = decideGoogle({
     intent,
     verified: (identity.identity_data as { email_verified?: unknown } | undefined)?.email_verified === true,
@@ -53,30 +58,46 @@ export async function GET(req: NextRequest) {
     linkedNow: identityFresh && !userFresh,
   });
 
-  if (outcome.kind === "refuse") {
-    if (outcome.cleanup === "unlink") await supabase.auth.unlinkIdentity(identity).catch(() => undefined);
-    await supabase.auth.signOut();
-    if (outcome.cleanup === "delete_user") await deleteAuthUser(user.id).catch(() => false);
-    return back(`${page}?google=${outcome.reason}`, true);
-  }
-  if (state.error) return refuse("failed");
-  const confirmedNow = now - new Date(user.email_confirmed_at ?? 0).getTime() < FRESH_MS;
+  const confirmedNow = isFresh(user.email_confirmed_at, true);
   const owes = await serviceRpc("google_rotation_pending", { p_user: user.id });
-  const mustRotate = shouldRotatePassword({ linkedNow: identityFresh && !userFresh, confirmedNow }) || owes.data === true;
-  if (mustRotate) {
-    // the address was confirmed by this Google login, so a password set earlier on that account came from whoever opened it first.
-    // Write the marker first: if the server dies or the rotation fails, a later login or the daily job finishes it.
+  if (owes.error) return refuse("failed"); // an unreadable marker is not "nothing owed"
+  const otherIdentity = (user.identities ?? []).some((i) => i.provider !== "google");
+  const mustRotate =
+    shouldRotatePassword({ linkedNow: identityFresh && !userFresh, confirmedNow, identityFresh, otherIdentity }) || owes.data === true;
+
+  // the address was confirmed by this Google login, so a password set earlier on this account came from whoever opened it first.
+  // Marker first: if the server dies or a step fails, a later login or the daily job finishes it.
+  const rotateNow = async (): Promise<boolean> => {
     const marked = await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: true });
     const rotated = marked.error ? null : await updateAuthUser(user.id, { password: randomBytes(32).toString("hex") }).catch(() => null);
-    if (!rotated?.ok) {
-      // the marker stays set on purpose; unlink so the next attempt is judged as a fresh link too
-      await supabase.auth.unlinkIdentity(identity).catch(() => undefined);
-      return refuse("failed");
-    }
-    // the old password may have been used to open sessions on this account: end every session, then ask for one clean Google login
+    if (!rotated?.ok) return false;
+    // the old password may have been used to open sessions on this account: end every session
     const revoked = await serviceRpc("revoke_user_sessions", { p_user: user.id });
-    if (revoked.error) return refuse("failed");
+    if (revoked.error) return false;
     await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: false });
+    return true;
+  };
+  const rotationFailed = async () => {
+    // the marker stays set on purpose; unlink so the next attempt is judged as a fresh link too
+    await supabase.auth.unlinkIdentity(identity).catch(() => undefined);
+    return refuse("failed");
+  };
+
+  if (outcome.kind === "refuse") {
+    if (outcome.cleanup === "delete_user") {
+      await supabase.auth.signOut();
+      const gone = await deleteAuthUser(user.id).catch(() => false);
+      if (!gone) await rotateNow().catch(() => false); // could not delete: at least neutralise the password and sessions
+      return back(`${page}?google=${outcome.reason}`, true);
+    }
+    // refusing must not skip rotation: this login may already have confirmed someone else's pre-registered account
+    if (mustRotate && !(await rotateNow().catch(() => false))) return rotationFailed();
+    if (outcome.cleanup === "unlink") await supabase.auth.unlinkIdentity(identity).catch(() => undefined);
+    await supabase.auth.signOut();
+    return back(`${page}?google=${outcome.reason}`, true);
+  }
+  if (mustRotate) {
+    if (!(await rotateNow().catch(() => false))) return rotationFailed();
     return refuse("relogin");
   }
   if (outcome.kind === "choose") return back(`/auth/choose?t=${intent.type}`);

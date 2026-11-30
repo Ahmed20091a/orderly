@@ -20,10 +20,24 @@ function authorized(header: string | null) {
 /** Called once a day by the platform scheduler. Emails the owner the daily numbers. */
 export async function GET(request: Request) {
   if (!authorized(request.headers.get("authorization"))) return new NextResponse(null, { status: 401 });
+  // security work first: a missing owner address or a failing digest must never postpone ending sessions
+  const stuck = await serviceRpc("list_pending_google_rotations", { p_older_than_minutes: 10 });
+  const rotations = { attempted: 0, ok: 0, failed: 0 };
+  // finish password rotations that a Google link left unfinished; one failing user never stops the others
+  for (const row of (stuck.data ?? []).slice(0, 50)) {
+    rotations.attempted++;
+    const done = await updateAuthUser(row.user_id, { password: randomBytes(32).toString("hex") }).catch(() => null);
+    const revoked = done?.ok ? await serviceRpc("revoke_user_sessions", { p_user: row.user_id }) : null;
+    if (done?.ok && revoked && !revoked.error) {
+      await serviceRpc("set_google_rotation", { p_user: row.user_id, p_pending: false });
+      rotations.ok++;
+    } else rotations.failed++;
+  }
+  if (stuck.error) rotations.failed++;
   const to = process.env.OWNER_NOTIFY_EMAIL;
-  if (!to) return NextResponse.json({ ok: false }, { status: 503 });
+  if (!to) return NextResponse.json({ ok: false, rotations }, { status: 503 });
   const { data, error } = await serviceRpc("daily_digest", {});
-  if (error || !data) return NextResponse.json({ ok: false }, { status: 500 });
+  if (error || !data) return NextResponse.json({ ok: false, rotations }, { status: 500 });
   // retention for the "other platform" requests; a failure here must not stop the digest
   const purgeA = await serviceRpc("purge_platform_requests", {});
   const purgeB = await serviceRpc("purge_platform_events", {});
@@ -38,19 +52,8 @@ export async function GET(request: Request) {
     if (r && r.status === "ok") pulls.ok++;
     else pulls.failed++;
   }
-  // finish password rotations that a Google link left unfinished; one failing user never stops the others
-  const stuck = await serviceRpc("list_pending_google_rotations", { p_older_than_minutes: 10 });
-  const rotations = { attempted: 0, ok: 0, failed: 0 };
-  for (const row of (stuck.data ?? []).slice(0, 50)) {
-    rotations.attempted++;
-    const done = await updateAuthUser(row.user_id, { password: randomBytes(32).toString("hex") }).catch(() => null);
-    const revoked = done?.ok ? await serviceRpc("revoke_user_sessions", { p_user: row.user_id }) : null;
-    if (done?.ok && revoked && !revoked.error) {
-      await serviceRpc("set_google_rotation", { p_user: row.user_id, p_pending: false });
-      rotations.ok++;
-    } else rotations.failed++;
-  }
   const mail = digestMail(data as never);
   const sent = await sendMail(to, "ملخص Orderly اليومي", mail.text, process.env, mail.html);
-  return NextResponse.json({ ok: sent, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok", pulls, rotations }, { status: sent ? 200 : 502 });
+  const healthy = sent && rotations.failed === 0;
+  return NextResponse.json({ ok: healthy, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok", pulls, rotations }, { status: healthy ? 200 : 502 });
 }

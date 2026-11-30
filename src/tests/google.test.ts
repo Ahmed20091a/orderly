@@ -80,6 +80,11 @@ describe("password of an account that Google just confirmed", () => {
     expect(shouldRotatePassword({ linkedNow: false, confirmedNow: true })).toBe(false);
     expect(shouldRotatePassword({ linkedNow: false, confirmedNow: false })).toBe(false);
   });
+  it("is replaced when a fresh Google identity appears next to a password identity, whatever the account age", () => {
+    expect(shouldRotatePassword({ linkedNow: false, confirmedNow: false, identityFresh: true, otherIdentity: true })).toBe(true);
+    expect(shouldRotatePassword({ linkedNow: false, confirmedNow: false, identityFresh: true, otherIdentity: false })).toBe(false);
+    expect(shouldRotatePassword({ linkedNow: false, confirmedNow: false, identityFresh: false, otherIdentity: true })).toBe(false);
+  });
 });
 
 import { readFileSync } from "node:fs";
@@ -90,11 +95,40 @@ describe("google callback ownership guard (source)", () => {
     expect(src).toContain("randomBytes(32)");
   });
   it("detaches the Google identity when the rotation fails, so a retry cannot skip it", () => {
-    const i = src.indexOf("if (!rotated?.ok)");
+    const i = src.indexOf("const rotationFailed");
     expect(i).toBeGreaterThan(0);
     const block = src.slice(i, i + 400);
     expect(block).toContain("unlinkIdentity");
     expect(block.indexOf("unlinkIdentity")).toBeLessThan(block.indexOf('refuse("failed")'));
+    // every rotation-failure exit goes through it
+    const uses = src.split("return rotationFailed()").length - 1;
+    expect(uses).toBeGreaterThanOrEqual(2);
+  });
+  it("a refused login still rotates a password this Google login just confirmed", () => {
+    // the refuse branch used to return before the rotation block: a wrong-page login confirmed the address and left the password intact
+    const refuseAt = src.indexOf('if (outcome.kind === "refuse")');
+    const rotateAt = src.indexOf("if (mustRotate && !(await rotateNow()");
+    const unlinkAt = src.indexOf('if (outcome.cleanup === "unlink") await supabase.auth.unlinkIdentity');
+    expect(refuseAt).toBeGreaterThan(0);
+    expect(rotateAt).toBeGreaterThan(refuseAt);
+    expect(unlinkAt).toBeGreaterThan(rotateAt);
+    // a failed delete_user still neutralises the account
+    expect(src).toContain("if (!gone) await rotateNow()");
+  });
+  it("fails closed on state and marker errors instead of treating them as clean", () => {
+    const stateErr = src.indexOf('if (state.error) return refuse("failed")');
+    const outcomeAt = src.indexOf("decideGoogle({");
+    expect(stateErr).toBeGreaterThan(0);
+    expect(stateErr).toBeLessThan(outcomeAt);
+    expect(src).toContain('if (owes.error) return refuse("failed")');
+  });
+  it("the daily job runs rotations before the digest and reports their failure", () => {
+    const cron = readFileSync("src/app/api/cron/daily/route.ts", "utf8");
+    const rotAt = cron.indexOf("list_pending_google_rotations");
+    const digestAt = cron.indexOf("OWNER_NOTIFY_EMAIL");
+    expect(rotAt).toBeGreaterThan(0);
+    expect(rotAt).toBeLessThan(digestAt);
+    expect(cron).toContain("rotations.failed === 0");
   });
   it("writes a persistent marker before rotating, clears it only after success, and honours an existing marker", () => {
     const a = src.indexOf('"set_google_rotation", { p_user: user.id, p_pending: true }');
