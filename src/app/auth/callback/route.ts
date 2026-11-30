@@ -74,7 +74,9 @@ export async function GET(req: NextRequest) {
     // the old password may have been used to open sessions on this account: end every session
     const revoked = await serviceRpc("revoke_user_sessions", { p_user: user.id });
     if (revoked.error) return false;
-    await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: false });
+    // a marker that cannot be cleared is not "done": report failure so the flow fails closed and retries on the next login
+    const cleared = await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: false });
+    if (cleared.error) return false;
     return true;
   };
   const rotationFailed = async () => {
@@ -92,7 +94,14 @@ export async function GET(req: NextRequest) {
     }
     // refusing must not skip rotation: this login may already have confirmed someone else's pre-registered account
     if (mustRotate && !(await rotateNow().catch(() => false))) return rotationFailed();
-    if (outcome.cleanup === "unlink") await supabase.auth.unlinkIdentity(identity).catch(() => undefined);
+    if (outcome.cleanup === "unlink") {
+      // supabase-js resolves with { error }; it does not throw, so check the result instead of .catch
+      const unlinked = await supabase.auth.unlinkIdentity(identity);
+      if (unlinked.error) {
+        await supabase.auth.signOut();
+        return refuse("failed"); // a failed unlink must not pass for a clean refusal
+      }
+    }
     await supabase.auth.signOut();
     return back(`${page}?google=${outcome.reason}`, true);
   }

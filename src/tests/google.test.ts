@@ -108,7 +108,7 @@ describe("google callback ownership guard (source)", () => {
     // the refuse branch used to return before the rotation block: a wrong-page login confirmed the address and left the password intact
     const refuseAt = src.indexOf('if (outcome.kind === "refuse")');
     const rotateAt = src.indexOf("if (mustRotate && !(await rotateNow()");
-    const unlinkAt = src.indexOf('if (outcome.cleanup === "unlink") await supabase.auth.unlinkIdentity');
+    const unlinkAt = src.indexOf('const unlinked = await supabase.auth.unlinkIdentity');
     expect(refuseAt).toBeGreaterThan(0);
     expect(rotateAt).toBeGreaterThan(refuseAt);
     expect(unlinkAt).toBeGreaterThan(rotateAt);
@@ -121,6 +121,16 @@ describe("google callback ownership guard (source)", () => {
     expect(stateErr).toBeGreaterThan(0);
     expect(stateErr).toBeLessThan(outcomeAt);
     expect(src).toContain('if (owes.error) return refuse("failed")');
+  });
+  it("treats an unclearable marker and a failed unlink as failures, not success", () => {
+    // supabase-js resolves with { error }; .catch would never fire
+    expect(src).toContain("const cleared = await serviceRpc");
+    expect(src).toContain("if (cleared.error) return false;");
+    const unlinkAt = src.indexOf("const unlinked = await supabase.auth.unlinkIdentity");
+    const guardAt = src.indexOf("if (unlinked.error)");
+    expect(unlinkAt).toBeGreaterThan(0);
+    expect(guardAt).toBeGreaterThan(unlinkAt);
+    expect(src.indexOf('return refuse("failed")', guardAt)).toBeGreaterThan(guardAt);
   });
   it("the daily job runs rotations before the digest and reports their failure", () => {
     const cron = readFileSync("src/app/api/cron/daily/route.ts", "utf8");
