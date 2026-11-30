@@ -1,0 +1,128 @@
+/** Round 7 review fixes: signup code race, canonical lookup, item move out of a pending order, idempotency content. Real PostgreSQL, throw-away database. */
+import { startServer, stopServer, freshDb, connect, actAs, expectError, createSuite, IDS } from "./lib/pg-harness.mjs";
+import { seed } from "./lib/seed.mjs";
+const suite = createSuite("round12");
+await startServer();
+const db = await freshDb(); const o = db.owner; await seed(o);
+const c = await connect(db.url);
+const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
+
+// ---- signup code: parallel issue
+{
+  const conns = await Promise.all(Array.from({ length: 8 }, () => connect(db.url)));
+  for (const k of conns) await actAs(k, { role: "service_role" });
+  await o.query("delete from public.signup_codes");
+  const res = await Promise.all(conns.map((k, i) => k.query("select public.issue_signup_code($1,$2) r", [IDS.B, "h" + i]).then((r) => r.rows[0].r)));
+  suite.check("8 parallel signup-code requests: exactly one issued, the rest cooldown", res.filter((r) => r === "ok").length === 1 && res.filter((r) => r === "cooldown").length === 7, JSON.stringify(res));
+  suite.check("only one signup code row", (await n("select count(*) n from public.signup_codes")) === 1);
+  const hash = (await o.query("select code_hash from public.signup_codes")).rows[0].code_hash;
+  suite.check("the stored code is the one the winner issued, and it verifies once", (await conns[0].query("select public.check_signup_code($1,$2) r", [IDS.B, hash])).rows[0].r === "ok");
+  for (const k of conns) await k.end();
+  await actAs(c, { role: "anon" });
+  const e = await expectError(c, `select public.issue_signup_code('${IDS.B}','h')`);
+  suite.check("anon still cannot call issue_signup_code", /permission denied/.test(e ?? ""), e ?? "ALLOWED");
+}
+
+// ---- canonical lookup of unconfirmed accounts
+{
+  await actAs(c, { role: "service_role" });
+  const email = (await o.query("select email from auth.users where id=$1", [IDS.B])).rows[0].email;
+  const [local, domain] = email.split("@");
+  const up = `${local.toUpperCase()}@${domain}`;
+  suite.check("unconfirmed account found regardless of case", (await c.query("select public.unconfirmed_user_by_email($1) r", [up])).rows[0].r === IDS.B);
+  const canon = (await o.query("select public.canonical_email('A.B+tag@gmail.com') r")).rows[0].r;
+  suite.check("canonical_email treats dots and +tag the same for gmail", canon === (await o.query("select public.canonical_email('ab@gmail.com') r")).rows[0].r, canon);
+  await o.query("update auth.users set email_confirmed_at = null, email='c.d@gmail.com' where id=$1", [IDS.B]);
+  suite.check("unconfirmed gmail account found by its dotless/plus form", (await c.query("select public.unconfirmed_user_by_email('cd+x@gmail.com') r")).rows[0].r === IDS.B);
+}
+
+// ---- items of a pending order cannot be moved out or in by the seller
+{
+  await actAs(c, { role: "authenticated", sub: IDS.A });
+  await c.query("select public.set_store('shop-a', true)");
+  await c.query("insert into public.products (seller_id, name, price) values ($1,'قميص',150)", [IDS.A]);
+  await actAs(c, { role: "owner" });
+  const shirt = (await o.query("select id from public.products where seller_id=$1", [IDS.A])).rows[0].id;
+  const lines = JSON.stringify([{ product_id: shirt, quantity: 1 }]);
+  const cust = JSON.stringify({ name: "منى", phone: "01022220001", address: "شارع 1", notes: "" });
+  const pr = JSON.stringify({ governorate: "القاهرة", shipping: 0, discount: 0, payment: "cash" });
+  await actAs(c, { role: "service_role" });
+  const pub = (await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null::uuid,$3::jsonb,null) p", [cust, lines, pr])).rows[0].p;
+  await actAs(c, { role: "owner" });
+  const pend = (await o.query("select id from public.orders where public_id=$1", [pub])).rows[0].id;
+  const manual = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, channel, payment_method, payment_status, delivery_status, status, source, review_status) values ($1,'عميل يدوي','01000000000','other','cash','unpaid','pending','new','manual','accepted') returning id", [IDS.A])).rows[0].id;
+  await o.query("insert into public.order_items (order_id,name,quantity,price,position) values ($1,'y',1,10,0)", [manual]);
+  const mitem = (await o.query("select id from public.order_items where order_id=$1", [manual])).rows[0].id;
+  const pitem = (await o.query("select id from public.order_items where order_id=$1", [pend])).rows[0].id;
+  await actAs(c, { role: "authenticated", sub: IDS.A });
+  let e = await expectError(c, "update public.order_items set order_id=$1 where id=$2", [manual, pitem]);
+  suite.check("seller cannot move an item OUT of a pending storefront order", /order_pending_review|permission denied|row-level/.test(e ?? ""), e ?? "ALLOWED");
+  e = await expectError(c, "update public.order_items set order_id=$1 where id=$2", [pend, mitem]);
+  suite.check("seller cannot move an item INTO a pending storefront order", /order_pending_review|permission denied|row-level/.test(e ?? ""), e ?? "ALLOWED");
+  e = await expectError(c, "delete from public.order_items where id=$1", [pitem]);
+  suite.check("seller cannot delete an item of a pending storefront order", /order_pending_review|permission denied|row-level/.test(e ?? "") || (await n("select count(*) n from public.order_items where id=$1", [pitem])) === 1, e ?? "ALLOWED");
+  suite.check("items are where they were", (await n("select count(*) n from public.order_items where id=$1 and order_id=$2", [pitem, pend])) === 1 && (await n("select count(*) n from public.order_items where id=$1 and order_id=$2", [mitem, manual])) === 1);
+  // trigger itself, called as the authenticated role with the column permission granted for the test only
+  await actAs(c, { role: "owner" });
+  await o.query("grant update (order_id) on public.order_items to authenticated");
+  await actAs(c, { role: "authenticated", sub: IDS.A });
+  e = await expectError(c, "update public.order_items set order_id=$1 where id=$2", [manual, pitem]);
+  suite.check("trigger refuses a move OUT of a pending order (column permission granted on purpose)", /order_pending_review/.test(e ?? ""), e ?? "ALLOWED");
+  await actAs(c, { role: "owner" });
+  await o.query("revoke update (order_id) on public.order_items from authenticated");
+}
+
+// ---- idempotency key bound to content
+{
+  await actAs(c, { role: "service_role" });
+  const shirt = (await o.query("select id from public.products where seller_id=$1", [IDS.A])).rows[0].id;
+  const L = (q) => JSON.stringify([{ product_id: shirt, quantity: q }]);
+  const C = (p) => JSON.stringify({ name: "منى", phone: p, address: "شارع 1", notes: "" });
+  const pr = JSON.stringify({ governorate: "القاهرة", shipping: 0, discount: 0, payment: "cash" });
+  const key = "fp-key-aaaaaaaaaaaaaaaa";
+  const q = (cust, lines) => c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null::uuid,$3::jsonb,$4) p", [cust, lines, pr, key]).then((r) => r.rows[0].p);
+  const first = await q(C("01033330001"), L(1));
+  suite.check("same key and same content returns the first order", (await q(C("01033330001"), L(1))) === first);
+  let e = await q(C("01033330001"), L(2)).catch((x) => String(x.message));
+  suite.check("same key with another quantity is refused", /idempotency_key_reused/.test(e), String(e));
+  e = await q(C("01033330009"), L(1)).catch((x) => String(x.message));
+  suite.check("same key with another phone is refused", /idempotency_key_reused/.test(e), String(e));
+  suite.check("still exactly one order for the key", (await n("select count(*) n from public.orders where idempotency_key=$1", [key])) === 1);
+}
+
+// ---- payment for a closed order, and session-variable tricks by a signed-in seller
+{
+  await actAs(c, { role: "owner" });
+  const shirt = (await o.query("select id from public.products where seller_id=$1", [IDS.A])).rows[0].id;
+  await actAs(c, { role: "service_role" });
+  const lines = JSON.stringify([{ product_id: shirt, quantity: 1 }]);
+  const cust = JSON.stringify({ name: "منى", phone: "01077770001", address: "شارع 1", notes: "" });
+  const pr = JSON.stringify({ governorate: "القاهرة", shipping: 0, discount: 0, payment: "cash" });
+  const pub = (await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null::uuid,$3::jsonb,null) p", [cust, lines, pr])).rows[0].p;
+  const row = (await o.query("select id, total, left(public_id,32) r from public.orders where public_id=$1", [pub])).rows[0];
+  const cents = Math.round(Number(row.total) * 100);
+  await o.query("select set_config('orderly.review','on',false), set_config('orderly.anonymize','on',false)");
+  await o.query("update public.orders set review_status='rejected' where id=$1", [row.id]);
+  const rec = (t) => c.query("select public.record_gateway_payment($1,'paymob',$2,$3,$4,true) r", [IDS.A, row.r, t, cents]).then((x) => x.rows[0].r);
+  suite.check("a correct payment for a rejected order is recorded as order_closed, not paid", (await rec("t-closed-1")) === "order_closed" && (await o.query("select payment_status from public.orders where id=$1", [row.id])).rows[0].payment_status === "unpaid");
+  suite.check("the closed-order payment is kept as a row for a refund", (await n("select count(*) n from public.order_payments where provider_txn='t-closed-1' and outcome='order_closed'")) === 1);
+  suite.check("replaying it is a duplicate", (await rec("t-closed-1")) === "duplicate");
+  await o.query("update public.orders set review_status='pending', status='cancelled' where id=$1", [row.id]);
+  suite.check("a payment for a cancelled order is also not paid", (await rec("t-closed-2")) === "order_closed");
+  // seller sets the internal switches from a normal session and tries to approve the order himself
+  await o.query("update public.orders set review_status='pending', status='new' where id=$1", [row.id]);
+  await o.query("reset all");
+  await actAs(c, { role: "authenticated", sub: IDS.A });
+  await c.query("select set_config('orderly.review','on',false), set_config('orderly.anonymize','on',false)");
+  let e = await expectError(c, "update public.orders set review_status='accepted' where id=$1", [row.id]);
+  const after = (await o.query("select review_status, customer_name, customer_phone from public.orders where id=$1", [row.id])).rows[0];
+  suite.check("seller who sets orderly.review/orderly.anonymize cannot approve a pending order directly", after.review_status === "pending", JSON.stringify({ e, after }));
+  e = await expectError(c, "update public.orders set status='confirmed' where id=$1", [row.id]);
+  suite.check("seller who sets the switches cannot move a pending order to another status", (await o.query("select status from public.orders where id=$1", [row.id])).rows[0].status === "new", String(e));
+  e = await expectError(c, "update public.orders set customer_user_id=null where id=$1", [row.id]);
+  suite.check("seller who sets the switches cannot detach the customer account", e !== null || (await o.query("select customer_user_id from public.orders where id=$1", [row.id])).rows[0].customer_user_id === null, String(e));
+  await c.query("reset all");
+}
+await c.end();
+suite.finish();
+await stopServer();

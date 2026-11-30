@@ -45,6 +45,7 @@ function translateStoreError(message: string) {
   if (message.includes("free_plan_limit_reached")) return "وصلت لحد الخطة المجانية للطلبات هذا الشهر";
   if (message.includes("seller_suspended")) return "الحساب موقوف، تواصل مع الدعم";
   if (message.includes("order_pending_review")) return "راجع الطلب الأول بالقبول أو الرفض";
+  if (message.includes("idempotency_key_reused")) return "الطلب اتغير بعد ما اتبعت، افتح الصفحة تاني وابعته من جديد";
   if (message.includes("order_not_found")) return "الطلب غير موجود";
   return "تعذر تنفيذ العملية، جرب تاني";
 }
