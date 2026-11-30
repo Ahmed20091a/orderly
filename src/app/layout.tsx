@@ -29,6 +29,8 @@ export const metadata: Metadata = {
   title: { default: "Orderly", template: "%s | Orderly" },
   description: DESCRIPTION,
   applicationName: "Orderly",
+  appleWebApp: { title: "Orderly", capable: true, statusBarStyle: "black-translucent" },
+  icons: { icon: "/icon.svg", apple: "/icon-180.png" },
   keywords: [
     "فتح متجر أونلاين",
     "افتح متجر إلكتروني مجاني",
