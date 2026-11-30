@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/dashboard/page-skeleton";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Copy, Link2, Trash2 } from "lucide-react";
@@ -115,7 +116,7 @@ export default function ConnectionsPage() {
   }
 
   if (error) return <p className="surface p-5 text-[13px] text-ink-soft">{error}</p>;
-  if (!list) return null;
+  if (!list) return <PageSkeleton />;
 
   return (
     <div className="space-y-5">

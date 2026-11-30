@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/dashboard/page-skeleton";
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ export default function OffersPage() {
     setCoupon({ code: "", kind: "percent", value: "", minSubtotal: "", maxUses: "", perPhone: "", expiresAt: "" });
   }
 
-  if (!loaded) return null;
+  if (!loaded) return <PageSkeleton />;
   if (error) {
     return (
       <div className="mx-auto max-w-3xl">

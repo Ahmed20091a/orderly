@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/dashboard/page-skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Lock, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -92,7 +93,7 @@ export default function GatewaysPage() {
   }
 
   if (error) return <p className="surface p-5 text-[13px] text-ink-soft">{error}</p>;
-  if (!states) return null;
+  if (!states) return <PageSkeleton />;
 
   return (
     <div className="space-y-5">

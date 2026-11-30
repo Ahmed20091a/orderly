@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSkeleton } from "@/components/dashboard/page-skeleton";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useApi } from "@/lib/api";
@@ -18,7 +19,7 @@ export default function ProfitPage() {
     });
   }, [api]);
 
-  if (!report) return null;
+  if (!report) return <PageSkeleton />;
   const stat = (label: string, value: string, tone?: "good" | "bad") => (
     <div className="surface p-4">
       <p className="text-[12px] text-ink-mute">{label}</p>
