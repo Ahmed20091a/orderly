@@ -73,7 +73,11 @@ export async function GET(req: NextRequest) {
       await supabase.auth.unlinkIdentity(identity).catch(() => undefined);
       return refuse("failed");
     }
+    // the old password may have been used to open sessions on this account: end every session, then ask for one clean Google login
+    const revoked = await serviceRpc("revoke_user_sessions", { p_user: user.id });
+    if (revoked.error) return refuse("failed");
     await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: false });
+    return refuse("relogin");
   }
   if (outcome.kind === "choose") return back(`/auth/choose?t=${intent.type}`);
 

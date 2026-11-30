@@ -44,7 +44,8 @@ export async function GET(request: Request) {
   for (const row of (stuck.data ?? []).slice(0, 50)) {
     rotations.attempted++;
     const done = await updateAuthUser(row.user_id, { password: randomBytes(32).toString("hex") }).catch(() => null);
-    if (done?.ok) {
+    const revoked = done?.ok ? await serviceRpc("revoke_user_sessions", { p_user: row.user_id }) : null;
+    if (done?.ok && revoked && !revoked.error) {
       await serviceRpc("set_google_rotation", { p_user: row.user_id, p_pending: false });
       rotations.ok++;
     } else rotations.failed++;
