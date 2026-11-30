@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Menu, X, ArrowLeft } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Menu, X, ArrowLeft, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IS_DEMO } from "@/lib/config";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,8 @@ export function SiteNavbar() {
   const api = useApi();
   const [open, setOpen] = useState(false);
   const hint = useRoleHint();
+  const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
 
   useEffect(() => {
@@ -42,6 +45,18 @@ export function SiteNavbar() {
   // Until the live session answers, the server hint decides, so the button never flashes.
   const role: "seller" | "customer" | "admin" | null =
     session === undefined ? hint : session ? (session.isAdmin ? "admin" : session.isCustomer ? "customer" : "seller") : null;
+
+  async function signOut() {
+    setLeaving(true);
+    try {
+      await api.signOut();
+    } finally {
+      setSession(null);
+      setLeaving(false);
+      router.replace("/");
+      router.refresh();
+    }
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-sand-50">
@@ -55,14 +70,14 @@ export function SiteNavbar() {
             <a
               key={link.href}
               href={link.href}
-              className="rounded-lg px-3 py-2 text-[13.5px] font-medium text-ink-soft transition hover:bg-white hover:text-ink"
+              className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-ink-soft transition hover:bg-white hover:text-ink lg:px-3"
             >
               {link.label}
             </a>
           ))}
         </nav>
 
-        <div className="mr-auto flex items-center gap-1.5 md:mr-0 md:gap-2">
+        <div className="mr-auto flex items-center gap-2 md:mr-0">
           {IS_DEMO ? (
             <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
               معاينة
@@ -70,12 +85,18 @@ export function SiteNavbar() {
           ) : null}
           <ThemeToggle className="hidden md:inline-flex" />
           {role ? (
-            <Link href={roleHref(role)}>
-              <Button size="sm" variant="primary">
-                {roleLabel(role)}
-                <ArrowLeft className="h-4 w-4" />
+            <>
+              <Link href={roleHref(role)}>
+                <Button size="sm" variant="primary">
+                  {roleLabel(role)}
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+              </Link>
+              <Button size="sm" variant="ghost" className="rounded-lg w-9 px-0 text-ink-soft ring-1 ring-slate-200 hover:bg-white lg:w-auto lg:px-3.5" onClick={signOut} disabled={leaving} aria-label="تسجيل خروج">
+                <LogOut className="h-4 w-4" />
+                <span className="hidden lg:inline">تسجيل خروج</span>
               </Button>
-            </Link>
+            </>
           ) : (
             <>
               <Link href="/login">
@@ -92,7 +113,7 @@ export function SiteNavbar() {
 
         <button
           type="button"
-          className="rounded-lg p-2 text-ink-soft md:hidden"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-soft ring-1 ring-slate-200 transition hover:bg-white hover:text-ink md:hidden"
           onClick={() => setOpen((value) => !value)}
           aria-label="القائمة"
           aria-expanded={open}

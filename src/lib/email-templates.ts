@@ -6,13 +6,14 @@ const FONT = "Cairo, Tahoma, 'Segoe UI', Arial, sans-serif";
 function layout(title: string, inner: string, foot: string) {
   return `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${esc(title)}</title></head>
-<body style="margin:0;padding:0;background:#0a1215;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a1215;"><tr><td align="center" style="padding:32px 16px;">
+<body bgcolor="#0a1215" style="margin:0;padding:0;background:#0a1215;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#0a1215;">${esc(title)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0a1215" style="background:#0a1215;"><tr><td align="center" bgcolor="#0a1215" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
 <tr><td align="left" dir="ltr" style="padding:0 4px 20px 4px;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;">
 <a href="${SITE}" style="text-decoration:none;color:#f3f7f6;"><img src="${SITE}/email-logo.png" width="132" height="40" alt="Orderly" style="display:block;border:0;outline:none;height:40px;width:132px;font-size:26px;font-weight:800;color:#f3f7f6;"></a>
 </td></tr>
-<tr><td style="background:#111c22;border:1px solid #1d2d35;border-radius:16px;padding:28px 24px;font-family:${FONT};color:#e6efed;text-align:right;">
+<tr><td bgcolor="#111c22" style="background:#111c22;border:1px solid #1d2d35;border-radius:16px;padding:28px 24px;font-family:${FONT};color:#e6efed;text-align:right;">
 ${inner}
 </td></tr>
 <tr><td style="padding:16px 8px 0 8px;font-family:${FONT};font-size:12px;line-height:1.8;color:#7f9792;text-align:right;">${foot}</td></tr>
