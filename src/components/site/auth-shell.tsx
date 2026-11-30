@@ -4,6 +4,7 @@ import { CheckCircle2 } from "lucide-react";
 import { BotDebug } from "./bot-debug";
 import { MascotSwitch } from "./mascot-switch";
 import { Logo } from "./navbar";
+import { SupportWhatsapp } from "./support-whatsapp";
 import { ThemeToggle } from "./theme-toggle";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +78,7 @@ export function AuthShell({
           {footer ? <div className="mt-6 text-[13px] text-ink-mute">{footer}</div> : null}
         </div>
 
+        <div className="flex justify-center pb-5"><SupportWhatsapp inline /></div>
         <p className="text-center text-[11.5px] text-ink-mute">Orderly، إدارة طلبات المتاجر من مكان واحد</p>
       </div>
 

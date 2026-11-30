@@ -345,9 +345,8 @@ html.dark .tab-selected { background-color: #1f3a33; box-shadow: inset 0 0 0 1.5
 
 /* ---------- Motion upgrade: bolder entrances, staggered hero, lifting cards, button shine ---------- */
 @keyframes rise-in {
-  0% { opacity: 0; transform: translateY(34px) scale(0.97); filter: blur(6px); }
-  60% { filter: blur(0); }
-  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  0% { opacity: 0; transform: translateY(34px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes mark-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes shine-sweep { from { transform: translateX(120%) skewX(-18deg); } to { transform: translateX(-120%) skewX(-18deg); } }

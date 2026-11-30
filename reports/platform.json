@@ -1,0 +1,172 @@
+{
+  "suite": "platform",
+  "total": 33,
+  "failed": 0,
+  "results": [
+    {
+      "title": "a customer account cannot get a connection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "unknown platform refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "token must be 32 hex characters",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the secret lookup returns seller and sealed blob",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "wrong platform for a token finds nothing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a valid order is created",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "total = items + delivery (300 + 30)",
+      "ok": true,
+      "detail": "{\"total\":\"330.00\",\"source\":\"manual\",\"review_status\":\"accepted\",\"status\":\"new\",\"seller_id\":\"97777777-0000-4000-8000-000000000001\"}"
+    },
+    {
+      "title": "same platform order id again is a duplicate, not a second order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the same id on another store is a separate order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "unknown token is refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "token of another platform is refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "bad phone refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "fractional quantity refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "negative price refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "discount above the items refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "empty item list refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "too many items refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "rejected orders leave no trace",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a seller lists only their own connection, without the secret",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a seller cannot read the table",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a seller cannot write the table",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a seller cannot call ingest",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a seller cannot call the secret lookup",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a seller cannot save with a chosen token",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "another seller sees only their own",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "removing a platform you do not have changes nothing for others",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a customer cannot remove or list",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "anon cannot call anything",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "order 300 of the day is accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "order 301 of the day is refused: limit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "after removal the token no longer works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "6 parallel deliveries of one order make exactly one order",
+      "ok": true,
+      "detail": "[\"duplicate\",\"duplicate\",\"duplicate\",\"duplicate\",\"duplicate\",\"created\"]"
+    },
+    {
+      "title": "deleting the merchant removes its connections and events",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}
