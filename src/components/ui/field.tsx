@@ -85,5 +85,5 @@ export function Label({
 
 export function FieldError({ children }: { children?: string }) {
   if (!children) return null;
-  return <p role="alert" className="field-error-in mt-1.5 text-[12px] font-medium text-rose-600">{children}</p>;
+  return <p key={children} role="alert" className="field-error-in mt-1.5 text-[12px] font-medium text-rose-600">{children}</p>;
 }
