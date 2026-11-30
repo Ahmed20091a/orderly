@@ -67,15 +67,20 @@ function SuspendedSupportLink() {
   );
 }
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+export function DashboardShell({ children, initialSession }: { children: React.ReactNode; initialSession?: Session | null }) {
   const api = useApi();
   const router = useRouter();
   const pathname = usePathname();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checked, setChecked] = useState(false);
+  const [session, setSession] = useState<Session | null>(initialSession ?? null);
+  const [checked, setChecked] = useState(Boolean(initialSession));
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
+    // the server layout already answered; only the demo build and a missing answer ask again
+    if (initialSession) {
+      if (initialSession.isCustomer) router.replace("/account/orders");
+      return;
+    }
     let active = true;
     api.getSession().then((value) => {
       if (!active) return;
@@ -87,7 +92,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [api, router]);
+  }, [api, router, initialSession]);
 
   async function signOut() {
     await api.signOut();

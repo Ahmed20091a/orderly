@@ -28,15 +28,17 @@ const nav = [
   { href: "/admin/audit", label: "سجل العمليات", icon: Activity },
 ];
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+export function AdminShell({ children, initialSession }: { children: React.ReactNode; initialSession?: Session | null }) {
   const api = useApi();
   const router = useRouter();
   const pathname = usePathname();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checked, setChecked] = useState(false);
+  const [session, setSession] = useState<Session | null>(initialSession ?? null);
+  const [checked, setChecked] = useState(Boolean(initialSession));
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
+    // the server layout already checked admin access and the session
+    if (initialSession) return;
     let active = true;
     api.getSession().then(async (value) => {
       if (!active) return;
@@ -53,7 +55,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [api, router]);
+  }, [api, router, initialSession]);
 
   async function signOut() {
     await api.signOut();
@@ -141,9 +143,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <p className="text-[12px] text-ink-mute">لوحة إدارة المنصة</p>
               <p className="text-[13.5px] font-bold text-ink">إدارة Orderly</p>
             </div>
-            <Link href="/dashboard">
+            <Link href="/">
               <Button size="sm" variant="outline">
-                لوحة البائع
+                الموقع الرئيسي
               </Button>
             </Link>
           </header>
