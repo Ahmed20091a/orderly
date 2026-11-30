@@ -21,7 +21,8 @@ describe("coupon limits and expiry", () => {
     expect(computeQuote({ lines, governorate: null, couponCode: "EXP", config: DEFAULT_STORE_CONFIG }).couponState).toBe("invalid");
   });
   it("expiry instant is the end of the last day, empty gives none", () => {
-    expect(couponExpiryInstant("2026-12-01")).toBe("2026-12-01T23:59:59+03:00");
+    expect(couponExpiryInstant("2026-12-01")).toBe("2026-12-01T23:59:59+02:00");
+    expect(couponExpiryInstant("2026-07-01")).toBe("2026-07-01T23:59:59+03:00");
     expect(couponExpiryInstant("")).toBeNull();
   });
 });

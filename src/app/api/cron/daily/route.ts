@@ -22,9 +22,10 @@ export async function GET(request: Request) {
   const { data, error } = await serviceRpc("daily_digest", {});
   if (error || !data) return NextResponse.json({ ok: false }, { status: 500 });
   // retention for the "other platform" requests; a failure here must not stop the digest
-  await serviceRpc("purge_platform_requests", {});
-  await serviceRpc("purge_platform_events", {});
+  const purgeA = await serviceRpc("purge_platform_requests", {});
+  const purgeB = await serviceRpc("purge_platform_events", {});
+  const purgeFailed = Boolean(purgeA.error || purgeB.error);
   const mail = digestMail(data as never);
   const sent = await sendMail(to, "ملخص Orderly اليومي", mail.text, process.env, mail.html);
-  return NextResponse.json({ ok: sent }, { status: sent ? 200 : 502 });
+  return NextResponse.json({ ok: sent, purge: purgeFailed ? "failed" : "ok" }, { status: sent ? 200 : 502 });
 }

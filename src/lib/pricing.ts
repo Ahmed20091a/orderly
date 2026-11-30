@@ -24,9 +24,17 @@ export interface Coupon {
   expiresAt: string;
 }
 
-/** End of the coupon's last day in Cairo (UTC+2 all year since 2023 is not guaranteed, so the end is taken at +03:00 to never cut a day short). */
+/** End of the coupon's last day in Cairo time. The offset (+02:00 or +03:00) is picked by the Cairo calendar, so DST is honoured. */
 export function couponExpiryInstant(expiresAt: string): string | null {
-  return /^\d{4}-\d{2}-\d{2}$/.test(expiresAt) ? `${expiresAt}T23:59:59+03:00` : null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresAt)) return null;
+  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  for (const offset of ["+02:00", "+03:00"]) {
+    const instant = new Date(`${expiresAt}T23:59:59${offset}`);
+    if (Number.isNaN(instant.getTime())) return null;
+    const p = Object.fromEntries(fmt.formatToParts(instant).map((x) => [x.type, x.value]));
+    if (`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}` === `${expiresAt}T23:59:59`) return `${expiresAt}T23:59:59${offset}`;
+  }
+  return null;
 }
 
 export interface StoreConfig {

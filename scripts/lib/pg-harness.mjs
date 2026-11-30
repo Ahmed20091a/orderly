@@ -45,6 +45,7 @@ const MIGRATIONS = [
   "0029_round7_fixes.sql",
   "0030_coupon_recheck.sql",
   "0031_platform_connections.sql",
+  "0032_fingerprint_expiry.sql",
 ];
 
 const migrationSql = (name) =>
