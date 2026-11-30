@@ -4,10 +4,10 @@ import { z } from "zod";
 import { enforceRateLimit, tooMany } from "@/lib/rate-limit";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
+import type { SourcePlatform } from "@/lib/source-types";
 
-export const SOURCE_PLATFORMS = ["unset", "shopify", "woocommerce", "easyorders", "qumra", "other", "social"] as const;
-export type SourcePlatform = (typeof SOURCE_PLATFORMS)[number];
-export type SourceState = { platform: SourcePlatform; step: number; skipped: boolean; done: boolean } | null;
+const SOURCE_PLATFORMS = ["unset", "shopify", "woocommerce", "easyorders", "qumra", "other", "social"] as const;
+type SourceState = { platform: SourcePlatform; step: number; skipped: boolean; done: boolean } | null;
 
 const stepSchema = z.object({
   platform: z.enum(SOURCE_PLATFORMS),

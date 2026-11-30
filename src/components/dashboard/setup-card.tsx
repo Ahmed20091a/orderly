@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { getSourceStateAction, requestPlatformAction, saveSourceStepAction, type SourcePlatform } from "@/app/actions/sources";
+import { getSourceStateAction, requestPlatformAction, saveSourceStepAction } from "@/app/actions/sources";
+import type { SourcePlatform } from "@/lib/source-types";
 
 const STEPS = ["المتجر", "مصدر الطلبات", "الربط", "الشحن"] as const;
 const CHOICES: { id: SourcePlatform; label: string; note: string }[] = [

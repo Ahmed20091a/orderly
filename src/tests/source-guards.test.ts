@@ -82,6 +82,15 @@ describe("every server action is covered by a check", () => {
   });
 });
 
+describe("use server files", () => {
+  it("export only async functions (a const or class export breaks every action at runtime)", () => {
+    for (const file of appFiles.filter((f) => /^\s*["']use server["']/.test(read(f)))) {
+      const bad = read(file).split("\n").filter((l) => /^export (const|let|var|class|default|function\b)/.test(l));
+      expect(bad, file).toEqual([]);
+    }
+  });
+});
+
 describe("tracking token hygiene", () => {
   it("nothing logs tokens or errors from tracking actions", () => {
     for (const file of appFiles.filter((f) => !f.endsWith("api/client-error/route.ts"))) expect(read(file), file).not.toMatch(/console\.(log|error|warn|info|debug)/);
