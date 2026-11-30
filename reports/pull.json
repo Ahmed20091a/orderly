@@ -1,0 +1,172 @@
+{
+  "suite": "pull",
+  "total": 33,
+  "failed": 0,
+  "results": [
+    {
+      "title": "customer account refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "only shopify is accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "host refused: evil.com",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "host refused: shop-a.myshopify.com.evil.com",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "host refused: 127.0.0.1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "host refused: Shop.myshopify.com",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "job has token, host, sealed, since",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "pull-only connection exists and its web address has no usable secret",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "ingest through the pull token works and dedupes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "never-synced stores are due",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "cursor moves forward after ok",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "cursor never moves back",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "cursor does not move after an error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "cursor never jumps into the future",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a store synced just now is not due, the other still is",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "id cursor starts at zero",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "id cursor moves forward and never back",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "negative id cursor refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "bad status refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a merchant sees only own host and status, no secret",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a merchant cannot read the table",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a merchant cannot write the table",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a merchant cannot save",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a merchant cannot get job",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a merchant cannot advance id cursor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a merchant cannot finish",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a merchant cannot list due",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "another merchant sees only theirs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a customer sees nothing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "anon cannot call",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "removing the connection removes the pull credentials",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the other merchant is untouched",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "deleting the merchant removes the credentials",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

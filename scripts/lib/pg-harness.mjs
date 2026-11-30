@@ -59,6 +59,7 @@ const MIGRATIONS = [
   "0043_default_function_privileges.sql",
   "0044_one_profile_per_login.sql",
   "0045_shopify_id_cursor.sql",
+  "0046_one_profile_serialize.sql",
 ];
 
 const migrationSql = (name) =>

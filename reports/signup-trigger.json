@@ -1,0 +1,93 @@
+{
+  "suite": "signup-trigger",
+  "total": 17,
+  "failed": 0,
+  "database": "PostgreSQL 19.0, max_connections=100",
+  "results": [
+    {
+      "title": "normal signup creates exactly one seller with trimmed / cleaned profile fields",
+      "ok": true,
+      "detail": "{\"id\":\"bbbbbbbb-0000-4000-8000-000000000001\",\"email\":\"ok@x.test\",\"store_name\":\"متجر النور\",\"owner_name\":\"أحمد\",\"phone\":\"+201001234567\",\"whatsapp\":\"+201001234567\",\"currency\":\"EGP\",\"status\":\"active\",\"created_at\":\"2026-11-30T22:32:53.407Z\",\"updated_at\":\"2026-11-30T22:32:53.407Z\",\"show_contact_on_tracking\":false,\"store_slug\":null,\"store_open\":false}"
+    },
+    {
+      "title": "new seller is active, EGP, contact opt-in off",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "metadata cannot set status, currency, contact opt-in or id",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "metadata cannot create an admin or a seller for another id",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "repeated signup with the same email is refused and creates no second seller",
+      "ok": true,
+      "detail": "email_taken"
+    },
+    {
+      "title": "non-string metadata falls back to defaults (no cast errors, no crash)",
+      "ok": true,
+      "detail": "{\"id\":\"bbbbbbbb-0000-4000-8000-000000000004\",\"email\":\"weird@x.test\",\"store_name\":\"متجري\",\"owner_name\":\"\",\"phone\":\"\",\"whatsapp\":\"\",\"currency\":\"EGP\",\"status\":\"active\",\"created_at\":\"2026-11-30T22:32:53.414Z\",\"updated_at\":\"2026-11-30T22:32:53.414Z\",\"show_contact_on_tracking\":false,\"store_slug\":null,\"store_open\":false}"
+    },
+    {
+      "title": "long values are truncated to column limits",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "control characters are stripped",
+      "ok": true,
+      "detail": "[\"متجرx\",\"ab\"]"
+    },
+    {
+      "title": "a too-short store name falls back to the default",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "null metadata still creates a seller",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "profile creation failure aborts the signup: no auth user without a seller row",
+      "ok": true,
+      "detail": "simulated_profile_failure"
+    },
+    {
+      "title": "handle_new_user is SECURITY DEFINER with an empty search_path",
+      "ok": true,
+      "detail": "[\"search_path=\\\"\\\"\"]"
+    },
+    {
+      "title": "every SECURITY DEFINER function in public has a fixed search_path",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "anon cannot execute handle_new_user directly",
+      "ok": true,
+      "detail": "permission denied for function handle_new_user"
+    },
+    {
+      "title": "authenticated cannot execute handle_new_user directly",
+      "ok": true,
+      "detail": "permission denied for function handle_new_user"
+    },
+    {
+      "title": "service_role cannot execute handle_new_user directly",
+      "ok": true,
+      "detail": "permission denied for function handle_new_user"
+    },
+    {
+      "title": "a client cannot insert a seller row for another id",
+      "ok": true,
+      "detail": "permission denied for table sellers"
+    }
+  ]
+}

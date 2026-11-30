@@ -1,0 +1,188 @@
+{
+  "suite": "rls",
+  "total": 36,
+  "failed": 0,
+  "database": "PostgreSQL 19.0, max_connections=100",
+  "results": [
+    {
+      "title": "all four migrations apply on real PostgreSQL",
+      "ok": true,
+      "detail": "PostgreSQL 19.0, max_connections=100"
+    },
+    {
+      "title": "seller A reads only its own orders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "seller A cannot read seller B's order items",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "seller A cannot update seller B's order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "seller A cannot delete seller B's order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "seller A cannot create an order for seller B",
+      "ok": true,
+      "detail": "new row violates row-level security policy for table \"orders\""
+    },
+    {
+      "title": "seller A sees only its own seller row",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "seller cannot change its own status",
+      "ok": true,
+      "detail": "permission denied for table sellers"
+    },
+    {
+      "title": "seller cannot rewrite public_id (column grant)",
+      "ok": true,
+      "detail": "permission denied for table orders"
+    },
+    {
+      "title": "seller can set its own contact opt-in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "authenticated cannot read admins",
+      "ok": true,
+      "detail": "permission denied for table admins"
+    },
+    {
+      "title": "authenticated cannot read audit_log",
+      "ok": true,
+      "detail": "permission denied for table audit_log"
+    },
+    {
+      "title": "authenticated cannot read rate_limits",
+      "ok": true,
+      "detail": "permission denied for table rate_limits"
+    },
+    {
+      "title": "a seller cannot make itself admin",
+      "ok": true,
+      "detail": "permission denied for table admins"
+    },
+    {
+      "title": "authenticated cannot write platform_settings",
+      "ok": true,
+      "detail": "permission denied for table platform_settings"
+    },
+    {
+      "title": "anon cannot read orders",
+      "ok": true,
+      "detail": "permission denied for table orders"
+    },
+    {
+      "title": "anon cannot read sellers",
+      "ok": true,
+      "detail": "permission denied for table sellers"
+    },
+    {
+      "title": "anon cannot read order_items",
+      "ok": true,
+      "detail": "permission denied for table order_items"
+    },
+    {
+      "title": "anon cannot read admins",
+      "ok": true,
+      "detail": "permission denied for table admins"
+    },
+    {
+      "title": "anon cannot read audit_log",
+      "ok": true,
+      "detail": "permission denied for table audit_log"
+    },
+    {
+      "title": "anon can read platform_settings (public by design)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "service_role (real role switch) sees every order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "service_role cannot update audit_log",
+      "ok": true,
+      "detail": "permission denied for table audit_log"
+    },
+    {
+      "title": "service_role cannot delete audit_log",
+      "ok": true,
+      "detail": "permission denied for table audit_log"
+    },
+    {
+      "title": "every public token is 48 lowercase hex chars (192 bit)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "public_id is immutable even for the owner role",
+      "ok": true,
+      "detail": "public_id_is_immutable"
+    },
+    {
+      "title": "seller_id is immutable",
+      "ok": true,
+      "detail": "seller_id_is_immutable"
+    },
+    {
+      "title": "301 tokens created by the real insert trigger are all distinct and 48 hex",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "order total follows its items",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "suspended seller cannot create orders",
+      "ok": true,
+      "detail": "seller_suspended"
+    },
+    {
+      "title": "authenticated cannot execute consume_rate_limit",
+      "ok": true,
+      "detail": "permission denied for function consume_rate_limit"
+    },
+    {
+      "title": "authenticated cannot execute get_public_order",
+      "ok": true,
+      "detail": "permission denied for function get_public_order"
+    },
+    {
+      "title": "authenticated cannot execute claim_first_admin",
+      "ok": true,
+      "detail": "permission denied for function claim_first_admin"
+    },
+    {
+      "title": "authenticated cannot execute is_admin",
+      "ok": true,
+      "detail": "permission denied for function is_admin"
+    },
+    {
+      "title": "authenticated cannot execute audit_log_purge",
+      "ok": true,
+      "detail": "permission denied for function audit_log_purge"
+    },
+    {
+      "title": "anon cannot execute admin_stats",
+      "ok": true,
+      "detail": "permission denied for function admin_stats"
+    }
+  ]
+}

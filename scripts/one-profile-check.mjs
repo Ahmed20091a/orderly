@@ -1,5 +1,5 @@
 /** 0044: a login cannot be both a merchant and a buyer. Real PostgreSQL, fake data. */
-import { startServer, stopServer, freshDb, expectError, createSuite } from "./lib/pg-harness.mjs";
+import { connect, startServer, stopServer, freshDb, expectError, createSuite } from "./lib/pg-harness.mjs";
 const suite = createSuite("one-profile");
 await startServer();
 const db = await freshDb(); const o = db.owner;
@@ -15,5 +15,22 @@ const e2 = await expectError(o, `insert into public.sellers (id,email,store_name
 suite.check("a buyer login cannot also become a merchant", /one_profile_per_login/.test(e2 ?? ""), e2 ?? "ALLOWED");
 await o.query(`insert into public.sellers (id,email,store_name) values ($1,'c@x.test','متجر ج')`, [C]);
 suite.check("a fresh login can still get its one profile", true);
+// two sessions racing for the same login: one must lose
+const D = "88888888-0000-4000-8000-000000000004";
+await o.query(`insert into auth.users (id,email,email_confirmed_at,raw_app_meta_data) values ($1,'d@x.test',now(),'{}')`, [D]);
+await o.query(`delete from public.sellers where id=$1`, [D]).catch(() => 0);
+await o.query(`delete from public.customers where id=$1`, [D]).catch(() => 0);
+const c1 = await connect(db.url), c2 = await connect(db.url);
+await c1.query("begin"); await c2.query("begin");
+await c1.query(`insert into public.sellers (id,email,store_name) values ($1,'d@x.test','متجر د')`, [D]);
+const racing = expectError(c2, `insert into public.customers (id,email,name) values ('${D}','d@x.test','x')`);
+await new Promise((r) => setTimeout(r, 400));
+await c1.query("commit");
+const e3 = await racing;
+suite.check("concurrent seller and buyer insert for one login: second is refused", /one_profile_per_login/.test(e3 ?? ""), e3 ?? "ALLOWED");
+await c2.query("rollback").catch(() => 0);
+const n = await o.query(`select (select count(*) from public.sellers where id=$1) s, (select count(*) from public.customers where id=$1) c`, [D]);
+suite.check("exactly one profile exists after the race", Number(n.rows[0].s) + Number(n.rows[0].c) === 1);
+await c1.end(); await c2.end();
 suite.finish();
 await stopServer();

@@ -1,0 +1,32 @@
+{
+  "suite": "one-profile",
+  "total": 5,
+  "failed": 0,
+  "results": [
+    {
+      "title": "a merchant login cannot also become a buyer",
+      "ok": true,
+      "detail": "one_profile_per_login"
+    },
+    {
+      "title": "a buyer login cannot also become a merchant",
+      "ok": true,
+      "detail": "one_profile_per_login"
+    },
+    {
+      "title": "a fresh login can still get its one profile",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "concurrent seller and buyer insert for one login: second is refused",
+      "ok": true,
+      "detail": "one_profile_per_login"
+    },
+    {
+      "title": "exactly one profile exists after the race",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "suite": "google-profile",
+  "total": 16,
+  "failed": 0,
+  "results": [
+    {
+      "title": "a Google user gets no seller row, whatever the metadata says",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a Google user gets no customer row either",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "an email user still gets the seller row as before",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "state is none for a Google user without a profile",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "state is seller for an email merchant",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "unverified Google email cannot get a profile",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "missing email_verified counts as unverified",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "unknown type refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "merchant needs a shop name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "verified Google user becomes a customer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a second completion as merchant is refused: no type mixing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "an email merchant cannot be turned into a customer through this function",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "anon cannot run public.google_account_state('9999",
+      "ok": true,
+      "detail": "permission denied for function google_account_state"
+    },
+    {
+      "title": "anon cannot run public.complete_google_profile('9",
+      "ok": true,
+      "detail": "permission denied for function complete_google_profile"
+    },
+    {
+      "title": "authenticated cannot run public.google_account_state('9999",
+      "ok": true,
+      "detail": "permission denied for function google_account_state"
+    },
+    {
+      "title": "authenticated cannot run public.complete_google_profile('9",
+      "ok": true,
+      "detail": "permission denied for function complete_google_profile"
+    }
+  ]
+}
