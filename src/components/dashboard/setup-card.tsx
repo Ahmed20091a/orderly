@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ type View = { platform: SourcePlatform; step: number; skipped: boolean; done: bo
 
 export function SetupCard() {
   const toast = useToast();
+  const router = useRouter();
   const [view, setView] = useState<View | null>(null);
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
@@ -33,13 +35,18 @@ export function SetupCard() {
     let live = true;
     getSourceStateAction().then((r) => {
       if (!live) return;
+      // a new merchant lands on the connect screen first (skippable)
+      if (r.ok && r.data === null) {
+        router.replace("/dashboard/connections?welcome=1");
+        return;
+      }
       setView(r.ok ? (r.data ?? { platform: "unset", step: 1, skipped: false, done: false }) : null);
       setReady(true);
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [router]);
 
   if (!ready || !view || view.done) return null;
 
@@ -168,6 +175,13 @@ export function SetupCard() {
                   إرسال
                 </Button>
               </div>
+            </div>
+          ) : view.platform === "shopify" || view.platform === "woocommerce" || view.platform === "easyorders" ? (
+            <div className="space-y-2">
+              <p className="text-[13px] leading-6 text-ink-soft">اربط {chosen?.label} علشان طلباتك توصل هنا لوحدها.</p>
+              <Link href="/dashboard/connections" className="inline-flex h-9 items-center rounded-xl bg-brand-600 px-3.5 text-[13px] font-semibold text-white hover:bg-brand-700">
+                ربط {chosen?.label}
+              </Link>
             </div>
           ) : (
             <p className="text-[13px] leading-6 text-ink-soft">

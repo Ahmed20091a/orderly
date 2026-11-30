@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Copy, Link2, Trash2 } from "lucide-react";
+import { OnboardingSteps } from "@/components/site/onboarding-steps";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
+import { saveSourceStepAction } from "@/app/actions/sources";
 import { connectPlatformAction, listConnectionsAction, removeConnectionAction, type PlatformConnection } from "@/app/actions/platforms";
 
 interface Info {
@@ -59,6 +62,7 @@ export default function ConnectionsPage() {
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [welcome, setWelcome] = useState(false);
 
   const load = useCallback(async () => {
     const r = await listConnectionsAction();
@@ -68,6 +72,13 @@ export default function ConnectionsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    // first screen after signup: remember that it was shown, so it appears once and the dashboard setup card takes over
+    if (new URLSearchParams(window.location.search).get("welcome") === "1") {
+      setWelcome(true);
+      void saveSourceStepAction({ platform: "unset", step: 2, skipped: false, done: false });
+    }
+  }, []);
 
   async function create(id: string) {
     setBusy(id);
@@ -108,6 +119,15 @@ export default function ConnectionsPage() {
   return (
     <div className="space-y-5">
       <div>
+        {welcome ? <OnboardingSteps current={3} className="mb-4 max-w-md" /> : null}
+        {welcome ? (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3">
+            <p className="text-[13px] font-semibold text-brand-800">أهلاً بيك. اربط متجرك الأول علشان طلباتك توصل لوحدها.</p>
+            <Link href="/dashboard" className="inline-flex h-9 items-center rounded-xl border border-slate-300 bg-white px-3.5 text-[13px] font-semibold text-ink hover:bg-slate-50">
+              كمّل بعدين
+            </Link>
+          </div>
+        ) : null}
         <h1 className="text-xl font-extrabold text-ink">ربط متجرك</h1>
         <p className="mt-1 max-w-2xl text-[13px] leading-6 text-ink-mute">
           اربط منصة متجرك وطلباتك هتوصل هنا أول بأول وتظهر في صفحة الطلبات. المنصة هي اللي بتبعت الطلب لعنوان خاص بمتجرك، وأورديرلي بيتأكد من التوقيع قبل ما يقبل أي طلب. الطلب اللي بيوصل مرتين بيتسجل مرة واحدة.

@@ -11,6 +11,7 @@ import { GoogleButton } from "@/components/site/google-button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
 import { CodeStep } from "@/components/site/code-step";
+import { OnboardingSteps } from "@/components/site/onboarding-steps";
 import { useCooldown } from "@/lib/use-cooldown";
 import { registerSchema, fieldErrors } from "@/lib/validation";
 import { useToast } from "@/components/ui/toast";
@@ -121,6 +122,7 @@ export default function RegisterPage() {
         </p>
       }
     >
+      <OnboardingSteps current={step === "code" ? 2 : 1} className="mb-6" />
       {step === "code" ? (
         <CodeStep
           email={form.email.trim()}
@@ -129,7 +131,7 @@ export default function RegisterPage() {
           autoSend={autoSend}
           onDone={() => {
             toast.push("تم إنشاء المتجر. أهلاً بيك", "success");
-            router.push("/dashboard");
+            router.push("/dashboard/connections?welcome=1");
           }}
           onChangeEmail={() => setStep("form")}
         />
