@@ -6,7 +6,9 @@ export function SiteFooter() {
     <footer className="border-t border-slate-200/80 bg-white">
       <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
-          <Logo />
+          <Link href="/" aria-label="Orderly" className="inline-flex min-h-11 items-center">
+            <Logo />
+          </Link>
           <p className="mt-3 max-w-sm text-[13px] leading-6 text-ink-mute">
             منصة عربية لإدارة طلبات البائعين على واتساب وفيسبوك وإنستجرام. سجّل الطلب، حدّث حالته،
             وابعت للعميل رابط يتابع منه بدون حساب.

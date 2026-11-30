@@ -26,7 +26,7 @@ const DESCRIPTION =
   "Orderly برنامج لإدارة الطلبات وفتح متجر أونلاين مجاني في مصر: سجّل طلبات واتساب وفيسبوك وإنستجرام، تابع الدفع عند الاستلام والتوصيل، وابعت للعميل رابط تتبع بدون حساب. ابدأ مجانًا.";
 
 export const metadata: Metadata = {
-  title: { default: "Orderly | برنامج إدارة الطلبات وفتح متجر أونلاين في مصر", template: "%s | Orderly" },
+  title: { default: "Orderly", template: "%s | Orderly" },
   description: DESCRIPTION,
   applicationName: "Orderly",
   keywords: [
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
   openGraph: {
-    title: "Orderly | برنامج إدارة الطلبات وفتح متجر أونلاين في مصر",
+    title: "Orderly",
     description: DESCRIPTION,
     type: "website",
     locale: "ar_EG",

@@ -8,13 +8,14 @@ import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
-  updatePasswordSchema,
+  resetPasswordSchema,
 } from "@/lib/validation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { hashCode, newCode, pepperAvailable, sessionIdFromToken } from "@/lib/admin-code";
 import { mailerConfigured, sendMail } from "@/lib/mailer";
 import { z } from "zod";
 import { beginEmailSignup, confirmWithCode, sendSignupCode } from "@/lib/signup-code";
+import { resetWithCode, sendResetCode } from "@/lib/reset-code";
 import { codeMail } from "@/lib/email-templates";
 import { notifyOwnerSignup } from "@/lib/owner-notify";
 import { serviceRpc } from "@/lib/supabase/server";
@@ -183,28 +184,22 @@ export async function requestPasswordResetAction(email: string): Promise<Result<
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const limited = await limitSensitive("reset", parsed.data.email, 5, 3, 60 * 60 * 1000);
   if (!limited.ok) return tooMany(limited);
-
-  const supabase = await supabaseServer();
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/reset-password`,
-  });
-  if (error) return { ok: false, error: translate(error.message) };
+  const sent = await sendResetCode(parsed.data.email);
+  if (!sent.ok) return { ok: false, error: sent.error };
   return { ok: true, data: null };
 }
 
-export async function updatePasswordAction(password: string, code?: string): Promise<Result<null>> {
-  const parsed = updatePasswordSchema.safeParse({ password });
+/** Code from the email plus a new password: the password changes and every session of the account ends. */
+export async function resetPasswordWithCodeAction(input: unknown): Promise<Result<null>> {
+  const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
-  const supabase = await supabaseServer();
-  if (code) {
-    // The reset link carries a one-time code that only works in the browser that asked for it.
-    const exchanged = await supabase.auth.exchangeCodeForSession(code);
-    if (exchanged.error) {
-      return { ok: false, error: "رابط الاسترجاع غير صالح أو انتهت صلاحيته. افتحه من نفس المتصفح اللي طلبت منه، أو اطلب رابط جديد." };
-    }
-  }
-  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
-  if (error) return { ok: false, error: translate(error.message) };
+  const byClient = await enforceClientLimit("reset-verify", 20, 60 * 60 * 1000);
+  if (!byClient.ok) return tooMany(byClient);
+  const byEmail = await enforceRateLimit("reset-verify-acct", parsed.data.email.trim().toLowerCase(), 10, 60 * 60 * 1000);
+  if (!byEmail.ok) return tooMany(byEmail);
+  const done = await resetWithCode(parsed.data.email, parsed.data.code, parsed.data.password);
+  if (!done.ok) return { ok: false, error: done.error };
+  (await cookies()).delete(ROLE_COOKIE);
   return { ok: true, data: null };
 }
 
@@ -310,19 +305,4 @@ export async function verifyAdminCodeAction(input: string): Promise<Result<null>
   if (data === "locked") return { ok: false, error: "محاولات كتير، اطلب كود جديد" };
   if (data === "no_code") return { ok: false, error: "اطلب كود الأول" };
   return { ok: false, error: "الكود غير صحيح" };
-}
-
-export async function resendConfirmationAction(email: string): Promise<Result<null>> {
-  const parsed = forgotPasswordSchema.safeParse({ email });
-  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
-  const limited = await limitSensitive("resend", parsed.data.email, 5, 2, 60 * 60 * 1000);
-  if (!limited.ok) return tooMany(limited);
-  const supabase = await supabaseServer();
-  await supabase.auth.resend({
-    type: "signup",
-    email: parsed.data.email,
-    options: { emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/auth/confirm` },
-  });
-  // Same answer whether or not the address exists.
-  return { ok: true, data: null };
 }

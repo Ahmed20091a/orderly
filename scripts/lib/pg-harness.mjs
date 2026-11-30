@@ -36,6 +36,8 @@ const MIGRATIONS = [
   "0020_review_fixes.sql",
   "0021_account_exists.sql",
   "0022_privacy_retention.sql",
+  "0023_payment_txn_guard.sql",
+  "0024_password_reset_codes.sql",
 ];
 
 const migrationSql = (name) =>
@@ -53,6 +55,7 @@ const AUTH_STUBS = `
     raw_user_meta_data jsonb default '{}'::jsonb
   );
   create unique index if not exists users_email_unique on auth.users (lower(email));
+  create table if not exists auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade);
   create or replace function auth.jwt() returns jsonb language sql stable as $$
     select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb);
   $$;

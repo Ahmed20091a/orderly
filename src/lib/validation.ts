@@ -63,6 +63,15 @@ export const forgotPasswordSchema = z.object({ email });
 
 export const updatePasswordSchema = z.object({ password });
 
+export const resetPasswordSchema = z
+  .object({
+    email,
+    code: z.string().trim().regex(/^\d{6}$/, "اكتب الكود المكوّن من 6 أرقام"),
+    password,
+    confirm: z.string().max(200),
+  })
+  .refine((v) => v.password === v.confirm, { message: "كلمتا السر غير متطابقتين", path: ["confirm"] });
+
 export const sellerSettingsSchema = z.object({
   storeName: z.string().trim().min(2, "اسم المتجر مطلوب").max(80),
   ownerName: z.string().trim().min(2, "اسمك مطلوب").max(80),

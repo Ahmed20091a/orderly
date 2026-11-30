@@ -39,7 +39,7 @@ export const demoApi: Api = {
     );
   },
 
-  async updatePassword() {
+  async resetPasswordWithCode() {
     return fail("تغيير كلمة السر متاح في النسخة المتصلة بـ Supabase");
   },
 

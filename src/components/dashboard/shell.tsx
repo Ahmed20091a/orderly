@@ -76,7 +76,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <div className="mx-auto flex w-full max-w-7xl">
         {/* Sidebar */}
         <aside className="sticky top-0 hidden print:hidden h-screen w-64 shrink-0 flex-col border-l border-slate-200/80 bg-white px-4 py-6 lg:flex">
-          <Link href="/" aria-label="Orderly">
+          <Link href="/" aria-label="Orderly" className="inline-flex min-h-11 items-center">
             <Logo />
           </Link>
 
@@ -155,7 +155,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               >
                 {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
               </button>
-              <Logo />
+              <Link href="/" aria-label="Orderly" className="inline-flex min-h-11 items-center">
+                <Logo />
+              </Link>
             </div>
             <div className="hidden lg:block">
               <p className="text-[12px] text-ink-mute">لوحة المتجر</p>

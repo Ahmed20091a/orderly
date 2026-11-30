@@ -7,7 +7,9 @@ export function LegalPage({ title, updated, children }: { title: string; updated
     <div className="min-h-screen bg-sand-50">
       <header className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
-          <Logo />
+          <Link href="/" aria-label="Orderly" className="inline-flex min-h-11 items-center">
+            <Logo />
+          </Link>
           <Link href="/" className="text-[13px] text-ink-mute hover:text-ink">
             الرئيسية
           </Link>

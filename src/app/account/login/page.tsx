@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
 import { CodeStep } from "@/components/site/code-step";
+import { ResetNotice } from "@/components/site/reset-notice";
 import { safeNext } from "@/lib/safe-next";
 
 export default function CustomerLoginPage() {
@@ -90,6 +91,7 @@ export default function CustomerLoginPage() {
           </Label>
           <PasswordInput id="password"  autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
+        <ResetNotice />
         <FieldError>{error}</FieldError>
         {error.startsWith("مفيش حساب") ? (
           <p className="mt-1 text-[12.5px]">

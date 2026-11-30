@@ -72,7 +72,7 @@ export default function CustomerOrdersPage() {
     <div className="min-h-screen bg-sand-50">
       <div className="mx-auto max-w-2xl px-4 py-8">
         <header className="flex items-center justify-between">
-          <Link href="/" aria-label="Orderly">
+          <Link href="/" aria-label="Orderly" className="inline-flex min-h-11 items-center">
             <Logo />
           </Link>
           <div className="flex items-center gap-1">

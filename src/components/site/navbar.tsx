@@ -46,7 +46,7 @@ export function SiteNavbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-sand-50">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link href="/" aria-label="Orderly">
+        <Link href="/" aria-label="Orderly" className="inline-flex min-h-11 items-center">
           <Logo />
         </Link>
 
@@ -62,13 +62,13 @@ export function SiteNavbar() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="mr-auto flex items-center gap-1.5 md:mr-0 md:gap-2">
           {IS_DEMO ? (
-            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
+            <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
               معاينة
             </span>
           ) : null}
-          <ThemeToggle />
+          <ThemeToggle className="hidden md:inline-flex" />
           {role ? (
             <Link href={roleHref(role)}>
               <Button size="sm" variant="primary">
@@ -90,7 +90,6 @@ export function SiteNavbar() {
           )}
         </div>
 
-        <ThemeToggle className="md:hidden" />
         <button
           type="button"
           className="rounded-lg p-2 text-ink-soft md:hidden"
@@ -116,23 +115,9 @@ export function SiteNavbar() {
               </a>
             ))}
           </nav>
-          <div className="mt-3 flex gap-2">
-            {role ? (
-              <Link href={roleHref(role)} className="flex-1">
-                <Button className="w-full">{roleLabel(role)}</Button>
-              </Link>
-            ) : (
-              <>
-                <Link href="/login" className="flex-1">
-                  <Button variant="outline" className="w-full">
-                    دخول
-                  </Button>
-                </Link>
-                <Link href="/join" className="flex-1">
-                  <Button className="w-full">ابدأ مجانًا</Button>
-                </Link>
-              </>
-            )}
+          <div className="mt-3 flex items-center justify-between rounded-lg px-3 py-1.5 text-sm font-medium text-ink-soft">
+            <span>المظهر</span>
+            <ThemeToggle />
           </div>
         </div>
       ) : null}

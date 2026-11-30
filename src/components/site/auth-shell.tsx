@@ -35,7 +35,7 @@ export function AuthShell({
       <BotDebug />
       <div className="flex flex-col px-5 py-6 sm:px-10 lg:px-16">
         <div className="flex items-center justify-between">
-          <Link href="/" aria-label="Orderly">
+          <Link href="/" aria-label="Orderly" className="inline-flex min-h-11 items-center">
             <Logo />
           </Link>
           <ThemeToggle />

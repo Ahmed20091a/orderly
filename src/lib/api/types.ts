@@ -41,7 +41,7 @@ export interface Api {
   signOut(): Promise<void>;
   deleteCustomerAccount(confirmEmail: string): Promise<Result<null>>;
   requestPasswordReset(email: string): Promise<Result<null>>;
-  updatePassword(password: string, code?: string): Promise<Result<null>>;
+  resetPasswordWithCode(input: { email: string; code: string; password: string; confirm: string }): Promise<Result<null>>;
   getSession(): Promise<Session | null>;
 
   getSeller(): Promise<Result<Seller>>;

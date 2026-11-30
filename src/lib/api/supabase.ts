@@ -10,7 +10,7 @@ import {
   signInAction,
   signOutAction,
   signUpAction,
-  updatePasswordAction,
+  resetPasswordWithCodeAction,
   requestPasswordResetAction,
   isAdminAction,
 } from "@/app/actions/auth";
@@ -98,7 +98,7 @@ export const supabaseApi: Api = {
   signOut: () => signOutAction(),
   deleteCustomerAccount: (confirmEmail) => deleteCustomerAccountAction(confirmEmail),
   requestPasswordReset: (email) => requestPasswordResetAction(email),
-  updatePassword: (password, code) => updatePasswordAction(password, code),
+  resetPasswordWithCode: (input) => resetPasswordWithCodeAction(input),
   getSession: () => getSessionAction(),
 
   getSeller: () => getSellerAction(),

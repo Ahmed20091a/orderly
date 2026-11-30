@@ -24,17 +24,24 @@ const para = (t: string) => `<p style="margin:0 0 16px 0;font-size:14px;line-hei
 
 export type MailParts = { subject: string; text: string; html: string };
 
-export function codeMail(code: string, purpose: "signup" | "admin"): MailParts {
+export function codeMail(code: string, purpose: "signup" | "admin" | "reset"): MailParts {
   const isAdmin = purpose === "admin";
-  const subject = isAdmin ? "كود الدخول لإدارة Orderly" : "كود تفعيل حسابك في Orderly";
-  const lead = isAdmin ? "اكتب الكود ده في صفحة الدخول للإدارة." : "اكتب الكود ده في نفس الصفحة اللي سجّلت منها عشان تفعّل حسابك.";
+  const isReset = purpose === "reset";
+  const subject = isAdmin ? "كود الدخول لإدارة Orderly" : isReset ? "كود استرجاع كلمة السر في Orderly" : "كود تفعيل حسابك في Orderly";
+  const lead = isAdmin
+    ? "اكتب الكود ده في صفحة الدخول للإدارة."
+    : isReset
+      ? "اكتب الكود ده في نفس الصفحة اللي طلبت منها استرجاع كلمة السر، وبعدها اختار كلمة سر جديدة."
+      : "اكتب الكود ده في نفس الصفحة اللي سجّلت منها عشان تفعّل حسابك.";
   const digits = esc(code);
-  const inner = `${heading(isAdmin ? "كود الدخول للإدارة" : "كود تفعيل الحساب")}${para(lead)}
+  const inner = `${heading(isAdmin ? "كود الدخول للإدارة" : isReset ? "كود استرجاع كلمة السر" : "كود تفعيل الحساب")}${para(lead)}
 <div dir="ltr" style="margin:20px 0;padding:18px 12px;background:#0a1215;border:1px solid #13bd85;border-radius:12px;text-align:center;font-family:'Courier New',Consolas,monospace;font-size:34px;font-weight:700;letter-spacing:10px;color:#13bd85;">${digits}</div>
 <p style="margin:0;font-size:13px;line-height:1.9;color:#b7c8c4;">الكود صالح 10 دقايق ويتستخدم مرة واحدة.</p>`;
   const foot = isAdmin
     ? "لو مش انت اللي طلبت الكود، تجاهل الرسالة وغيّر كلمة السر."
-    : "لو مش انت اللي سجّلت، تجاهل الرسالة وماحدش هيقدر يدخل بالحساب.";
+    : isReset
+      ? "لو مش انت اللي طلبت الكود، تجاهل الرسالة. كلمة السر مش هتتغير من غير الكود."
+      : "لو مش انت اللي سجّلت، تجاهل الرسالة وماحدش هيقدر يدخل بالحساب.";
   const text = `${lead}\n\nالكود: ${code}\n\nالكود صالح 10 دقايق ويتستخدم مرة واحدة.\n${foot}`;
   return { subject, text, html: layout(subject, inner, esc(foot)) };
 }

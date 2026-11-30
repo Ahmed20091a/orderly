@@ -245,6 +245,10 @@ export interface Database {
       list_open_stores: { Args: { p_limit?: number }; Returns: Json };
       unconfirmed_user_by_email: { Args: { p_email: string }; Returns: string | null };
       account_exists_by_email: { Args: { p_email: string }; Returns: boolean };
+      confirmed_user_by_email: { Args: { p_email: string }; Returns: string | null };
+      issue_reset_code: { Args: { p_user: string; p_hash: string }; Returns: string };
+      check_reset_code: { Args: { p_user: string; p_hash: string }; Returns: string };
+      revoke_user_sessions: { Args: { p_user: string }; Returns: number };
       prepare_signup_email: { Args: { p_email: string }; Returns: string };
       list_open_products: { Args: { p_q?: string | null; p_limit?: number }; Returns: Json };
       issue_signup_code: { Args: { p_user: string; p_hash: string }; Returns: string };
