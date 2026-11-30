@@ -1,0 +1,55 @@
+import { unseal } from "@/lib/gateways/seal";
+import { serviceRpc } from "@/lib/supabase/server";
+import { fetchShopifyOrders } from "./shopify-pull";
+
+export interface SyncSummary {
+  status: "ok" | "auth" | "error" | "limit" | "missing";
+  created: number;
+  duplicate: number;
+  rejected: number;
+}
+
+/** One pull for one store. Orders go through the same ingest function as webhooks, so the dedupe and the daily cap are shared. */
+export async function syncShopify(sellerId: string, fetchImpl: typeof fetch = fetch): Promise<SyncSummary> {
+  const out: SyncSummary = { status: "missing", created: 0, duplicate: 0, rejected: 0 };
+  const job = await serviceRpc("get_platform_pull", { p_seller: sellerId, p_platform: "shopify" });
+  const row = job.data as { token: string; host: string; sealed: string; since: string } | null;
+  if (!row) return out;
+  const secrets = unseal("platform-pull:shopify", row.sealed);
+  if (!secrets?.token) {
+    await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: "error", p_since: null });
+    return { ...out, status: "error" };
+  }
+  const since = new Date(row.since);
+  const pulled = await fetchShopifyOrders(row.host, secrets.token, since, fetchImpl);
+  if (!pulled.ok) {
+    await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: pulled.reason, p_since: null });
+    return { ...out, status: pulled.reason };
+  }
+  let status: SyncSummary["status"] = "ok";
+  for (const order of pulled.orders) {
+    const r = await serviceRpc("ingest_platform_order", {
+      p_token: row.token,
+      p_platform: "shopify",
+      p_external_id: order.externalId,
+      p_customer: order.customer,
+      p_items: order.items,
+      p_shipping: order.shipping,
+      p_discount: order.discount,
+    });
+    if (r.error) {
+      status = "error";
+      break;
+    }
+    if (r.data === "created") out.created++;
+    else if (r.data === "duplicate") out.duplicate++;
+    else if (r.data === "limit") {
+      status = "limit";
+      break;
+    } else out.rejected++;
+  }
+  out.rejected += pulled.skipped;
+  // the cursor only moves when every order was handled, so a stopped run is retried from the same point
+  await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: status, p_since: status === "ok" ? pulled.newest : null });
+  return { ...out, status };
+}

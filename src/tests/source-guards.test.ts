@@ -25,7 +25,7 @@ describe("service role review (every use is enumerated)", () => {
 
   it("the service role can only call the listed RPCs", () => {
     const text = read("src/lib/supabase/server.ts");
-    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer", "account_exists_by_email", "confirmed_user_by_email", "issue_reset_code", "check_reset_code", "revoke_user_sessions", "google_account_state", "complete_google_profile", "purge_platform_requests", "get_platform_connection", "ingest_platform_order", "save_platform_connection", "purge_platform_events"]');
+    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer", "account_exists_by_email", "confirmed_user_by_email", "issue_reset_code", "check_reset_code", "revoke_user_sessions", "google_account_state", "complete_google_profile", "purge_platform_requests", "get_platform_connection", "ingest_platform_order", "save_platform_connection", "purge_platform_events", "save_platform_pull", "get_platform_pull", "finish_platform_pull", "list_due_platform_pulls"]');
     const callers = appFiles.filter((f) => /serviceRpc\(/.test(read(f)) && f !== "src/lib/supabase/server.ts");
     const names = callers.flatMap((f) => [...read(f).matchAll(/serviceRpc\(\s*"([a-z_]+)"/g)].map((m) => `${f}:${m[1]}`));
     expect(names.sort()).toEqual([
@@ -34,6 +34,7 @@ describe("service role review (every use is enumerated)", () => {
       "src/app/actions/auth.ts:unconfirmed_user_by_email",
       "src/app/actions/google.ts:complete_google_profile",
   "src/app/actions/orders.ts:get_public_order",
+      "src/app/actions/platform-pull.ts:save_platform_pull",
       "src/app/actions/platforms.ts:save_platform_connection",
       "src/app/actions/store.ts:anonymize_customer",
       "src/app/actions/store.ts:capture_lead",
@@ -44,6 +45,7 @@ describe("service role review (every use is enumerated)", () => {
       "src/app/actions/store.ts:list_open_stores",
       "src/app/actions/store.ts:submit_store_order",
       "src/app/api/cron/daily/route.ts:daily_digest",
+      "src/app/api/cron/daily/route.ts:list_due_platform_pulls",
       "src/app/api/cron/daily/route.ts:purge_platform_events",
       "src/app/api/cron/daily/route.ts:purge_platform_requests",
       "src/app/api/pay/start/route.ts:prepare_gateway_checkout",
@@ -52,6 +54,11 @@ describe("service role review (every use is enumerated)", () => {
       "src/app/api/webhooks/paymob/[seller]/route.ts:get_gateway_for_webhook",
       "src/app/api/webhooks/paymob/[seller]/route.ts:record_gateway_payment",
       "src/app/auth/callback/route.ts:google_account_state",
+      "src/lib/platforms/pull-sync.ts:finish_platform_pull",
+      "src/lib/platforms/pull-sync.ts:finish_platform_pull",
+      "src/lib/platforms/pull-sync.ts:finish_platform_pull",
+      "src/lib/platforms/pull-sync.ts:get_platform_pull",
+      "src/lib/platforms/pull-sync.ts:ingest_platform_order",
   "src/lib/reset-code.ts:check_reset_code",
       "src/lib/reset-code.ts:confirmed_user_by_email",
       "src/lib/reset-code.ts:confirmed_user_by_email",

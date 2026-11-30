@@ -265,6 +265,11 @@ export interface Database {
       ingest_platform_order: { Args: { p_token: string; p_platform: string; p_external_id: string; p_customer: Json; p_items: Json; p_shipping: number; p_discount: number }; Returns: string };
       save_platform_connection: { Args: { p_seller: string; p_platform: string; p_token: string; p_sealed: string }; Returns: undefined };
       list_platform_connections: { Args: Record<string, never>; Returns: { platform: string; token: string; enabled: boolean; last_event_at: string | null }[] };
+      list_platform_pull: { Args: Record<string, never>; Returns: { platform: string; host: string; last_sync_at: string | null; last_status: string | null }[] };
+      save_platform_pull: { Args: { p_seller: string; p_platform: string; p_host: string; p_sealed: string }; Returns: undefined };
+      get_platform_pull: { Args: { p_seller: string; p_platform: string }; Returns: Json | null };
+      finish_platform_pull: { Args: { p_seller: string; p_platform: string; p_status: string; p_since: string | null }; Returns: undefined };
+      list_due_platform_pulls: { Args: Record<string, never>; Returns: { seller_id: string; platform: string }[] };
       remove_platform_connection: { Args: { p_platform: string }; Returns: undefined };
       google_account_state: { Args: { p_user: string }; Returns: string };
       complete_google_profile: { Args: { p_user: string; p_type: string; p_name: string; p_phone: string }; Returns: string };

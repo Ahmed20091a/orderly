@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Copy, Link2, Trash2 } from "lucide-react";
+import { ShopifyPullCard } from "@/components/dashboard/shopify-pull-card";
 import { OnboardingSteps } from "@/components/site/onboarding-steps";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -133,6 +134,7 @@ export default function ConnectionsPage() {
           اربط منصة متجرك وطلباتك هتوصل هنا أول بأول وتظهر في صفحة الطلبات. المنصة هي اللي بتبعت الطلب لعنوان خاص بمتجرك، وأورديرلي بيتأكد من التوقيع قبل ما يقبل أي طلب. الطلب اللي بيوصل مرتين بيتسجل مرة واحدة.
         </p>
       </div>
+      <ShopifyPullCard onChanged={load} />
       {PLATFORMS.map((p) => {
         const conn = list.find((c) => c.platform === p.id);
         return (

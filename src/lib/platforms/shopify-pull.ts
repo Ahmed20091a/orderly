@@ -1,0 +1,108 @@
+import { money, type ParsedOrder } from "./orders";
+
+// Shopify Admin GraphQL, orders query (shopify.dev/docs/api/admin-graphql). Needs the read_orders scope.
+export const SHOPIFY_API_VERSION = "2026-07";
+const HOST = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
+const MAX_BYTES = 1_000_000;
+
+/** Accepts "name", "name.myshopify.com" or a pasted https address, and returns the fixed-form host, or null. */
+export function normalizeShopHost(input: string): string | null {
+  let v = input.trim().toLowerCase();
+  v = v.replace(/^https:\/\//, "").replace(/\/.*$/, "");
+  if (/^[a-z0-9][a-z0-9-]{0,60}$/.test(v)) v += ".myshopify.com";
+  return HOST.test(v) ? v : null;
+}
+
+const QUERY = `query($q: String!, $after: String) {
+  orders(first: 50, after: $after, query: $q, sortKey: CREATED_AT) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      legacyResourceId createdAt phone
+      customer { firstName lastName phone }
+      shippingAddress { name phone address1 address2 city province }
+      totalDiscountsSet { shopMoney { amount } }
+      shippingLine { originalPriceSet { shopMoney { amount } } }
+      lineItems(first: 50) { nodes { title quantity originalUnitPriceSet { shopMoney { amount } } } }
+    }
+  }
+}`;
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max) : "");
+const amount = (v: unknown) => (isObj(v) && isObj(v.shopMoney) ? money(v.shopMoney.amount) : null);
+
+export function mapShopifyNode(node: unknown): ParsedOrder | null {
+  if (!isObj(node)) return null;
+  const id = text(String(node.legacyResourceId ?? ""), 64);
+  if (!id) return null;
+  const ship = isObj(node.shippingAddress) ? node.shippingAddress : {};
+  const cust = isObj(node.customer) ? node.customer : {};
+  const items: ParsedOrder["items"] = [];
+  const lines = isObj(node.lineItems) && Array.isArray(node.lineItems.nodes) ? node.lineItems.nodes : [];
+  for (const l of lines) {
+    if (!isObj(l)) return null;
+    const price = amount(l.originalUnitPriceSet);
+    const quantity = Number(l.quantity);
+    if (price === null || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) return null;
+    items.push({ name: text(l.title, 120) || "منتج", quantity, price });
+  }
+  const shipping = isObj(node.shippingLine) ? amount(node.shippingLine.originalPriceSet) : 0;
+  const discount = amount(node.totalDiscountsSet) ?? 0;
+  if (shipping === null || items.length === 0) return null;
+  const name = text(ship.name, 80) || [text(cust.firstName, 40), text(cust.lastName, 40)].filter(Boolean).join(" ");
+  const phone = text(ship.phone, 30) || text(node.phone, 30) || text(cust.phone, 30);
+  const address = [ship.address1, ship.address2, ship.city, ship.province].map((x) => text(x, 120)).filter(Boolean).join("، ").slice(0, 300);
+  return { externalId: id, customer: { name, phone, address }, items, shipping, discount };
+}
+
+export type PullResult =
+  | { ok: true; orders: ParsedOrder[]; skipped: number; newest: string | null }
+  | { ok: false; reason: "auth" | "error" };
+
+/** Reads orders created after `since`. At most 4 pages (200 orders) per run. No redirects, 10 s limit per call, 1 MB response cap. */
+export async function fetchShopifyOrders(host: string, token: string, since: Date, fetchImpl: typeof fetch = fetch): Promise<PullResult> {
+  if (!HOST.test(host)) return { ok: false, reason: "error" };
+  const orders: ParsedOrder[] = [];
+  let skipped = 0;
+  let newest: string | null = null;
+  let after: string | null = null;
+  for (let page = 0; page < 4; page++) {
+    let res: Response;
+    try {
+      res = await fetchImpl(`https://${host}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+        headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
+        body: JSON.stringify({ query: QUERY, variables: { q: `created_at:>'${since.toISOString()}'`, after } }),
+      });
+    } catch {
+      return { ok: false, reason: "error" };
+    }
+    if (res.status === 401 || res.status === 403) return { ok: false, reason: "auth" };
+    if (!res.ok) return { ok: false, reason: "error" };
+    const raw = await res.text().catch(() => "");
+    if (!raw || raw.length > MAX_BYTES) return { ok: false, reason: "error" };
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return { ok: false, reason: "error" };
+    }
+    if (!isObj(json)) return { ok: false, reason: "error" };
+    if (Array.isArray(json.errors) && json.errors.length > 0) return { ok: false, reason: "auth" };
+    const conn = isObj(json.data) && isObj(json.data.orders) ? json.data.orders : null;
+    if (!conn || !Array.isArray(conn.nodes)) return { ok: false, reason: "error" };
+    for (const n of conn.nodes) {
+      const parsed = mapShopifyNode(n);
+      if (parsed) orders.push(parsed);
+      else skipped++;
+      if (isObj(n) && typeof n.createdAt === "string" && (!newest || n.createdAt > newest)) newest = n.createdAt;
+    }
+    const info = isObj(conn.pageInfo) ? conn.pageInfo : {};
+    if (info.hasNextPage !== true || typeof info.endCursor !== "string") break;
+    after = info.endCursor;
+  }
+  return { ok: true, orders, skipped, newest };
+}

@@ -1,0 +1,96 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input, Label } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
+import { connectShopifyPullAction, listPullAction, syncNowAction, type PullState } from "@/app/actions/platform-pull";
+
+const STATUS: Record<string, string> = {
+  ok: "آخر تحديث تمام",
+  auth: "المتجر رفض المفتاح، اربطه من جديد",
+  error: "آخر تحديث فشل، هيتعاد تلقائي",
+  limit: "وصلت للحد اليومي للطلبات",
+};
+
+export function ShopifyPullCard({ onChanged }: { onChanged?: () => void }) {
+  const toast = useToast();
+  const [state, setState] = useState<PullState | null>(null);
+  const [host, setHost] = useState("");
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState("");
+  const load = useCallback(async () => {
+    const r = await listPullAction();
+    if (r.ok) setState(r.data.find((x) => x.platform === "shopify") ?? null);
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function connect() {
+    setBusy("connect");
+    const r = await connectShopifyPullAction({ host, token });
+    setBusy("");
+    if (!r.ok) return toast.push(r.error, "error");
+    setToken("");
+    toast.push("تم الربط. الطلبات الجديدة هتتسحب تلقائي كل يوم، وتقدر تحدّث دلوقتي.", "success");
+    await load();
+    onChanged?.();
+  }
+  async function sync() {
+    setBusy("sync");
+    const r = await syncNowAction();
+    setBusy("");
+    if (!r.ok) return toast.push(r.error, "error");
+    toast.push(r.data.created > 0 ? `وصل ${r.data.created} طلب جديد` : "مفيش طلبات جديدة", "success");
+    await load();
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center gap-2">
+          <CardTitle>Shopify بمفتاح الـ API</CardTitle>
+          {state ? <Badge tone="bg-brand-50 text-brand-700 ring-brand-200">متصل</Badge> : <Badge>غير متصل</Badge>}
+        </div>
+        <CardDescription>
+          بدل ما تضبط Webhook، حط عنوان متجرك ومفتاح وصول بصلاحية قراءة الطلبات بس. أورديرلي بيسحب الطلبات الجديدة كل يوم وكمان لما تدوس تحديث. المفتاح بيتخزن مشفّر على السيرفر ومبيظهرش تاني.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {state ? (
+          <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink-soft">
+            <span dir="ltr">{state.host}</span>
+            <span>{state.lastStatus ? STATUS[state.lastStatus] : "لسه ما اتحدّثش"}</span>
+            {state.lastSyncAt ? <span>{new Date(state.lastSyncAt).toLocaleString("ar-EG")}</span> : null}
+            <Button type="button" variant="outline" onClick={sync} disabled={busy !== ""}>
+              <RefreshCw className="h-4 w-4" />
+              تحديث دلوقتي
+            </Button>
+          </div>
+        ) : null}
+        <ol className="list-decimal space-y-1 pr-5 text-[13px] leading-6 text-ink-soft">
+          <li>من لوحة Shopify افتح Settings ثم Apps and sales channels ثم Develop apps وأنشئ تطبيق خاص.</li>
+          <li>في صلاحيات Admin API اختار read_orders بس، وثبّت التطبيق.</li>
+          <li>انسخ Admin API access token وحطه هنا مع عنوان متجرك (name.myshopify.com).</li>
+        </ol>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="pull-host">عنوان المتجر</Label>
+            <Input id="pull-host" dir="ltr" placeholder="name.myshopify.com" autoComplete="off" value={host} onChange={(e) => setHost(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="pull-token">Admin API access token</Label>
+            <Input id="pull-token" type="password" dir="ltr" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
+          </div>
+        </div>
+        <Button type="button" onClick={connect} disabled={busy !== "" || host.trim().length < 2 || token.trim().length < 10}>
+          {state ? "تحديث بيانات الربط" : "ربط المتجر"}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
