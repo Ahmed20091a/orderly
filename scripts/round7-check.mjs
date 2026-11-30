@@ -20,8 +20,15 @@ for (const theme of ["dark", "light"]) {
   const p = await ctxPage(theme);
   await sellerLogin(p);
   await p.goto(BASE + "/dashboard/gateways"); await p.waitForSelector("text=بوابات الدفع");
-  if (theme === "dark" && process.env.SKIP_SEAL) console.log("SKIP | gateway save needs the real server-side sealing route (Supabase session); covered by live and PostgreSQL suites");
-  if (theme === "dark" && !process.env.SKIP_SEAL) {
+  if (theme === "dark") {
+    // The real sealing route needs a Supabase session, which the demo store does not have. The browser test answers that one
+    // request itself (public fields echoed, secrets dropped, an opaque sealed value) and checks the page never keeps the secrets.
+    // Real sealing is covered by the unit tests and the live checks.
+    await p.route("**/api/gateways/seal", async (route) => {
+      const body = JSON.parse(route.request().postData() ?? "{}");
+      const pub = Object.fromEntries(Object.entries(body.fields ?? {}).filter(([k]) => !/secret/i.test(k)));
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ sealed: "sealed-by-test-route-0123456789", fields: pub }) });
+    });
     await p.locator("#paymob-publicKey").fill("egy_pk_test_abcdefghij");
     await p.locator("#paymob-integrationId").fill("123456");
     await p.locator("#paymob-secretKey").fill(SECRET);
@@ -36,7 +43,7 @@ for (const theme of ["dark", "light"]) {
     await p.getByRole("button", { name: "تفعيل في المتجر" }).first().click();
     await p.waitForSelector("text=مفعّلة");
     ok("paymob enabled", true);
-    const others = await p.getByText("متوقفة").count();
+    const others = await p.getByText("متوقفة", { exact: true }).count();
     ok("other gateways stay off", others === 2);
   }
   await p.screenshot({ path: `${OUT}/orderly-gateways-${theme}.png`, fullPage: true });

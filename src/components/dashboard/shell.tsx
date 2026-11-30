@@ -46,17 +46,23 @@ function SuspendedSupportLink() {
   const [link, setLink] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
-    api.getPlatformSettings().then((s) => {
-      if (active) setLink(supportWhatsappLink(s.supportWhatsapp, "أهلاً Orderly، حساب متجري موقوف وعايز أعرف السبب."));
-    });
+    api
+      .getPlatformSettings()
+      .then((s) => {
+        if (active) setLink(supportWhatsappLink(s.supportWhatsapp, "أهلاً Orderly، حساب متجري موقوف وعايز أعرف السبب.") ?? "/contact");
+      })
+      .catch(() => {
+        // settings could not be loaded: fall back to the contact page so the merchant always has a way to reach support
+        if (active) setLink("/contact");
+      });
     return () => {
       active = false;
     };
   }, [api]);
   if (!link) return null;
   return (
-    <a href={link} target="_blank" rel="noopener noreferrer" className="mt-5 flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-200 text-[13.5px] font-bold text-ink hover:bg-slate-50">
-      كلّم الدعم على واتساب
+    <a href={link} {...(link.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="mt-5 flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-200 text-[13.5px] font-bold text-ink hover:bg-slate-50">
+      {link.startsWith("/") ? "تواصل مع الدعم" : "كلّم الدعم على واتساب"}
     </a>
   );
 }

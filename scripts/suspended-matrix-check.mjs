@@ -60,19 +60,37 @@ for (const t of TABLES) {
   const d = await probe(`delete from public.${t}`);
   suite.check(`delete ${t}: suspended deletes 0 rows or is refused with 42501`, (d.ok && d.rows === 0) || (!d.ok && d.code === "42501"), JSON.stringify({ ok: d.ok, rows: d.rows, code: d.code }));
 }
-// insert: a row for seller A with nothing else filled. The restrictive policy is evaluated first, so a suspended
-// merchant gets 42501; an active merchant must NOT get 42501 from the policy (a missing column or privilege error is a different code).
-for (const t of TABLES.filter((x) => !["order_items", "order_payments"].includes(x))) {
-  await setStatus("suspended"); await asMerchant();
-  const s = await probe(`insert into public.${t}(seller_id) values ($1)`, [IDS.A]);
+// insert. Tables a signed-in merchant may insert into get a VALID insert: it must succeed while active (positive control)
+// and be refused while suspended (full error text recorded). Tables with no insert grant for the signed-in role are
+// reported as grant-level refusals, never as a freeze result.
+const validInsert = {
+  orders: { sql: "insert into public.orders(seller_id,customer_name,customer_phone,customer_address,total,payment_status) values ($1,'Mx New','01000000002','Mx address 12',10,'unpaid')", params: [IDS.A] },
+  products: { sql: "insert into public.products(seller_id,name,price,active) values ($1,'mx-new',5,true)", params: [IDS.A] },
+  seller_gateways: { sql: "insert into public.seller_gateways(seller_id,gateway,sealed,mode,fields,enabled) values ($1,'paymob','mxmxmxmxmxmxmxmxmxmxmxmx','test','{}'::jsonb,false)", params: [IDS.A], before: "delete from public.seller_gateways where seller_id = $1" },
+  store_configs: { sql: "insert into public.store_configs(seller_id,config) values ($1,'{}'::jsonb)", params: [IDS.A], before: "delete from public.store_configs where seller_id = $1" },
+  order_items: { sql: "insert into public.order_items(order_id,name,quantity,price) values ($1,'mx-new',1,5)", params: [oid] },
+};
+for (const t of TABLES) {
+  const g = (await o.query("select has_table_privilege('authenticated', 'public.' || $1, 'INSERT') t, exists (select 1 from information_schema.column_privileges where table_schema='public' and table_name=$1 and grantee='authenticated' and privilege_type='INSERT') c", [t])).rows[0];
+  const insertable = g.t || g.c;
+  const v = validInsert[t];
+  if (!insertable) {
+    suite.check(`insert ${t}: no insert grant for signed-in users (refused by grant, not by the freeze)`, !v, "grant-level");
+    await setStatus("suspended"); await asMerchant();
+    const s2 = await probe(`insert into public.${t} default values`);
+    suite.check(`insert ${t}: refused with 42501 while suspended too`, !s2.ok && s2.code === "42501", `${s2.code}: ${(s2.msg ?? "").slice(0, 70)}`);
+    continue;
+  }
+  suite.check(`insert ${t}: a valid insert is defined for the positive control`, !!v);
+  if (v.before) await o.query(v.before, [IDS.A]);
   await setStatus("active"); await asMerchant();
-  const a = await probe(`insert into public.${t}(seller_id) values ($1)`, [IDS.A]);
-  suite.check(`insert ${t}: suspended is refused (42501, or the order trigger P0001); active gets something else or succeeds`, !s.ok && ["42501","P0001"].includes(s.code) && !(a.ok === false && a.code === "42501" && /row-level security/.test(a.msg)), `suspended=${s.code} active=${a.ok ? "ok" : a.code}`);
-}
-for (const t of ["order_items", "order_payments"]) {
+  const a = await probe(v.sql, v.params);
+  suite.check(`insert ${t}: ACTIVE merchant's valid insert succeeds (control)`, a.ok && a.rows === 1, a.ok ? "ok" : `${a.code}: ${a.msg.slice(0, 80)}`);
   await setStatus("suspended"); await asMerchant();
-  const s = await probe(`insert into public.${t} default values`);
-  suite.check(`insert ${t}: suspended is refused with 42501`, !s.ok && s.code === "42501", `code=${s.code}`);
+  const s1 = await probe(v.sql, v.params);
+  // orders has a BEFORE INSERT trigger that refuses a suspended seller first (P0001 seller_suspended); the others are refused by the restrictive policy
+  const refused = !s1.ok && ((s1.code === "42501" && /row-level security/.test(s1.msg)) || (t === "orders" && s1.code === "P0001" && /seller_suspended/.test(s1.msg)));
+  suite.check(`insert ${t}: SUSPENDED merchant's same insert is refused (row-level security, or the seller_suspended trigger for orders)`, refused, s1.ok ? "accepted" : `${s1.code}: ${s1.msg.slice(0, 80)}`);
 }
 
 // the two platform tables are not touched directly by signed-in users at all

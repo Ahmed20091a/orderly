@@ -142,6 +142,7 @@ export async function freshDb(migrations = MIGRATIONS) {
   await admin.end();
   const url = adminUrl.replace(/\/[^/]*$/, `/${name}`);
   const owner = new pg.Client({ connectionString: url });
+  owner.on("error", () => {});
   await owner.connect();
   await owner.query(AUTH_STUBS);
   for (const file of migrations) await owner.query(migrationSql(file));
@@ -150,6 +151,8 @@ export async function freshDb(migrations = MIGRATIONS) {
 
 export async function connect(url) {
   const client = new pg.Client({ connectionString: url });
+  // a server shutdown after the checks must not surface as an unhandled error event
+  client.on("error", () => {});
   await client.connect();
   return client;
 }
