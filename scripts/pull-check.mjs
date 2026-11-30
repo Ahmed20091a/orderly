@@ -36,12 +36,17 @@ suite.check("cursor does not move after an error", new Date((await q("select pub
 await q("select public.finish_platform_pull($1,'shopify','ok',$2)", [S1, new Date(Date.now() + 86400000).toISOString()]);
 suite.check("cursor never jumps into the future", new Date((await q("select public.get_platform_pull($1,'shopify') r", [S1]))[0].r.since).getTime() <= Date.now() + 1000);
 suite.check("a store synced just now is not due, the other still is", (await q("select seller_id from public.list_due_platform_pulls()")).map((r) => r.seller_id).join() === S2);
+suite.check("id cursor starts at zero", (await q("select public.get_platform_pull($1,'shopify') r", [S1]))[0].r.since_id === 0);
+await q("select public.advance_platform_pull_cursor($1,'shopify',5000)", [S1]);
+await q("select public.advance_platform_pull_cursor($1,'shopify',4000)", [S1]);
+suite.check("id cursor moves forward and never back", (await q("select public.get_platform_pull($1,'shopify') r", [S1]))[0].r.since_id === 5000);
+suite.check("negative id cursor refused", /invalid_cursor/.test((await expectError(c, "select public.advance_platform_pull_cursor($1,'shopify',-1)", [S1])) ?? ""));
 suite.check("bad status refused", /violates/.test((await expectError(c, "select public.finish_platform_pull($1,'shopify','hacked',null)", [S1])) ?? ""));
 
 await actAs(c, { role: "authenticated", sub: S1 });
 const mine = await q("select * from public.list_platform_pull()");
 suite.check("a merchant sees only own host and status, no secret", mine.length === 1 && mine[0].host === "shop-a.myshopify.com" && !JSON.stringify(mine).includes(SEALED));
-for (const [label, sql] of [["read the table", "select sealed from public.platform_pull"], ["write the table", "update public.platform_pull set host='x.myshopify.com'"], ["save", "select public.save_platform_pull('" + S1 + "','shopify','a.myshopify.com','" + SEALED + "')"], ["get job", "select public.get_platform_pull('" + S1 + "','shopify')"], ["finish", "select public.finish_platform_pull('" + S1 + "','shopify','ok',null)"], ["list due", "select public.list_due_platform_pulls()"]]) {
+for (const [label, sql] of [["read the table", "select sealed from public.platform_pull"], ["write the table", "update public.platform_pull set host='x.myshopify.com'"], ["save", "select public.save_platform_pull('" + S1 + "','shopify','a.myshopify.com','" + SEALED + "')"], ["get job", "select public.get_platform_pull('" + S1 + "','shopify')"], ["advance id cursor", "select public.advance_platform_pull_cursor('" + S1 + "','shopify',1)"], ["finish", "select public.finish_platform_pull('" + S1 + "','shopify','ok',null)"], ["list due", "select public.list_due_platform_pulls()"]]) {
   suite.check(`a merchant cannot ${label}`, /permission denied/.test((await expectError(c, sql)) ?? ""));
 }
 await actAs(c, { role: "authenticated", sub: S2 });

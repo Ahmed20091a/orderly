@@ -14,7 +14,7 @@ export function normalizeShopHost(input: string): string | null {
 }
 
 const FULL_QUERY = `query($q: String!, $after: String) {
-  orders(first: 50, after: $after, query: $q, sortKey: CREATED_AT) {
+  orders(first: 50, after: $after, query: $q, sortKey: ID) {
     pageInfo { hasNextPage endCursor }
     nodes {
       legacyResourceId createdAt phone
@@ -30,7 +30,7 @@ const FULL_QUERY = `query($q: String!, $after: String) {
 // Used only to tell "the store hides customer data" apart from "the key is wrong". It is a diagnosis, not an import path:
 // orders without a buyer phone cannot be fulfilled, so nothing is imported from this query.
 const LEAN_QUERY = `query($q: String!, $after: String) {
-  orders(first: 50, after: $after, query: $q, sortKey: CREATED_AT) {
+  orders(first: 50, after: $after, query: $q, sortKey: ID) {
     pageInfo { hasNextPage endCursor }
     nodes {
       legacyResourceId createdAt
@@ -103,19 +103,23 @@ export function mapShopifyNode(node: unknown): ParsedOrder | null {
 }
 
 export type PullResult =
-  | { ok: true; orders: ParsedOrder[]; skipped: number; newest: string | null }
+  | { ok: true; orders: ParsedOrder[]; skipped: number; newest: string | null; newestId: string | null }
   | { ok: false; reason: "auth" | "error" | "pii" };
 
-/** Reads orders created after `since`. At most 4 pages (200 orders) per run. No redirects, 10 s limit per call, 1 MB response cap. */
-export async function fetchShopifyOrders(host: string, token: string, since: Date, fetchImpl: typeof fetch = fetch): Promise<PullResult> {
+/**
+ * Reads orders created at or after `since` whose id is above `sinceId`, oldest id first. At most 4 pages (200 orders) per run.
+ * The id cursor is what lets a burst of orders in one single second move forward across runs. No redirects, 10 s limit per call, 1 MB response cap.
+ */
+export async function fetchShopifyOrders(host: string, token: string, since: Date, fetchImpl: typeof fetch = fetch, sinceId = 0): Promise<PullResult> {
   if (!HOST.test(host)) return { ok: false, reason: "error" };
   const orders: ParsedOrder[] = [];
   let skipped = 0;
   let newest: string | null = null;
+  let newestId: bigint | null = null;
   let after: string | null = null;
   const query = FULL_QUERY;
-  // four pages of 50, plus up to two more only while a page is one single second, so a burst that shares one timestamp can still move forward
-  let maxPages = 4;
+  const maxPages = 4;
+  const search = `created_at:>='${since.toISOString()}'${Number.isSafeInteger(sinceId) && sinceId > 0 ? ` AND id:>${sinceId}` : ""}`;
   for (let page = 0; page < maxPages; page++) {
     let res: Response;
     try {
@@ -124,7 +128,7 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
         headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
-        body: JSON.stringify({ query, variables: { q: `created_at:>='${since.toISOString()}'`, after } }),
+        body: JSON.stringify({ query, variables: { q: search, after } }),
       });
     } catch {
       return { ok: false, reason: "error" };
@@ -150,7 +154,7 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
           redirect: "error",
           signal: AbortSignal.timeout(10_000),
           headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
-          body: JSON.stringify({ query: LEAN_QUERY, variables: { q: `created_at:>='${since.toISOString()}'`, after: null } }),
+          body: JSON.stringify({ query: LEAN_QUERY, variables: { q: search, after: null } }),
         }).catch(() => null);
         const probeRaw = probe && probe.ok ? await readLimited(probe) : null;
         let body: unknown = null;
@@ -171,12 +175,14 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
       if (parsed) orders.push(parsed);
       else skipped++;
       if (isObj(n) && typeof n.createdAt === "string" && (!newest || n.createdAt > newest)) newest = n.createdAt;
+      if (isObj(n) && /^[0-9]{1,18}$/.test(String(n.legacyResourceId ?? ""))) {
+        const id = BigInt(String(n.legacyResourceId));
+        if (newestId === null || id > newestId) newestId = id;
+      }
     }
     const info = isObj(conn.pageInfo) ? conn.pageInfo : {};
     if (info.hasNextPage !== true || typeof info.endCursor !== "string") break;
     after = info.endCursor;
-    const stamps = conn.nodes.map((n) => (isObj(n) && typeof n.createdAt === "string" ? n.createdAt : ""));
-    if (page + 1 === maxPages && maxPages < 6 && stamps.length >= 50 && stamps[0] !== "" && stamps[0] === stamps[stamps.length - 1]) maxPages++;
   }
-  return { ok: true, orders, skipped, newest };
+  return { ok: true, orders, skipped, newest, newestId: newestId === null ? null : newestId.toString() };
 }

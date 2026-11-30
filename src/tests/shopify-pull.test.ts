@@ -84,6 +84,40 @@ describe("shopify pull", () => {
     await fetchShopifyOrders("my-store.myshopify.com", "t", new Date("2026-11-30T00:00:00Z"), impl);
     expect(body).toContain("created_at:>=");
   });
+  it("sorts by id and asks only for ids above the saved id cursor, and reports the highest id it took", async () => {
+    let body = "";
+    const impl = (async (_u: string, init: RequestInit) => {
+      body = String(init.body);
+      return reply([node({ legacyResourceId: "4001" }), node({ legacyResourceId: "4003" }), node({ legacyResourceId: "4002" })]);
+    }) as unknown as typeof fetch;
+    const r = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date("2026-11-30T00:00:00Z"), impl, 4000);
+    expect(body).toContain("id:>4000");
+    expect(body).toContain("sortKey: ID");
+    expect(r.ok && r.newestId).toBe("4003");
+  });
+  it("a burst of 500 orders in one single second is taken 200 at a time across runs without loss", async () => {
+    const all = Array.from({ length: 500 }, (_, i) => 9000 + i);
+    const at = "2026-11-30T10:00:00.000Z";
+    let cursor = 0;
+    const seen: number[] = [];
+    for (let run = 0; run < 4; run++) {
+      const impl = (async (_u: string, init: RequestInit) => {
+        const vars = JSON.parse(String(init.body)).variables as { q: string; after: string | null };
+        const m = /id:>(\d+)/.exec(vars.q);
+        const floor = m ? Number(m[1]) : 0;
+        const pool = all.filter((id) => id > floor);
+        const start = vars.after ? Number(vars.after) : 0;
+        const slice = pool.slice(start, start + 50);
+        return new Response(JSON.stringify({ data: { orders: { nodes: slice.map((id) => node({ legacyResourceId: String(id), createdAt: at })), pageInfo: { hasNextPage: start + 50 < pool.length, endCursor: String(start + 50) } } } }));
+      }) as unknown as typeof fetch;
+      const r = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(at), impl, cursor);
+      if (!r.ok) throw new Error("pull failed");
+      r.orders.forEach((o) => seen.push(Number(o.externalId)));
+      if (r.newestId) cursor = Number(r.newestId);
+    }
+    expect(seen.length).toBe(500);
+    expect(new Set(seen).size).toBe(500);
+  });
   it("refuses an order with more than one page of lines, and accepts exactly 50", () => {
     const line = { title: "x", quantity: 1, originalUnitPriceSet: { shopMoney: { amount: "5.00" } } };
     expect(mapShopifyNode(node({ lineItems: { pageInfo: { hasNextPage: true }, nodes: Array.from({ length: 50 }, () => line) } }))).toBeNull();

@@ -1,6 +1,6 @@
 "use client";
 
-import { sumMoney } from "@/lib/limits";
+import { buildDashboardStats } from "@/lib/reports";
 import { Meter } from "@/components/ui/meter";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -39,16 +39,7 @@ export default function DashboardPage() {
     const monthStart = new Date();
     monthStart.setDate(1);
     monthStart.setHours(0, 0, 0, 0);
-    const monthOrders = orders.filter((order) => new Date(order.createdAt) >= monthStart);
-    const revenueParts = orders
-      .filter((order) => order.status === "delivered" || order.paymentStatus === "paid")
-      .map((order) => order.total);
-    return {
-      total: orders.length,
-      month: monthOrders.length,
-      fresh: orders.filter((order) => order.status === "new").length,
-      revenue: sumMoney(revenueParts),
-    };
+    return buildDashboardStats(orders, monthStart);
   }, [orders]);
 
   const currency = seller?.currency ?? "EGP";

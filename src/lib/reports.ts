@@ -93,3 +93,29 @@ export function ordersToCsv(orders: Order[]): string {
   ]);
   return "\uFEFF" + [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
 }
+
+export interface DashboardStats {
+  total: number;
+  month: number;
+  fresh: number;
+  revenue: number;
+}
+
+/**
+ * Top cards of the merchant dashboard.
+ * Revenue counts only accepted orders that are delivered or paid, and never cancelled, returned or refunded ones.
+ * "New" counts accepted orders waiting for confirmation, not store orders still waiting for the seller's accept or reject.
+ */
+export function buildDashboardStats(orders: Order[], monthStart: Date): DashboardStats {
+  let revenue = 0;
+  let fresh = 0;
+  let month = 0;
+  for (const order of orders) {
+    if (new Date(order.createdAt) >= monthStart) month += 1;
+    if (order.reviewStatus === "pending" || order.reviewStatus === "rejected") continue;
+    if (order.status === "new") fresh += 1;
+    if (order.status === "cancelled" || order.status === "returned" || order.paymentStatus === "refunded") continue;
+    if (order.status === "delivered" || order.paymentStatus === "paid") revenue += cents(order.total);
+  }
+  return { total: orders.length, month, fresh, revenue: revenue / 100 };
+}

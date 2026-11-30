@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A small in-memory stand-in for the three database functions the pull uses (same rules: duplicate ids ignored, 300 per day, cursor only moves when told to).
-const db = { since: "2026-11-30T00:00:00.000Z", imported: new Set<string>(), finished: [] as { status: string; since: string | null }[], failIngestAt: -1, failFinish: false, calls: 0 };
+const db = { since: "2026-11-30T00:00:00.000Z", imported: new Set<string>(), finished: [] as { status: string; since: string | null }[], failIngestAt: -1, failFinish: false, calls: 0, sinceId: 0 };
 vi.mock("@/lib/supabase/server", () => ({
   serviceRpc: async (name: string, args: Record<string, unknown>) => {
-    if (name === "get_platform_pull") return { data: { token: "ct", host: "my-store.myshopify.com", sealed: "x", since: db.since }, error: null };
+    if (name === "get_platform_pull") return { data: { token: "ct", host: "my-store.myshopify.com", sealed: "x", since: db.since, since_id: db.sinceId }, error: null };
     if (name === "ingest_platform_order") {
       db.calls++;
       if (db.calls === db.failIngestAt) return { data: null, error: { message: "boom" } };
@@ -18,6 +18,10 @@ vi.mock("@/lib/supabase/server", () => ({
       if (db.failFinish) return { data: null, error: { message: "boom" } };
       db.finished.push({ status: String(args.p_status), since: (args.p_since as string | null) ?? null });
       if (args.p_since) db.since = String(args.p_since);
+      return { data: null, error: null };
+    }
+    if (name === "advance_platform_pull_cursor") {
+      db.sinceId = Math.max(db.sinceId, Number(args.p_id));
       return { data: null, error: null };
     }
     return { data: null, error: null };
@@ -44,7 +48,8 @@ function shopify(all: O[]): typeof fetch {
   return (async (_u: string, init: RequestInit) => {
     const v = JSON.parse(String(init.body)).variables as { q: string; after: string | null };
     const from = /'([^']+)'/.exec(v.q)![1];
-    const rows = all.filter((o) => o.at >= from);
+    const idFloor = Number(/id:>(\d+)/.exec(v.q)?.[1] ?? 0);
+    const rows = all.filter((o) => o.at >= from && Number(o.id) > idFloor);
     const start = v.after ? Number(v.after) : 0;
     const slice = rows.slice(start, start + 50);
     const next = start + 50 < rows.length;
@@ -60,6 +65,7 @@ beforeEach(() => {
   db.failIngestAt = -1;
   db.failFinish = false;
   db.calls = 0;
+  db.sinceId = 0;
 });
 
 describe("pull sync, whole cycle", () => {
@@ -72,14 +78,16 @@ describe("pull sync, whole cycle", () => {
     expect(b.status).toBe("ok");
     expect(b.created).toBe(50);
     expect(db.imported.size).toBe(250);
-    expect(b.duplicate).toBe(1); // the inclusive cursor meets the last order of run one again; it is ignored
+    expect(b.duplicate).toBe(0); // the id cursor skips what run one already took
     const c = await syncShopify("s", f);
     expect(c.created).toBe(0);
   });
-  it("250 orders that share one second: still all arrive (a one-second burst is read past the 200 mark)", async () => {
+  it("250 orders that share one second: all arrive over two runs through the id cursor, none twice", async () => {
     const f = shopify(mkOrders(250, () => sec(5)));
     const a = await syncShopify("s", f);
-    expect(a.status).toBe("ok");
+    expect(a).toMatchObject({ status: "ok", created: 200 });
+    const b = await syncShopify("s", f);
+    expect(b).toMatchObject({ status: "ok", created: 50, duplicate: 0 });
     expect(db.imported.size).toBe(250);
   });
   it("an insert that fails in the middle stops the run and leaves the cursor where it was; the next run finishes", async () => {

@@ -268,6 +268,7 @@ export interface Database {
       list_platform_pull: { Args: Record<string, never>; Returns: { platform: string; host: string; last_sync_at: string | null; last_status: string | null }[] };
       save_platform_pull: { Args: { p_seller: string; p_platform: string; p_host: string; p_sealed: string }; Returns: undefined };
       get_platform_pull: { Args: { p_seller: string; p_platform: string }; Returns: Json | null };
+      advance_platform_pull_cursor: { Args: { p_seller: string; p_platform: string; p_id: string }; Returns: undefined };
       finish_platform_pull: { Args: { p_seller: string; p_platform: string; p_status: string; p_since: string | null }; Returns: undefined };
       list_due_platform_pulls: { Args: Record<string, never>; Returns: { seller_id: string; platform: string }[] };
       remove_platform_connection: { Args: { p_platform: string }; Returns: undefined };

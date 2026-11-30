@@ -13,7 +13,7 @@ export interface SyncSummary {
 export async function syncShopify(sellerId: string, fetchImpl: typeof fetch = fetch): Promise<SyncSummary> {
   const out: SyncSummary = { status: "missing", created: 0, duplicate: 0, rejected: 0 };
   const job = await serviceRpc("get_platform_pull", { p_seller: sellerId, p_platform: "shopify" });
-  const row = job.data as { token: string; host: string; sealed: string; since: string } | null;
+  const row = job.data as { token: string; host: string; sealed: string; since: string; since_id?: number | string } | null;
   if (!row) return out;
   const secrets = unseal("platform-pull:shopify", row.sealed);
   if (!secrets?.token) {
@@ -21,7 +21,8 @@ export async function syncShopify(sellerId: string, fetchImpl: typeof fetch = fe
     return { ...out, status: "error" };
   }
   const since = new Date(row.since);
-  const pulled = await fetchShopifyOrders(row.host, secrets.token, since, fetchImpl);
+  const sinceId = Number(row.since_id ?? 0);
+  const pulled = await fetchShopifyOrders(row.host, secrets.token, since, fetchImpl, Number.isSafeInteger(sinceId) && sinceId > 0 ? sinceId : 0);
   if (!pulled.ok) {
     await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: pulled.reason === "pii" ? "auth" : pulled.reason, p_since: null });
     return { ...out, status: pulled.reason };
@@ -50,6 +51,7 @@ export async function syncShopify(sellerId: string, fetchImpl: typeof fetch = fe
   }
   out.rejected += pulled.skipped;
   // the cursor only moves when every order was handled, so a stopped run is retried from the same point
-  await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: status, p_since: status === "ok" ? pulled.newest : null });
+  const fin = await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: status, p_since: status === "ok" ? pulled.newest : null });
+  if (!fin.error && status === "ok" && pulled.newestId) await serviceRpc("advance_platform_pull_cursor", { p_seller: sellerId, p_platform: "shopify", p_id: pulled.newestId });
   return { ...out, status };
 }
