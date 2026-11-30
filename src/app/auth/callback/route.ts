@@ -64,7 +64,12 @@ export async function GET(req: NextRequest) {
   if (shouldRotatePassword({ linkedNow: identityFresh && !userFresh, confirmedNow })) {
     // the address was confirmed by this Google login, so a password set earlier on that account came from whoever opened it first
     const rotated = await updateAuthUser(user.id, { password: randomBytes(32).toString("hex") }).catch(() => null);
-    if (!rotated?.ok) return refuse("failed");
+    if (!rotated?.ok) {
+      // Without the rotation the next attempt would no longer look "just linked" and the old password would stay valid.
+      // Detach Google again so the next attempt is judged as a fresh link and rotates then.
+      await supabase.auth.unlinkIdentity(identity).catch(() => undefined);
+      return refuse("failed");
+    }
   }
   if (outcome.kind === "choose") return back(`/auth/choose?t=${intent.type}`);
 

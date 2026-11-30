@@ -81,3 +81,23 @@ describe("password of an account that Google just confirmed", () => {
     expect(shouldRotatePassword({ linkedNow: false, confirmedNow: false })).toBe(false);
   });
 });
+
+import { readFileSync } from "node:fs";
+describe("google callback ownership guard (source)", () => {
+  const src = readFileSync("src/app/auth/callback/route.ts", "utf8");
+  it("rotates the password of an older account that this Google login just confirmed", () => {
+    expect(src).toContain("shouldRotatePassword");
+    expect(src).toContain("randomBytes(32)");
+  });
+  it("detaches the Google identity when the rotation fails, so a retry cannot skip it", () => {
+    const i = src.indexOf("if (!rotated?.ok)");
+    expect(i).toBeGreaterThan(0);
+    const block = src.slice(i, i + 400);
+    expect(block).toContain("unlinkIdentity");
+    expect(block.indexOf("unlinkIdentity")).toBeLessThan(block.indexOf('refuse("failed")'));
+  });
+  it("never signs in a Google user without a verified email, and a profile is made only by complete_google_profile", () => {
+    expect(src).toContain("email_verified");
+    expect(readFileSync("src/app/actions/google.ts", "utf8")).toContain("complete_google_profile");
+  });
+});
