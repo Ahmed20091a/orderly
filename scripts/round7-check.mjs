@@ -44,7 +44,8 @@ for (const theme of ["dark", "light"]) {
     await p.waitForSelector("text=مفعّلة");
     ok("paymob enabled", true);
     const others = await p.getByText("متوقفة", { exact: true }).count();
-    ok("other gateways stay off", others === 2);
+    // only Paymob is offered now (AVAILABLE_GATEWAY_IDS); no other gateway card may appear
+    ok("only Paymob is offered, no other gateway card", others === 0 && (await p.getByText("Kashier").count()) === 0 && (await p.getByText("Fawry").count()) === 0);
   }
   await p.screenshot({ path: `${OUT}/orderly-gateways-${theme}.png`, fullPage: true });
   if (theme === "dark") {
