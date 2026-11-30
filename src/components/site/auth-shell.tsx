@@ -61,7 +61,7 @@ export function AuthShell({
                     aria-selected={audience === tab.key}
                     className={cn(
                       "rounded-lg px-2 py-2 text-center transition",
-                      audience === tab.key ? "bg-white text-ink shadow-sm" : "text-ink-mute hover:text-ink",
+                      audience === tab.key ? "bg-white text-ink shadow-sm tab-selected" : "text-ink-mute hover:text-ink",
                     )}
                   >
                     <span className="block text-[13.5px] font-bold">{tab.label}</span>

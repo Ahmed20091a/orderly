@@ -21,7 +21,8 @@ export function SupportWhatsapp() {
     };
   }, [api]);
 
-  if (!link || pathname.startsWith("/admin") || pathname.startsWith("/s/") || pathname.startsWith("/track/")) return null;
+  const onAuthPage = /^\/(login|register|forgot|reset|auth|account\/(login|register))/.test(pathname);
+  if (!link || onAuthPage || pathname.startsWith("/admin") || pathname.startsWith("/s/") || pathname.startsWith("/track/")) return null;
   return (
     <a
       href={link}
