@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountExistsLinks } from "@/components/site/account-exists-links";
 import { completeEmail, emailProblem } from "@/lib/email-check";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -137,6 +138,7 @@ export default function CustomerRegisterPage() {
           <FieldError>{errors.password}</FieldError>
         </div>
         <FieldError>{cooldown.left > 0 ? `محاولات كثيرة، جرب تاني بعد ${cooldown.left} ثانية` : error}</FieldError>
+        <AccountExistsLinks error={error} loginHref="/account/login" />
         {notice ? <p role="status" className="rounded-xl bg-brand-50 p-3 text-[13px] text-brand-800">{notice}</p> : null}
         <Button type="submit" className="w-full" size="lg" loading={loading} disabled={cooldown.left > 0}>
           إنشاء الحساب

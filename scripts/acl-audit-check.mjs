@@ -16,5 +16,24 @@ suite.check("anon can write to no public table", tb.filter((t) => t.anon_w).leng
 const secret = ["password_reset_codes", "signup_codes", "admin_email_codes", "admin_email_code_log", "rate_limits", "admins", "audit_log", "coupon_uses"];
 const leak = (await o.query(`select c.relname from pg_class c where c.relnamespace='public'::regnamespace and c.relname = any($1) and (has_table_privilege('authenticated',c.oid,'select,insert,update,delete') or has_table_privilege('anon',c.oid,'select,insert,update,delete'))`, [secret])).rows;
 suite.check("code, rate-limit, admin and audit tables are closed to anon and signed-in users", leak.length === 0, leak.map((t) => t.relname).join());
+
+// ---- signed-in callable definer functions: a new one must be reviewed, and each must check who is calling
+const REVIEWED = ["admin_access", "admin_audit_log", "admin_email_verified", "admin_get_settings", "admin_issue_email_code", "admin_list_sellers", "admin_set_seller_status", "admin_stats", "admin_update_settings", "admin_verify_email_code", "assert_admin_aal2", "customer_orders", "free_plan_limit", "list_platform_connections", "list_platform_pull", "remove_platform_connection", "request_platform", "review_order", "save_source_step", "set_store"];
+const callable = (await o.query(`select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute') order by 1`)).rows;
+const names = [...new Set(callable.map((f) => f.proname))];
+suite.check("the signed-in callable SECURITY DEFINER functions are exactly the reviewed list", JSON.stringify(names) === JSON.stringify(REVIEWED), JSON.stringify(names.filter((x) => !REVIEWED.includes(x)).concat(REVIEWED.filter((x) => !names.includes(x)))));
+const noCheck = callable.filter((f) => f.proname !== "free_plan_limit" && !/auth\.uid\(\)|assert_admin_aal2|is_admin\(\)/.test(f.prosrc)).map((f) => f.proname);
+suite.check("every one of them reads the caller from auth.uid() or runs the admin check (free_plan_limit only reads a public number)", noCheck.length === 0, noCheck.join());
+// ---- sequences, schema and default privileges
+const seq = (await o.query(`select c.relname from pg_class c where c.relkind='S' and c.relnamespace='public'::regnamespace and (has_sequence_privilege('anon', c.oid, 'usage,update') or has_sequence_privilege('authenticated', c.oid, 'update'))`)).rows;
+suite.check("anon and signed-in users can use or change no sequence they do not need", seq.length === 0, seq.map((r) => r.relname).join());
+suite.check("anon cannot create objects in the public schema", !(await o.query("select has_schema_privilege('anon','public','create') x")).rows[0].x && !(await o.query("select has_schema_privilege('authenticated','public','create') x")).rows[0].x);
+const colw = (await o.query(`select table_name, column_name from information_schema.column_privileges where table_schema='public' and grantee='anon' and privilege_type in ('INSERT','UPDATE')`)).rows;
+suite.check("anon holds no column-level INSERT or UPDATE in public", colw.length === 0, JSON.stringify(colw.slice(0, 5)));
+const trunc = (await o.query(`select table_name, grantee, privilege_type from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated','PUBLIC') and privilege_type in ('TRUNCATE','TRIGGER','REFERENCES')`)).rows;
+suite.check("no TRUNCATE, TRIGGER or REFERENCES for anon, signed-in users or PUBLIC on any public table", trunc.length === 0, JSON.stringify(trunc.slice(0, 5)));
+const defs = (await o.query(`select r.rolname, d.defaclacl::text acl from pg_default_acl d join pg_roles r on r.oid=d.defaclrole join pg_namespace n on n.oid=d.defaclnamespace where n.nspname='public' and d.defaclobjtype='r'`)).rows;
+const badDefault = defs.filter((d) => /(anon|authenticated)=[a-zA-Z*]*[Dxtm]/.test(d.acl));
+suite.check("default privileges in public give anon and signed-in users no TRUNCATE, REFERENCES or TRIGGER on future tables", badDefault.length === 0, JSON.stringify(badDefault));
 suite.finish();
 await stopServer();

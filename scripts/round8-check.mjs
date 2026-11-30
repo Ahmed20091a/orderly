@@ -65,11 +65,26 @@ await asOwner();
 let row = (await o.query("select total, shipping_fee, discount, coupon_code, governorate, payment_method from public.orders where seller_id=$1 and source='storefront' order by created_at desc limit 1", [IDS.A])).rows[0];
 suite.check("total = items + delivery - discount (600.50 + 60 - 30.05 = 630.45)", Number(row.total) === 630.45, JSON.stringify(row));
 suite.check("order stores governorate, coupon and payment method", row.governorate === "القاهرة" && row.coupon_code === "SAVE" && row.payment_method === "instapay");
+await asOwner();
+const savedCfg = (await o.query("select config from public.store_configs where seller_id=$1", [IDS.A])).rows[0].config;
+await o.query("update public.store_configs set config = '{\"defaultFee\": 40}'::jsonb where seller_id=$1", [IDS.A]);
+await asService();
+e = await submit({ ...cust, phone: "01012345679" }, lines([[shirt, 1]]), null);
+await asOwner();
+suite.check("without pricing, a store that charges delivery refuses the order (policy since 0038)", /invalid_pricing/.test(e ?? "") && (await n("select count(*) n from public.orders where customer_phone='01012345679'")) === 0, e ?? "");
+await o.query("update public.store_configs set config = '{\"fees\": {\"القاهرة\": 25}}'::jsonb where seller_id=$1", [IDS.A]);
+await asService();
+e = await submit({ ...cust, phone: "01012345679" }, lines([[shirt, 1]]), null);
+suite.check("a per-governorate fee also blocks a call without pricing", /invalid_pricing/.test(e ?? ""), e ?? "");
+// a store with no delivery fees may still be called without pricing, and the total is just the items
+await asOwner();
+await o.query("update public.store_configs set config = '{}'::jsonb where seller_id=$1", [IDS.A]);
 await asService();
 e = await submit({ ...cust, phone: "01012345679" }, lines([[shirt, 1]]), null);
 await asOwner();
 row = (await o.query("select total, shipping_fee, discount from public.orders where seller_id=$1 and customer_phone='01012345679'", [IDS.A])).rows[0];
-suite.check("order without pricing keeps the old behaviour (total = items)", e === null && Number(row.total) === 150 && Number(row.shipping_fee) === 0);
+suite.check("without pricing, a store with no delivery fee keeps the old behaviour (total = items)", e === null && Number(row.total) === 150 && Number(row.shipping_fee) === 0);
+await o.query("update public.store_configs set config = $2::jsonb where seller_id=$1", [IDS.A, JSON.stringify(savedCfg)]);
 await asService();
 const bad = [
   ["shipping above 5000", { shipping: 5001, discount: 0 }],

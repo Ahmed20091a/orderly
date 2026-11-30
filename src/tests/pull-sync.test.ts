@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// A small in-memory stand-in for the three database functions the pull uses (same rules: duplicate ids ignored, 300 per day, cursor only moves when told to).
+const db = { since: "2026-11-30T00:00:00.000Z", imported: new Set<string>(), finished: [] as { status: string; since: string | null }[], failIngestAt: -1, failFinish: false, calls: 0 };
+vi.mock("@/lib/supabase/server", () => ({
+  serviceRpc: async (name: string, args: Record<string, unknown>) => {
+    if (name === "get_platform_pull") return { data: { token: "ct", host: "my-store.myshopify.com", sealed: "x", since: db.since }, error: null };
+    if (name === "ingest_platform_order") {
+      db.calls++;
+      if (db.calls === db.failIngestAt) return { data: null, error: { message: "boom" } };
+      const id = String(args.p_external_id);
+      if (db.imported.has(id)) return { data: "duplicate", error: null };
+      if (db.imported.size >= 300) return { data: "limit", error: null };
+      db.imported.add(id);
+      return { data: "created", error: null };
+    }
+    if (name === "finish_platform_pull") {
+      if (db.failFinish) return { data: null, error: { message: "boom" } };
+      db.finished.push({ status: String(args.p_status), since: (args.p_since as string | null) ?? null });
+      if (args.p_since) db.since = String(args.p_since);
+      return { data: null, error: null };
+    }
+    return { data: null, error: null };
+  },
+}));
+vi.mock("@/lib/gateways/seal", () => ({ unseal: () => ({ token: "shpat_x" }) }));
+
+import { syncShopify } from "@/lib/platforms/pull-sync";
+
+type O = { id: string; at: string };
+const mkOrders = (n: number, stamp: (i: number) => string): O[] => Array.from({ length: n }, (_, i) => ({ id: String(1000 + i), at: stamp(i) }));
+const node = (o: O) => ({
+  legacyResourceId: o.id,
+  createdAt: o.at,
+  phone: null,
+  customer: { firstName: "منى", lastName: "س", phone: null },
+  shippingAddress: { name: "منى س", phone: "+201001234567", address1: "ش 1", address2: null, city: "ز", province: "ش" },
+  totalDiscountsSet: { shopMoney: { amount: "0" } },
+  shippingLine: { originalPriceSet: { shopMoney: { amount: "40" } } },
+  lineItems: { pageInfo: { hasNextPage: false }, nodes: [{ title: "x", quantity: 1, originalUnitPriceSet: { shopMoney: { amount: "10" } } }] },
+});
+/** Fake Shopify: oldest first, filters by the created_at lower bound in the request, pages of 50 by cursor. */
+function shopify(all: O[]): typeof fetch {
+  return (async (_u: string, init: RequestInit) => {
+    const v = JSON.parse(String(init.body)).variables as { q: string; after: string | null };
+    const from = /'([^']+)'/.exec(v.q)![1];
+    const rows = all.filter((o) => o.at >= from);
+    const start = v.after ? Number(v.after) : 0;
+    const slice = rows.slice(start, start + 50);
+    const next = start + 50 < rows.length;
+    return new Response(JSON.stringify({ data: { orders: { nodes: slice.map(node), pageInfo: { hasNextPage: next, endCursor: next ? String(start + 50) : null } } } }), { status: 200 });
+  }) as unknown as typeof fetch;
+}
+const sec = (i: number) => new Date(Date.UTC(2026, 10, 30, 1, 0, i)).toISOString();
+
+beforeEach(() => {
+  db.since = "2026-11-30T00:00:00.000Z";
+  db.imported = new Set();
+  db.finished = [];
+  db.failIngestAt = -1;
+  db.failFinish = false;
+  db.calls = 0;
+});
+
+describe("pull sync, whole cycle", () => {
+  it("250 orders over two runs: all arrive once, nothing twice, second run continues from the cursor", async () => {
+    const f = shopify(mkOrders(250, sec));
+    const a = await syncShopify("s", f);
+    expect(a).toMatchObject({ status: "ok", created: 200 });
+    expect(db.since).toBe(sec(199));
+    const b = await syncShopify("s", f);
+    expect(b.status).toBe("ok");
+    expect(b.created).toBe(50);
+    expect(db.imported.size).toBe(250);
+    expect(b.duplicate).toBe(1); // the inclusive cursor meets the last order of run one again; it is ignored
+    const c = await syncShopify("s", f);
+    expect(c.created).toBe(0);
+  });
+  it("250 orders that share one second: still all arrive (a one-second burst is read past the 200 mark)", async () => {
+    const f = shopify(mkOrders(250, () => sec(5)));
+    const a = await syncShopify("s", f);
+    expect(a.status).toBe("ok");
+    expect(db.imported.size).toBe(250);
+  });
+  it("an insert that fails in the middle stops the run and leaves the cursor where it was; the next run finishes", async () => {
+    const f = shopify(mkOrders(120, sec));
+    db.failIngestAt = 60;
+    const a = await syncShopify("s", f);
+    expect(a.status).toBe("error");
+    expect(db.since).toBe("2026-11-30T00:00:00.000Z");
+    expect(db.imported.size).toBe(59);
+    db.failIngestAt = -1;
+    const b = await syncShopify("s", f);
+    expect(b.status).toBe("ok");
+    expect(db.imported.size).toBe(120);
+    expect(b.duplicate).toBe(59);
+  });
+  it("when the cursor update itself fails, the next run re-reads the same orders and ignores the repeats", async () => {
+    const f = shopify(mkOrders(30, sec));
+    db.failFinish = true;
+    await syncShopify("s", f).catch(() => undefined);
+    expect(db.since).toBe("2026-11-30T00:00:00.000Z");
+    db.failFinish = false;
+    const b = await syncShopify("s", f);
+    expect(b.duplicate).toBe(30);
+    expect(db.imported.size).toBe(30);
+    expect(db.since).toBe(sec(29));
+  });
+  it("the 300 per day limit stops the run without moving the cursor", async () => {
+    const f = shopify(mkOrders(150, sec));
+    for (let i = 0; i < 300; i++) db.imported.add("pre" + i);
+    const a = await syncShopify("s", f);
+    expect(a.status).toBe("limit");
+    expect(db.since).toBe("2026-11-30T00:00:00.000Z");
+  });
+});

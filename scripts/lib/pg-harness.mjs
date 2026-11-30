@@ -51,6 +51,8 @@ const MIGRATIONS = [
   "0035_due_pulls_order.sql",
   "0036_review_round_pack4.sql",
   "0037_least_privilege_fingerprint.sql",
+  "0038_null_pricing_policy.sql",
+  "0039_default_privileges.sql",
 ];
 
 const migrationSql = (name) =>

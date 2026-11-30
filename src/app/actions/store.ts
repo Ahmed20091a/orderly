@@ -196,7 +196,7 @@ export async function signUpCustomerAction(input: unknown): Promise<Result<Sessi
   // The profile fields are read by the handle_new_user trigger, which creates the customers row.
   const started = await beginEmailSignup(email, password, { account_type: "customer", name, phone });
   if (!started.ok) return { ok: false, error: started.error };
-  if (!started.decoy) await notifyOwnerSignup(null).catch(() => undefined);
+  await notifyOwnerSignup(null).catch(() => undefined);
   return {
     ok: true,
     data: { userId: started.userId, email, storeName: "", isAdmin: false, isCustomer: true, pendingConfirmation: true, codeSent: true },

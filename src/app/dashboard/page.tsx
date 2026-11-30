@@ -5,8 +5,7 @@ import { Meter } from "@/components/ui/meter";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ClipboardList, Plus, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
-import { SetupCard } from "@/components/dashboard/setup-card";
-import { StoreLinkCard } from "@/components/dashboard/store-link-card";
+import { SetupRedirect } from "@/components/dashboard/setup-redirect";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { OrdersTable } from "@/components/dashboard/orders-table";
 import { useApi } from "@/lib/api";
@@ -69,9 +68,7 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      <SetupCard />
-
-      <StoreLinkCard />
+      <SetupRedirect />
 
       <div className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

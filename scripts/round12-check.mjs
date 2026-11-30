@@ -101,6 +101,19 @@ const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
   e = await q(C("01033330009"), L(1)).catch((x) => String(x.message));
   suite.check("same key with another phone is refused", /idempotency_key_reused/.test(e), String(e));
   suite.check("still exactly one order for the key", (await n("select count(*) n from public.orders where idempotency_key=$1", [key])) === 1);
+  // the signed-in customer is part of the fingerprint (0038): the same key from another account is refused
+  await o.query(`insert into auth.users (id, email, raw_user_meta_data) values ('cccccccc-0000-4000-8000-0000000000f1','fp1@x.test','{"account_type":"customer","name":"سارة","phone":"01011119999"}') on conflict do nothing`);
+  const cu = (await o.query("select id from public.customers where id='cccccccc-0000-4000-8000-0000000000f1'")).rows[0]?.id ?? null;
+  if (cu) {
+    e = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,$5::uuid,$3::jsonb,$4) p", [C("01033330001"), L(1), pr, key, cu]).then(() => "allowed", (x) => String(x.message));
+    suite.check("same key and content from a different account is refused", /idempotency_key_reused/.test(e), String(e));
+    const key2 = "fp-key-bbbbbbbbbbbbbbbb";
+    const mk = (u) => c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,$5::uuid,$3::jsonb,$4) p", [C("01033330002"), L(1), pr, key2, u]).then((r) => r.rows[0].p);
+    const f1 = await mk(cu);
+    suite.check("the same account retrying the same key gets the first order", (await mk(cu)) === f1);
+    e = await mk(null).catch((x) => String(x.message));
+    suite.check("a guest reusing an account's key is refused", /idempotency_key_reused/.test(e), String(e));
+  } else suite.check("customer row available for the account fingerprint test", false, "seed has no customers row");
 }
 
 // ---- payment for a closed order, and session-variable tricks by a signed-in seller
@@ -174,11 +187,12 @@ const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
   const sh = (await o.query("select id from public.products where seller_id=$1 limit 1", [IDS.A])).rows[0]?.id;
   if (sh) {
     const key = "k".repeat(20);
+    const PRICE60 = JSON.stringify({ governorate: "القاهرة", shipping: 60, discount: 0, payment: "cash" });
     const l = JSON.stringify([{ product_id: sh, quantity: 1 }]);
     const mk = (notes, addr) => JSON.stringify({ name: "منى", phone: "01077770001", address: addr, notes });
-    const first = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,null,$3) r", [mk("b", "a|"), l, key]).then((r) => r.rows[0].r, (x) => "ERR " + x.message);
-    const again = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,null,$3) r", [mk("b", "a|"), l, key]).then((r) => r.rows[0].r, (x) => "ERR " + x.message);
-    const other = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,null,$3) r", [mk("|b", "a"), l, key]).then((r) => r.rows[0].r, (x) => "ERR " + x.message);
+    const first = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,$4::jsonb,$3) r", [mk("b", "a|"), l, key, PRICE60]).then((r) => r.rows[0].r, (x) => "ERR " + x.message);
+    const again = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,$4::jsonb,$3) r", [mk("b", "a|"), l, key, PRICE60]).then((r) => r.rows[0].r, (x) => "ERR " + x.message);
+    const other = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,$4::jsonb,$3) r", [mk("|b", "a"), l, key, PRICE60]).then((r) => r.rows[0].r, (x) => "ERR " + x.message);
     suite.check("same key and same content returns the first order; fields that differ only around a separator are a different cart", /^[0-9a-f]{48}$/.test(first) && again === first && /idempotency_key_reused/.test(other), `${first} ${again} ${other}`);
   }
 }

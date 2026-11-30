@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
 import { IS_DEMO } from "@/lib/config";
-import { resetPasswordSchema } from "@/lib/validation";
+import { resetCodeSchema } from "@/lib/validation";
 
 const WAIT_SECONDS = 10;
 
@@ -17,8 +17,6 @@ export default function ForgotPasswordPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -57,8 +55,8 @@ export default function ForgotPasswordPage() {
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setError("");
-    const input = { email, code, password, confirm };
-    const parsed = resetPasswordSchema.safeParse(input);
+    const input = { email, code };
+    const parsed = resetCodeSchema.safeParse(input);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "راجع البيانات");
       return;
@@ -66,22 +64,22 @@ export default function ForgotPasswordPage() {
     setSaving(true);
     let result;
     try {
-      result = await api.resetPasswordWithCode(input);
+      result = await api.verifyResetCode(input);
     } catch {
       result = { ok: false as const, error: "حصلت مشكلة في الاتصال، جرب تاني" };
     }
-    setSaving(false);
     if (!result.ok) {
+      setSaving(false);
       setError(result.error);
       return;
     }
-    router.replace("/login?reset=1");
+    router.push("/forgot-password/new");
   }
 
   return (
     <AuthShell
       title="استرجاع كلمة السر"
-      subtitle={sent ? "اكتب الكود اللي وصلك على بريدك واختار كلمة سر جديدة." : "اكتب بريدك وهنبعتلك كود لإعادة تعيين كلمة السر."}
+      subtitle={sent ? "اكتب الكود اللي وصلك على بريدك." : "اكتب بريدك وهنبعتلك كود لإعادة تعيين كلمة السر."}
       footer={
         <p className="space-x-3 space-x-reverse">
           <Link href="/login" className="font-semibold text-brand-700 hover:underline">
@@ -115,8 +113,6 @@ export default function ForgotPasswordPage() {
               onClick={() => {
                 setSent(false);
                 setCode("");
-                setPassword("");
-                setConfirm("");
                 setMessage("");
                 setError("");
               }}
@@ -144,34 +140,6 @@ export default function ForgotPasswordPage() {
                 required
               />
             </div>
-            <div>
-              <Label htmlFor="new-password" required>
-                كلمة السر الجديدة
-              </Label>
-              <Input
-                id="new-password"
-                type="password"
-                dir="ltr"
-                autoComplete="new-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <Label htmlFor="confirm-password" required>
-                تأكيد كلمة السر الجديدة
-              </Label>
-              <Input
-                id="confirm-password"
-                type="password"
-                dir="ltr"
-                autoComplete="new-password"
-                value={confirm}
-                onChange={(event) => setConfirm(event.target.value)}
-                required
-              />
-            </div>
           </>
         ) : null}
 
@@ -181,7 +149,7 @@ export default function ForgotPasswordPage() {
         {sent ? (
           <>
             <Button type="submit" className="w-full" size="lg" loading={saving}>
-              تغيير كلمة السر
+              تأكيد الكود
             </Button>
             <Button type="button" variant="outline" className="w-full" disabled={wait > 0 || loading} loading={loading} onClick={() => void sendCode()}>
               {wait > 0 ? `إعادة إرسال الكود بعد ${wait} ثانية` : "إعادة إرسال الكود"}

@@ -8,14 +8,15 @@ import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
-  resetPasswordSchema,
+  resetCodeSchema,
+  newPasswordSchema,
 } from "@/lib/validation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { hashCode, newCode, pepperAvailable, sessionIdFromToken } from "@/lib/admin-code";
 import { mailerConfigured, sendMail } from "@/lib/mailer";
 import { z } from "zod";
 import { beginEmailSignup, confirmWithCode, sendSignupCode } from "@/lib/signup-code";
-import { resetWithCode, sendResetCode } from "@/lib/reset-code";
+import { RESET_TICKET_COOKIE, setPasswordWithTicket, sendResetCode, verifyResetCode } from "@/lib/reset-code";
 import { codeMail } from "@/lib/email-templates";
 import { notifyOwnerSignup } from "@/lib/owner-notify";
 import { serviceRpc } from "@/lib/supabase/server";
@@ -72,7 +73,7 @@ export async function signUpAction(input: unknown): Promise<Result<Session>> {
   // The profile fields are read by the handle_new_user trigger, which creates the seller row.
   const started = await beginEmailSignup(email, password, { store_name: storeName, owner_name: ownerName, phone });
   if (!started.ok) return { ok: false, error: started.error };
-  if (!started.decoy) await notifyOwnerSignup(storeName).catch(() => undefined);
+  await notifyOwnerSignup(storeName).catch(() => undefined);
   return {
     ok: true,
     data: { userId: started.userId, email, storeName, isAdmin: false, pendingConfirmation: true, codeSent: true },
@@ -178,17 +179,31 @@ export async function requestPasswordResetAction(email: string): Promise<Result<
   return { ok: true, data: null };
 }
 
-/** Code from the email plus a new password: the password changes and every session of the account ends. */
-export async function resetPasswordWithCodeAction(input: unknown): Promise<Result<null>> {
-  const parsed = resetPasswordSchema.safeParse(input);
+/** Step 2: the code from the email. A right code opens the password page through a short-lived signed cookie. */
+export async function verifyResetCodeAction(input: unknown): Promise<Result<null>> {
+  const parsed = resetCodeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const byClient = await enforceClientLimit("reset-verify", 20, 60 * 60 * 1000);
   if (!byClient.ok) return tooMany(byClient);
   const byEmail = await enforceRateLimit("reset-verify-acct", parsed.data.email.trim().toLowerCase(), 10, 60 * 60 * 1000);
   if (!byEmail.ok) return tooMany(byEmail);
-  const done = await resetWithCode(parsed.data.email, parsed.data.code, parsed.data.password);
+  const checked = await verifyResetCode(parsed.data.email, parsed.data.code);
+  if (!checked.ok) return { ok: false, error: checked.error };
+  (await cookies()).set(RESET_TICKET_COOKIE, checked.ticket, { httpOnly: true, secure: true, sameSite: "strict", path: "/forgot-password", maxAge: 10 * 60 });
+  return { ok: true, data: null };
+}
+
+/** Step 3: the new password. The password changes and every session of the account ends. */
+export async function setNewPasswordAction(input: unknown): Promise<Result<null>> {
+  const parsed = newPasswordSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  const byClient = await enforceClientLimit("reset-set", 20, 60 * 60 * 1000);
+  if (!byClient.ok) return tooMany(byClient);
+  const jar = await cookies();
+  const done = await setPasswordWithTicket(jar.get(RESET_TICKET_COOKIE)?.value, parsed.data.password);
   if (!done.ok) return { ok: false, error: done.error };
-  (await cookies()).delete(ROLE_COOKIE);
+  jar.delete({ name: RESET_TICKET_COOKIE, path: "/forgot-password" });
+  jar.delete(ROLE_COOKIE);
   return { ok: true, data: null };
 }
 

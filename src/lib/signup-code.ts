@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { enforceRateLimit, tooMany } from "@/lib/rate-limit";
+import { enforceClientLimit, enforceRateLimit, tooMany } from "@/lib/rate-limit";
+import { ACCOUNT_EXISTS } from "@/lib/account-messages";
 import { hashCode, newCode, pepperAvailable } from "@/lib/admin-code";
 import { domainReceivesMail } from "@/lib/email-dns";
 import { canonicalEmail } from "@/lib/email-canon";
@@ -33,17 +33,21 @@ export async function beginEmailSignup(
   email: string,
   password: string,
   metadata: Record<string, string>,
-): Promise<{ ok: true; userId: string; decoy?: boolean } | Fail> {
+): Promise<{ ok: true; userId: string } | Fail> {
   if (!(await domainReceivesMail(email))) return { ok: false, error: "الدومين بتاع البريد ده مش بيستقبل رسايل. راجع البريد وجرب تاني." };
-  // An address that already has an account gets the same screen as a new one, so the form cannot be used to find out
-  // who is registered. The owner of the address is told by email instead.
-  const existing = async (): Promise<{ ok: true; userId: string; decoy: true }> => {
+  // Telling a visitor that an address has an account makes the form usable for guessing who is registered. So every
+  // "already exists" answer counts against a tight limit per visitor and per address, and the owner gets an email.
+  const existing = async (): Promise<Fail> => {
+    const byClient = await enforceClientLimit("signup-exists", 6, 60 * 60 * 1000);
+    if (!byClient.ok) return tooMany(byClient);
+    const byEmail = await enforceRateLimit("signup-exists-acct", canonicalEmail(email), 5, 60 * 60 * 1000);
+    if (!byEmail.ok) return tooMany(byEmail);
     const once = await enforceRateLimit("signup-existing-note", canonicalEmail(email), 1, 60 * 60 * 1000);
     if (once.ok && mailerConfigured()) {
       const mail = noticeMail("محاولة تسجيل ببريدك على Orderly", [["الحالة", "البريد ده عنده حساب بالفعل"]], "لو انت اللي حاولت، سجّل دخول أو استخدم \"نسيت كلمة السر\". لو مش انت، تجاهل الرسالة.");
-      await sendMail(email, mail.subject, mail.text, process.env, mail.html);
+      await sendMail(email, mail.subject, mail.text, process.env, mail.html).catch(() => false);
     }
-    return { ok: true, userId: randomUUID(), decoy: true };
+    return { ok: false, error: ACCOUNT_EXISTS };
   };
   const failure: Fail = { ok: false, error: "تعذر إنشاء الحساب، جرب تاني" };
   // A confirmed account owns the mailbox: refuse. Unconfirmed attempts for it are replaced by this one.

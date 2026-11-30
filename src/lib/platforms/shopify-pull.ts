@@ -114,7 +114,9 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
   let newest: string | null = null;
   let after: string | null = null;
   const query = FULL_QUERY;
-  for (let page = 0; page < 4; page++) {
+  // four pages of 50, plus up to two more only while a page is one single second, so a burst that shares one timestamp can still move forward
+  let maxPages = 4;
+  for (let page = 0; page < maxPages; page++) {
     let res: Response;
     try {
       res = await fetchImpl(`https://${host}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
@@ -173,6 +175,8 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
     const info = isObj(conn.pageInfo) ? conn.pageInfo : {};
     if (info.hasNextPage !== true || typeof info.endCursor !== "string") break;
     after = info.endCursor;
+    const stamps = conn.nodes.map((n) => (isObj(n) && typeof n.createdAt === "string" ? n.createdAt : ""));
+    if (page + 1 === maxPages && maxPages < 6 && stamps.length >= 50 && stamps[0] !== "" && stamps[0] === stamps[stamps.length - 1]) maxPages++;
   }
   return { ok: true, orders, skipped, newest };
 }

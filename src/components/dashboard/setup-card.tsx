@@ -124,7 +124,7 @@ export function SetupCard() {
         <div className="space-y-3">
           <h2 className="text-[15px] font-bold text-ink">متجرك</h2>
           <p className="text-[13px] text-ink-soft">راجع اسم المتجر ورابطه من صفحة المتجر، وبعدين كمّل.</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:px-2.5 sm:[&>*]:flex-none sm:[&>*]:px-3.5">
             <Link href="/dashboard/store" className="inline-flex h-9 items-center rounded-xl border border-slate-300 px-3.5 text-[13px] font-semibold text-ink hover:bg-slate-50">
               فتح صفحة المتجر
             </Link>
@@ -155,7 +155,7 @@ export function SetupCard() {
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:px-2.5 sm:[&>*]:flex-none sm:[&>*]:px-3.5">
             <Button size="sm" variant="ghost" onClick={() => save({ ...view, step: 1 })}>
               رجوع
             </Button>
@@ -208,7 +208,7 @@ export function SetupCard() {
               الربط التلقائي مع {chosen?.label} لسه مش متاح. سجّل الطلبات يدوي دلوقتي، وهنفعّل الربط لما يجهز.
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:px-2.5 sm:[&>*]:flex-none sm:[&>*]:px-3.5">
             <Button size="sm" variant="ghost" onClick={() => save({ ...view, step: 2 })}>
               رجوع
             </Button>
@@ -223,14 +223,17 @@ export function SetupCard() {
         <div className="space-y-3">
           <h2 className="text-[15px] font-bold text-ink">الشحن</h2>
           <p className="text-[13px] leading-6 text-ink-soft">حدد سعر الشحن من صفحة المتجر لو بتبيع أونلاين، أو اكتبه في كل طلب يدوي.</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:px-2.5 sm:[&>*]:flex-none sm:[&>*]:px-3.5">
             <Button size="sm" variant="ghost" onClick={() => save({ ...view, step: 3 })}>
               رجوع
             </Button>
-            <Link href="/dashboard/orders/new" className="inline-flex h-9 items-center rounded-xl border border-slate-300 px-3.5 text-[13px] font-semibold text-ink hover:bg-slate-50">
+            <Link href="/dashboard/orders/new" className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-300 px-3.5 text-[13px] font-semibold text-ink hover:bg-slate-50">
               تسجيل طلب يدوي
             </Link>
-            <Button size="sm" onClick={() => save({ ...view, done: true })} loading={pending}>
+            <Button size="sm" onClick={() => {
+                save({ ...view, done: true });
+                router.push("/dashboard");
+              }} loading={pending}>
               خلصت الإعداد
             </Button>
           </div>

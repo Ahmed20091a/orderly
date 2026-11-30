@@ -78,7 +78,7 @@ describe("service role review (every use is enumerated)", () => {
 describe("every server action is covered by a check", () => {
   const actionFiles = ["admin", "auth", "orders", "seller", "store", "gateways", "google", "sources"].map((n) => `src/app/actions/${n}.ts`);
   it("each exported action authenticates, validates, or is a public entry point on the allowlist", () => {
-    const publicEntryPoints = new Set(["signUpAction", "signInAction", "requestPasswordResetAction", "startGoogleAction", "resetPasswordWithCodeAction", "getPublicOrderAction", "claimAdminAction", "getPlatformSettingsAction", "signOutAction", "getSessionAction", "isAdminAction", "getPublicStoreAction", "submitStoreOrderAction", "signUpCustomerAction", "quoteStoreOrderAction", "captureLeadAction", "listOpenStoresAction", "listOpenProductsAction", "verifySignupCodeAction", "resendSignupCodeAction"]);
+    const publicEntryPoints = new Set(["signUpAction", "signInAction", "requestPasswordResetAction", "startGoogleAction", "verifyResetCodeAction", "setNewPasswordAction", "getPublicOrderAction", "claimAdminAction", "getPlatformSettingsAction", "signOutAction", "getSessionAction", "isAdminAction", "getPublicStoreAction", "submitStoreOrderAction", "signUpCustomerAction", "quoteStoreOrderAction", "captureLeadAction", "listOpenStoresAction", "listOpenProductsAction", "verifySignupCodeAction", "resendSignupCodeAction"]);
     for (const file of actionFiles) {
       const text = read(file);
       const parts = text.split(/export async function /).slice(1);

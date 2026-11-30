@@ -17,6 +17,7 @@ import {
   ShoppingCart,
   TrendingUp,
   CreditCard,
+  ListChecks,
 } from "lucide-react";
 import { Logo } from "@/components/site/navbar";
 import { ThemeToggle } from "@/components/site/theme-toggle";
@@ -31,6 +32,7 @@ const nav = [
   { href: "/dashboard/orders", label: "الطلبات", icon: ClipboardList },
     { href: "/dashboard/store", label: "المتجر والمنتجات", icon: Store },
   { href: "/dashboard/offers", label: "الشحن والعروض", icon: Tag },
+  { href: "/dashboard/setup", label: "إعداد المتجر", icon: ListChecks },
   { href: "/dashboard/connections", label: "ربط المتجر", icon: Link2 },
   { href: "/dashboard/gateways", label: "بوابات الدفع", icon: CreditCard },
   { href: "/dashboard/leads", label: "سلات متروكة", icon: ShoppingCart },

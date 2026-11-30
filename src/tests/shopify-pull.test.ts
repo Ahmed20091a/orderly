@@ -114,4 +114,18 @@ describe("shopify pull", () => {
     expect(r2.ok).toBe(false);
     expect(n).toBe(2);
   });
+
+  it("a store that hides customer data gets reason pii and nothing is imported; a store that denies even the light query gets auth", async () => {
+    const deniedBody = JSON.stringify({ errors: [{ extensions: { code: "ACCESS_DENIED" } }], data: null });
+    const clean = () => reply([node()]);
+    let n = 0;
+    const pii = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), (async () => (n++ === 0 ? new Response(deniedBody) : clean())) as unknown as typeof fetch);
+    expect(pii).toEqual({ ok: false, reason: "pii" });
+    let m = 0;
+    const auth = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), (async () => (m++ < 2 ? new Response(deniedBody) : clean())) as unknown as typeof fetch);
+    expect(auth).toEqual({ ok: false, reason: "auth" });
+    // an error that is not a permission error is a plain error
+    const other = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), (async () => new Response(JSON.stringify({ errors: [{ extensions: { code: "THROTTLED" } }] }))) as unknown as typeof fetch);
+    expect(other).toEqual({ ok: false, reason: "error" });
+  });
 });
