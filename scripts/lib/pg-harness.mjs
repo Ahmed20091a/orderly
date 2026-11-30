@@ -53,6 +53,7 @@ const MIGRATIONS = [
   "0037_least_privilege_fingerprint.sql",
   "0038_null_pricing_policy.sql",
   "0039_default_privileges.sql",
+  "0040_admin_signin_audit.sql",
 ];
 
 const migrationSql = (name) =>

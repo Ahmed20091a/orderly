@@ -13,6 +13,7 @@ const oneOf = (...values: string[]): Rule => (v) => typeof v === "string" && val
 
 export const AUDIT_ALLOWLIST: Record<string, { targetTypes: string[]; keys: Record<string, Rule> }> = {
   "admin.bootstrap": { targetTypes: ["admin"], keys: { method: oneOf("bootstrap_token") } },
+  "admin.signed_in": { targetTypes: ["admin"], keys: { method: oneOf("email_code") } },
   "settings.updated": {
     targetTypes: ["platform_settings"],
     keys: { freePlanMonthlyOrders: isInt(FREE_PLAN_MIN, FREE_PLAN_MAX), maintenanceMode: isBool },

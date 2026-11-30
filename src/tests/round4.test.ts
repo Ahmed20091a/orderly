@@ -103,7 +103,7 @@ describe("source guards for the mode policy", () => {
 });
 
 describe("audit details: empty object rejected (TypeScript)", () => {
-  const actions = ["admin.bootstrap", "settings.updated", "seller.status_changed", "audit.purged"];
+  const actions = ["admin.bootstrap", "admin.signed_in", "settings.updated", "seller.status_changed", "audit.purged"];
   it("{} is rejected for every action", () => {
     for (const a of actions) expect(isAllowedAuditEntry(a, {})).toBe(false);
   });
@@ -122,6 +122,9 @@ describe("audit details: empty object rejected (TypeScript)", () => {
   it("SQL migration 0006 rejects an empty object and keeps the action list", () => {
     const sql = readFileSync("supabase/migrations/0006_round4_audit_nonempty.sql", "utf8");
     expect(sql).toMatch(/new\.details = '\{\}'::jsonb/);
-    for (const a of actions) expect(sql).toContain(`'${a}'`);
+    for (const a of actions.filter((x) => x !== "admin.signed_in")) expect(sql).toContain(`'${a}'`);
+    const latest = readFileSync("supabase/migrations/0040_admin_signin_audit.sql", "utf8");
+    expect(latest).toMatch(/new\.details = '\{\}'::jsonb/);
+    for (const a of actions) expect(latest).toContain(`'${a}'`);
   });
 });

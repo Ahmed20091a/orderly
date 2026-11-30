@@ -157,7 +157,7 @@ describe("audit log allowlist (TypeScript mirror)", () => {
     }
   });
   it("SQL trigger lists exactly the same actions as the TypeScript allowlist", () => {
-    const sql = readFileSync("supabase/migrations/0005_round3_hardening.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/0040_admin_signin_audit.sql", "utf8");
     const m = sql.match(/new\.action not in \(([^)]*)\)/)!;
     const sqlActions = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
     expect(sqlActions).toEqual(Object.keys(AUDIT_ALLOWLIST).sort());

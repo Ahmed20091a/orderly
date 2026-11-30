@@ -27,6 +27,12 @@ suite.check("a second code right away is refused", (await call("select public.ad
 suite.check("wrong code is refused", (await call("select public.admin_verify_email_code($1) r", [h("bad")])).r === "wrong");
 suite.check("still unverified after a wrong code", (await call("select public.admin_access() a")).a.aal === "aal1");
 suite.check("correct code is accepted", (await call("select public.admin_verify_email_code($1) r", [h("code1")])).r === "ok");
+{
+  const n = (await o.query("select count(*)::int n from public.audit_log where action = 'admin.signed_in' and actor_id = $1", [IDS.A])).rows[0].n;
+  suite.check("a verified code writes exactly one admin.signed_in audit row", n === 1, `rows=${n}`);
+  const w = (await o.query("select count(*)::int n from public.audit_log where action = 'admin.signed_in'")).rows[0].n;
+  suite.check("a wrong code writes no sign-in row", w === 1, `rows=${w}`);
+}
 suite.check("session is verified, method email", (await call("select public.admin_access() a")).a.method === "email");
 e = await expectError(c, "select public.assert_admin_aal2()");
 suite.check("admin actions now allowed", e === null, e ?? "");
