@@ -94,7 +94,7 @@ export default function CustomerLoginPage() {
         </div>
         <ResetNotice />
         <FieldError>{error}</FieldError>
-        {error.startsWith("مفيش حساب") ? (
+        {error.startsWith("البريد الإلكتروني أو كلمة السر") ? (
           <p className="mt-1 text-[12.5px]">
             <Link href="/account/register" className="font-semibold text-brand-700 hover:underline">
               أنشئ حساب عميل جديد

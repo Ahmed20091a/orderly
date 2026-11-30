@@ -162,7 +162,8 @@ export const productSchema = z.object({
   price: z
     .number({ message: "السعر غير صالح" })
     .min(0, "السعر غير صالح")
-    .max(MAX_ITEM_PRICE, "السعر كبير جدًا"),
+    .max(MAX_ITEM_PRICE, "السعر كبير جدًا")
+    .refine((value) => toCents(value) !== null, "السعر بحد أقصى رقمين بعد العلامة العشرية"),
   cost: z.number().min(0, "التكلفة غير صالحة").max(MAX_ITEM_PRICE, "التكلفة كبيرة جدًا").optional(),
   active: z.boolean(),
 });
@@ -179,7 +180,12 @@ export const storeSettingsSchema = z.object({
   open: z.boolean(),
 });
 
-export const storeSlugSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, "رابط المتجر غير صالح");
+export const storeSlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, "رابط المتجر غير صالح")
+  .refine((value) => !RESERVED_SLUGS.includes(value), "رابط المتجر غير صالح");
 
 export const storeOrderSchema = z.object({
   customerName: z.string().trim().min(2, "الاسم مطلوب").max(80, "الاسم طويل"),

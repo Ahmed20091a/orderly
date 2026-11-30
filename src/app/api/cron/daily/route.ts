@@ -29,10 +29,15 @@ export async function GET(request: Request) {
   const purgeFailed = Boolean(purgeA.error || purgeB.error);
   // daily pull for stores connected with an API key; one failing store never stops the others
   const due = await serviceRpc("list_due_platform_pulls", {});
+  const pulls = { attempted: 0, ok: 0, failed: 0 };
   for (const row of ((due.data ?? []) as { seller_id: string; platform: string }[]).slice(0, 50)) {
-    if (row.platform === "shopify") await syncShopify(row.seller_id).catch(() => null);
+    if (row.platform !== "shopify") continue;
+    pulls.attempted++;
+    const r = await syncShopify(row.seller_id).catch(() => null);
+    if (r && r.status === "ok") pulls.ok++;
+    else pulls.failed++;
   }
   const mail = digestMail(data as never);
   const sent = await sendMail(to, "ملخص Orderly اليومي", mail.text, process.env, mail.html);
-  return NextResponse.json({ ok: sent, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok" }, { status: sent ? 200 : 502 });
+  return NextResponse.json({ ok: sent, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok", pulls }, { status: sent ? 200 : 502 });
 }

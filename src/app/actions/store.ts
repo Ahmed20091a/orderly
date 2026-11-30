@@ -196,7 +196,7 @@ export async function signUpCustomerAction(input: unknown): Promise<Result<Sessi
   // The profile fields are read by the handle_new_user trigger, which creates the customers row.
   const started = await beginEmailSignup(email, password, { account_type: "customer", name, phone });
   if (!started.ok) return { ok: false, error: started.error };
-  await notifyOwnerSignup(null).catch(() => undefined);
+  if (!started.decoy) await notifyOwnerSignup(null).catch(() => undefined);
   return {
     ok: true,
     data: { userId: started.userId, email, storeName: "", isAdmin: false, isCustomer: true, pendingConfirmation: true, codeSent: true },
@@ -284,7 +284,7 @@ export async function saveProductAction(input: unknown): Promise<Result<Product>
 
   const { id, name, price, active } = parsed.data;
   const query = id
-    ? supabase.from("products").update({ name, price, active }).eq("id", id).select().single()
+    ? supabase.from("products").update({ name, price, active }).eq("id", id).eq("seller_id", user.id).select().single()
     : supabase.from("products").insert({ seller_id: user.id, name, price, active }).select().single();
   const { data, error } = await query;
   if (error || !data) return { ok: false, error: translateStoreError(error?.message ?? "") };
@@ -300,7 +300,7 @@ export async function deleteProductAction(id: string): Promise<Result<null>> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
-  const { error } = await supabase.from("products").delete().eq("id", id);
+  const { error } = await supabase.from("products").delete().eq("id", id).eq("seller_id", user.id);
   if (error) return { ok: false, error: translateStoreError(error.message) };
   revalidatePath("/dashboard/products");
   return { ok: true, data: null };
@@ -378,7 +378,11 @@ export async function saveStoreConfigAction(input: StoreConfig): Promise<Result<
   if (updated.error) return { ok: false, error: translateStoreError(updated.error.message) };
   if (!updated.data || updated.data.length === 0) {
     const inserted = await supabase.from("store_configs").insert({ seller_id: user.id, config: clean as unknown as Json });
-    if (inserted.error) return { ok: false, error: translateStoreError(inserted.error.message) };
+    if (inserted.error) {
+      // two saves at once for a seller with no row: the second one lost the insert, so it updates instead
+      const retry = await supabase.from("store_configs").update({ config: clean as unknown as Json }).eq("seller_id", user.id).select("seller_id");
+      if (retry.error || !retry.data || retry.data.length === 0) return { ok: false, error: translateStoreError(inserted.error.message) };
+    }
   }
   return { ok: true, data: clean };
 }

@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { enforceRateLimit, tooMany } from "@/lib/rate-limit";
 import { hashCode, newCode, pepperAvailable } from "@/lib/admin-code";
 import { domainReceivesMail } from "@/lib/email-dns";
 import { canonicalEmail } from "@/lib/email-canon";
-import { codeMail } from "@/lib/email-templates";
+import { codeMail, noticeMail } from "@/lib/email-templates";
 import { mailerConfigured, sendMail } from "@/lib/mailer";
 import { serviceRpc } from "@/lib/supabase/server";
 import { createPendingUser, updateUser } from "@/lib/supabase/admin-user";
@@ -32,14 +33,25 @@ export async function beginEmailSignup(
   email: string,
   password: string,
   metadata: Record<string, string>,
-): Promise<{ ok: true; userId: string } | Fail> {
+): Promise<{ ok: true; userId: string; decoy?: boolean } | Fail> {
   if (!(await domainReceivesMail(email))) return { ok: false, error: "الدومين بتاع البريد ده مش بيستقبل رسايل. راجع البريد وجرب تاني." };
-  const taken: Fail = { ok: false, error: "البريد الإلكتروني ده مستخدم بالفعل في حساب تاني. سجّل دخول أو استخدم بريد مختلف." };
+  // An address that already has an account gets the same screen as a new one, so the form cannot be used to find out
+  // who is registered. The owner of the address is told by email instead.
+  const existing = async (): Promise<{ ok: true; userId: string; decoy: true }> => {
+    const once = await enforceRateLimit("signup-existing-note", canonicalEmail(email), 1, 60 * 60 * 1000);
+    if (once.ok && mailerConfigured()) {
+      const mail = noticeMail("محاولة تسجيل ببريدك على Orderly", [["الحالة", "البريد ده عنده حساب بالفعل"]], "لو انت اللي حاولت، سجّل دخول أو استخدم \"نسيت كلمة السر\". لو مش انت، تجاهل الرسالة.");
+      await sendMail(email, mail.subject, mail.text, process.env, mail.html);
+    }
+    return { ok: true, userId: randomUUID(), decoy: true };
+  };
+  const failure: Fail = { ok: false, error: "تعذر إنشاء الحساب، جرب تاني" };
   // A confirmed account owns the mailbox: refuse. Unconfirmed attempts for it are replaced by this one.
   const prepared = await serviceRpc("prepare_signup_email", { p_email: email });
-  if (prepared.error || prepared.data === "taken") return prepared.data === "taken" ? taken : { ok: false, error: "تعذر إنشاء الحساب، جرب تاني" };
+  if (prepared.error) return failure;
+  if (prepared.data === "taken") return existing();
   const created = await createPendingUser(email, password, metadata);
-  if (!created.ok) return created.exists ? taken : { ok: false, error: "تعذر إنشاء الحساب، جرب تاني" };
+  if (!created.ok) return created.exists ? existing() : failure;
   const userId = created.id;
   const sent = await sendSignupCode(userId, email);
   if (!sent.ok) return sent;

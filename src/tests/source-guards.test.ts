@@ -30,7 +30,6 @@ describe("service role review (every use is enumerated)", () => {
     const names = callers.flatMap((f) => [...read(f).matchAll(/serviceRpc\(\s*"([a-z_]+)"/g)].map((m) => `${f}:${m[1]}`));
     expect(names.sort()).toEqual([
       "src/app/actions/admin.ts:claim_first_admin",
-              "src/app/actions/auth.ts:account_exists_by_email",
       "src/app/actions/auth.ts:unconfirmed_user_by_email",
       "src/app/actions/google.ts:complete_google_profile",
   "src/app/actions/orders.ts:get_public_order",

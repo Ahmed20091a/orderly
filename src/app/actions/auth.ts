@@ -26,8 +26,6 @@ function firstIssue(error: { issues: { message: string }[] }) {
   return error.issues[0]?.message ?? "بيانات غير صالحة";
 }
 
-const NO_ACCOUNT = "مفيش حساب بالبريد ده.";
-
 function translate(message: string) {
   const text = message.toLowerCase();
   if (text.includes("invalid login credentials")) return "البريد الإلكتروني أو كلمة السر غير صحيحة";
@@ -74,7 +72,7 @@ export async function signUpAction(input: unknown): Promise<Result<Session>> {
   // The profile fields are read by the handle_new_user trigger, which creates the seller row.
   const started = await beginEmailSignup(email, password, { store_name: storeName, owner_name: ownerName, phone });
   if (!started.ok) return { ok: false, error: started.error };
-  await notifyOwnerSignup(storeName).catch(() => undefined);
+  if (!started.decoy) await notifyOwnerSignup(storeName).catch(() => undefined);
   return {
     ok: true,
     data: { userId: started.userId, email, storeName, isAdmin: false, pendingConfirmation: true, codeSent: true },
@@ -125,16 +123,7 @@ export async function signInAction(email: string, password: string, audience?: s
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error || !data.user) {
-    // Only a plain wrong-credentials answer is refined, and only inside a tight per-client budget,
-    // so the page cannot be used to test lists of addresses.
-    if ((error?.message ?? "").toLowerCase().includes("invalid login credentials")) {
-      const probe = await enforceClientLimit("signin-probe", 5, 15 * 60 * 1000);
-      const probeAcct = await enforceRateLimit("signin-probe-acct", canonicalEmail(parsed.data.email), 3, 15 * 60 * 1000);
-      if (probe.ok && probeAcct.ok) {
-        const known = await serviceRpc("account_exists_by_email", { p_email: parsed.data.email });
-        if (known.data === false) return { ok: false, error: NO_ACCOUNT };
-      }
-    }
+    // One answer for a wrong password and for an address with no account, so the form cannot be used to list accounts.
     return { ok: false, error: translate(error?.message ?? "") };
   }
 

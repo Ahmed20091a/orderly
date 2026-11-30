@@ -107,7 +107,9 @@ export function sanitizeConfig(input: Partial<StoreConfig> | undefined | null): 
     const value = kind === "percent" ? Math.min(90, Math.max(1, Math.round(Number(raw.value) || 0))) : money(raw.value, 100000);
     if (value <= 0) continue;
     seen.add(code);
-    const expiresAt = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.expiresAt ?? "")) && !Number.isNaN(Date.parse(String(raw.expiresAt))) ? String(raw.expiresAt) : "";
+    const rawExpiry = String(raw.expiresAt ?? "").trim();
+    // empty = no expiry. A date that is written but is not a real calendar day fails closed (treated as already expired).
+    const expiresAt = rawExpiry === "" ? "" : couponExpiryInstant(rawExpiry) !== null ? rawExpiry : "1970-01-01";
     coupons.push({
       code,
       kind,
@@ -170,7 +172,7 @@ export function computeQuote(args: {
   if (code) {
     const coupon = config.coupons.find((x) => x.active && x.code === code);
     const until = coupon ? couponExpiryInstant(coupon.expiresAt) : null;
-    if (!coupon || (until && Date.now() > Date.parse(until))) couponState = "invalid";
+    if (!coupon || (coupon.expiresAt !== "" && (!until || Date.now() > Date.parse(until)))) couponState = "invalid";
     else if (subtotal - qtyDiscount < c(coupon.minSubtotal)) {
       couponState = "minimum";
       couponMinimum = coupon.minSubtotal;
