@@ -23,6 +23,7 @@ import { Logo } from "@/components/site/navbar";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/api";
+import { supportWhatsappLink } from "@/lib/support-link";
 import { IS_DEMO } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import type { Session } from "@/lib/types";
@@ -39,6 +40,26 @@ const nav = [
   { href: "/dashboard/profit", label: "الأرباح والتقارير", icon: TrendingUp },
   { href: "/dashboard/settings", label: "الإعدادات", icon: Settings },
 ];
+
+function SuspendedSupportLink() {
+  const api = useApi();
+  const [link, setLink] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    api.getPlatformSettings().then((s) => {
+      if (active) setLink(supportWhatsappLink(s.supportWhatsapp, "أهلاً Orderly، حساب متجري موقوف وعايز أعرف السبب."));
+    });
+    return () => {
+      active = false;
+    };
+  }, [api]);
+  if (!link) return null;
+  return (
+    <a href={link} target="_blank" rel="noopener noreferrer" className="mt-5 flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-200 text-[13.5px] font-bold text-ink hover:bg-slate-50">
+      كلّم الدعم على واتساب
+    </a>
+  );
+}
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const api = useApi();
@@ -83,7 +104,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <p className="mt-2 text-[13.5px] leading-7 text-ink-soft">
             حساب متجرك موقوف من إدارة Orderly، فمفيش بيانات أو طلبات متاحة دلوقتي. كلّم فريق الدعم على واتساب وهنساعدك ترجّعه.
           </p>
-          <Button className="mt-5 w-full" onClick={signOut}>
+          <SuspendedSupportLink />
+          <Button className="mt-3 w-full" onClick={signOut}>
             تسجيل الخروج
           </Button>
         </div>

@@ -42,6 +42,20 @@ await probe("suspended: reactivate itself", "update sellers set status='active' 
 await owner("update sellers set status='active' where id=$1", [A]);
 await as();
 await probe("reactivated: read orders", "select 1 from orders", [], 1);
+// migration 0041 post-check, live: each merchant function exists once and carries the guard
+{
+  const names = ["set_store", "request_platform", "remove_platform_connection", "review_order", "save_source_step", "list_platform_connections", "list_platform_pull"];
+  await c.query("reset role");
+  const { rows } = await c.query("select p.proname, count(*)::int n, count(*) filter (where pg_get_functiondef(p.oid) like '%seller_is_suspended%')::int g from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname = any($1) group by 1", [names]);
+  out("live: all 7 merchant functions exist once with the suspended guard", rows.length === 7 && rows.every((r) => r.n === 1 && r.g === 1), JSON.stringify(rows.map((r) => r.proname + ":" + r.n + "/" + r.g)));
+  // migration 0042 live: NULL or non-UUID audit targets are refused
+  for (const [label, id] of [["NULL admin target_id", null], ["36 dashes", "-".repeat(36)]]) {
+    await c.query("savepoint au");
+    try { await c.query("insert into audit_log(action, actor_id, target_type, target_id, details) values ('admin.signed_in',$1,'admin',$2,'{\"method\":\"email_code\"}'::jsonb)", [A, id]); out("live audit: " + label + " refused", false, "accepted"); }
+    catch (e) { out("live audit: " + label + " refused", e.message.includes("audit_target_rejected"), e.message.slice(0, 40)); }
+    await c.query("rollback to savepoint au");
+  }
+}
 await c.query("reset role");
 await c.query("rollback");
 console.log(failed ? `\n${failed} FAILED` : "\nall live suspended checks passed (rolled back, nothing kept)");

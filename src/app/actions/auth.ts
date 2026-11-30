@@ -128,11 +128,16 @@ export async function signInAction(email: string, password: string, audience?: s
     return { ok: false, error: translate(error?.message ?? "") };
   }
 
-  const { data: seller } = await supabase
+  const { data: seller, error: sellerError } = await supabase
     .from("sellers")
     .select("store_name, status")
     .eq("id", data.user.id)
     .maybeSingle();
+  // If the status cannot be read, nobody is let in: a failed lookup must never look like "not suspended".
+  if (sellerError) {
+    await supabase.auth.signOut();
+    return { ok: false, error: "تعذر التحقق من حالة الحساب، جرب تاني بعد شوية" };
+  }
 
   const isAdmin = (await readAccess(supabase)).admin;
   const isCustomer = !seller && (await isCustomerUser(supabase, data.user.id));
@@ -220,11 +225,12 @@ export async function getSessionAction(): Promise<Session | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data: seller } = await supabase
+  const { data: seller, error: sellerError } = await supabase
     .from("sellers")
     .select("store_name, status")
     .eq("id", user.id)
     .maybeSingle();
+  if (sellerError) return null;
 
   const isAdmin = (await readAccess(supabase)).admin;
   const isCustomer = !seller && (await isCustomerUser(supabase, user.id));

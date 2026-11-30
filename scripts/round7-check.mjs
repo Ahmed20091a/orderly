@@ -20,10 +20,12 @@ for (const theme of ["dark", "light"]) {
   const p = await ctxPage(theme);
   await sellerLogin(p);
   await p.goto(BASE + "/dashboard/gateways"); await p.waitForSelector("text=بوابات الدفع");
-  if (theme === "dark") {
+  if (theme === "dark" && process.env.SKIP_SEAL) console.log("SKIP | gateway save needs the real server-side sealing route (Supabase session); covered by live and PostgreSQL suites");
+  if (theme === "dark" && !process.env.SKIP_SEAL) {
     await p.locator("#paymob-publicKey").fill("egy_pk_test_abcdefghij");
     await p.locator("#paymob-integrationId").fill("123456");
     await p.locator("#paymob-secretKey").fill(SECRET);
+    await p.locator("#paymob-hmacSecret").fill("ABCDEFGH12345678abcdefgh");
     await p.getByRole("button", { name: "حفظ البيانات" }).first().click();
     await p.waitForSelector("text=المفاتيح محفوظة");
     ok("paymob saved", true);
