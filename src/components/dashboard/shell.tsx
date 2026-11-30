@@ -75,6 +75,22 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (session?.suspended) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-sand-50 px-4">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 text-center">
+          <h1 className="text-lg font-extrabold text-ink">الحساب موقوف</h1>
+          <p className="mt-2 text-[13.5px] leading-7 text-ink-soft">
+            حساب متجرك موقوف من إدارة Orderly، فمفيش بيانات أو طلبات متاحة دلوقتي. كلّم فريق الدعم على واتساب وهنساعدك ترجّعه.
+          </p>
+          <Button className="mt-5 w-full" onClick={signOut}>
+            تسجيل الخروج
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-sand-50">
       <div className="mx-auto flex w-full max-w-7xl">

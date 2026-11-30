@@ -47,9 +47,15 @@ const bad = await rows(`select table_name, grantee, privilege_type from informat
 check("no TRUNCATE, TRIGGER, REFERENCES or MAINTAIN for anon, signed-in users or PUBLIC", bad.length === 0, JSON.stringify(bad.slice(0, 5)));
 
 // 7. policies on the tenant tables must bind the row to the caller
-const pol = await rows(`select tablename, cmd, qual, with_check from pg_policies where schemaname='public' and tablename in ('orders','order_items','products','seller_gateways','leads') and 'authenticated' = any(roles)`);
-const unbound = pol.filter((p) => !/auth\.uid\(\)/.test(`${p.qual ?? ""} ${p.with_check ?? ""}`)).map((p) => `${p.tablename}.${p.cmd}`);
+const pol = await rows(`select tablename, cmd, permissive, qual, with_check from pg_policies where schemaname='public' and tablename in ('orders','order_items','products','seller_gateways','leads') and 'authenticated' = any(roles)`);
+// permissive policies must bind the row to the caller; restrictive ones (the suspended-merchant freeze) may only narrow access
+const unbound = pol.filter((p) => p.permissive === 'PERMISSIVE').filter((p) => !/auth\.uid\(\)/.test(`${p.qual ?? ""} ${p.with_check ?? ""}`)).map((p) => `${p.tablename}.${p.cmd}`);
 check("every signed-in policy on orders, order_items, products, seller_gateways and leads is bound to auth.uid()", unbound.length === 0, unbound.join());
+// 8. the suspended-merchant freeze: every merchant-owned table has its restrictive policy, and it is really restrictive
+const frozen = await rows(`select tablename from pg_policies where schemaname='public' and policyname = tablename || '_active_only' and permissive = 'RESTRICTIVE' and cmd = 'ALL' and 'authenticated' = any(roles)`);
+const need = ["orders","order_items","products","seller_gateways","leads","store_configs","seller_sources","platform_requests","order_payments"];
+const missing = need.filter((t) => !frozen.some((f) => f.tablename === t));
+check("every merchant-owned table has the restrictive suspended-merchant policy", missing.length === 0, missing.join());
 console.log(failed ? `\n${failed} check(s) FAILED` : "\nall live checks passed");
 await c.end();
 process.exit(failed ? 1 : 0);

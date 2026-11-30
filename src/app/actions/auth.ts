@@ -130,12 +130,18 @@ export async function signInAction(email: string, password: string, audience?: s
 
   const { data: seller } = await supabase
     .from("sellers")
-    .select("store_name")
+    .select("store_name, status")
     .eq("id", data.user.id)
     .maybeSingle();
 
   const isAdmin = (await readAccess(supabase)).admin;
   const isCustomer = !seller && (await isCustomerUser(supabase, data.user.id));
+
+  // A suspended merchant is not let in at all (the database also blocks every read and write for it).
+  if (seller?.status === "suspended" && !isAdmin) {
+    await supabase.auth.signOut();
+    return { ok: false, error: "الحساب ده موقوف. كلّم فريق Orderly على واتساب عشان نرجّعه." };
+  }
 
   // Customer and merchant accounts are separate: each sign-in page admits only its own kind.
   // The mismatch is only revealed after the right password, then the session is dropped.
@@ -216,7 +222,7 @@ export async function getSessionAction(): Promise<Session | null> {
 
   const { data: seller } = await supabase
     .from("sellers")
-    .select("store_name")
+    .select("store_name, status")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -230,6 +236,7 @@ export async function getSessionAction(): Promise<Session | null> {
     storeName: seller?.store_name ?? "",
     isAdmin,
     ...(isCustomer ? { isCustomer: true } : {}),
+    ...(seller?.status === "suspended" && !isAdmin ? { suspended: true } : {}),
   };
 }
 

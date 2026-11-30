@@ -92,6 +92,8 @@ export interface Session {
   storeName: string;
   isAdmin: boolean;
   pendingConfirmation?: boolean;
+  /** The merchant account is suspended by the platform: nothing in the dashboard is available. */
+  suspended?: boolean;
   codeSent?: boolean;
   /** Preview build only: the confirmation link token, because no mail is sent. */
   confirmToken?: string;

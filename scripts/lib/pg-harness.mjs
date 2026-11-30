@@ -54,6 +54,7 @@ const MIGRATIONS = [
   "0038_null_pricing_policy.sql",
   "0039_default_privileges.sql",
   "0040_admin_signin_audit.sql",
+  "0041_suspended_freeze.sql",
 ];
 
 const migrationSql = (name) =>
