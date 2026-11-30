@@ -19,6 +19,7 @@
     "test:privacy": "node scripts/tracking-privacy-check.mjs",
     "test:one-profile": "node scripts/one-profile-check.mjs",
     "test:google-marker": "node scripts/google-marker-check.mjs",
+    "test:google-link-trigger": "node scripts/google-link-trigger-check.mjs",
     "test:signup": "node scripts/signup-trigger-check.mjs",
     "test:orders": "node scripts/orders-check.mjs",
     "test:round3": "node scripts/round3-check.mjs",

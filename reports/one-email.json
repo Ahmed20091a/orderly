@@ -1,0 +1,82 @@
+{
+  "suite": "one-email",
+  "total": 15,
+  "failed": 0,
+  "results": [
+    {
+      "title": "case and spaces are ignored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "gmail dots and +tag are ignored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "dots are kept on other providers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "outlook +tag is ignored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "an alias of a confirmed address cannot create a second account",
+      "ok": true,
+      "detail": "email_taken"
+    },
+    {
+      "title": "a customer signup cannot reuse a merchant's address",
+      "ok": true,
+      "detail": "email_taken"
+    },
+    {
+      "title": "prepare_signup_email says taken for confirmed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a user can keep an address when updating themselves",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "an unconfirmed attempt is replaced, with its seller row",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the replacement is created cleanly",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "concurrent duplicate is blocked by the trigger",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "parallel alias signups: exactly one is created",
+      "ok": true,
+      "detail": "won=1"
+    },
+    {
+      "title": "an email change onto another account's mailbox is refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "replace deletes only the unconfirmed row, never confirmed ones",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "mixed signup + email change + replace in parallel: never two rows, no deadlock (5 rounds)",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

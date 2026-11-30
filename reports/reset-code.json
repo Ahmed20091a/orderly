@@ -1,0 +1,152 @@
+{
+  "suite": "reset-code",
+  "total": 29,
+  "failed": 0,
+  "results": [
+    {
+      "title": "confirmed account is found by email, any letter case",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "unconfirmed account is not found",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "unknown email is not found",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "issue returns ok the first time",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a second code within 10 seconds is refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "wrong hash is bad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the earlier refused code did not replace the first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "five wrong guesses lock the code, even the right hash is then refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "after the wait a new code is issued and resets the attempts",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the old code no longer works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the right code works once",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "and is consumed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "an expired code is refused and removed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "revoke removes all sessions of that user only",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "anon cannot run public.confirmed_user_by_email('a@shop",
+      "ok": true,
+      "detail": "permission denied for function confirmed_user_by_email"
+    },
+    {
+      "title": "anon cannot run public.issue_reset_code('11111111-1111",
+      "ok": true,
+      "detail": "permission denied for function issue_reset_code"
+    },
+    {
+      "title": "anon cannot run public.check_reset_code('11111111-1111",
+      "ok": true,
+      "detail": "permission denied for function check_reset_code"
+    },
+    {
+      "title": "anon cannot run public.revoke_user_sessions('11111111-",
+      "ok": true,
+      "detail": "permission denied for function revoke_user_sessions"
+    },
+    {
+      "title": "anon cannot run * from public.password_reset_codes",
+      "ok": true,
+      "detail": "permission denied for table password_reset_codes"
+    },
+    {
+      "title": "authenticated cannot run public.confirmed_user_by_email('a@shop",
+      "ok": true,
+      "detail": "permission denied for function confirmed_user_by_email"
+    },
+    {
+      "title": "authenticated cannot run public.issue_reset_code('11111111-1111",
+      "ok": true,
+      "detail": "permission denied for function issue_reset_code"
+    },
+    {
+      "title": "authenticated cannot run public.check_reset_code('11111111-1111",
+      "ok": true,
+      "detail": "permission denied for function check_reset_code"
+    },
+    {
+      "title": "authenticated cannot run public.revoke_user_sessions('11111111-",
+      "ok": true,
+      "detail": "permission denied for function revoke_user_sessions"
+    },
+    {
+      "title": "authenticated cannot run * from public.password_reset_codes",
+      "ok": true,
+      "detail": "permission denied for table password_reset_codes"
+    },
+    {
+      "title": "8 parallel uses of the right code: exactly one succeeds",
+      "ok": true,
+      "detail": "[\"none\",\"none\",\"none\",\"none\",\"ok\",\"none\",\"none\",\"none\"]"
+    },
+    {
+      "title": "8 parallel wrong guesses: attempts never pass the cap of 5",
+      "ok": true,
+      "detail": "{\"used\":5,\"bad\":[\"bad\",\"locked\",\"bad\",\"bad\",\"bad\",\"bad\",\"locked\",\"locked\"]}"
+    },
+    {
+      "title": "after the parallel guesses the right code is still refused (locked)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "8 parallel resends: one issued, the rest in cooldown",
+      "ok": true,
+      "detail": "[\"ok\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\"]"
+    },
+    {
+      "title": "only one code row exists",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "suite": "concurrency",
+  "total": 21,
+  "failed": 0,
+  "database": "PostgreSQL 19.0, max_connections=100",
+  "results": [
+    {
+      "title": "limit 5: 20 concurrent inserts from 20 connections -> exactly 5 succeed (seller A)",
+      "ok": true,
+      "detail": "ok=5 rows=5"
+    },
+    {
+      "title": "limit 5: the other 15 fail with free_plan_limit_reached, no other error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "sellers do not block or consume each other's quota (seller B also gets exactly 5)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "negative control: WITHOUT the advisory lock the same test overshoots the limit (so the test can detect the race)",
+      "ok": true,
+      "detail": "ok=20 (limit 5)"
+    },
+    {
+      "title": "policy: 3 active orders fill a limit of 3",
+      "ok": true,
+      "detail": "free_plan_limit_reached"
+    },
+    {
+      "title": "policy: cancelled and returned orders free their slot",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "policy: re-opening a cancelled order when the month is full is refused",
+      "ok": true,
+      "detail": "free_plan_limit_reached"
+    },
+    {
+      "title": "policy: re-opening is allowed while there is room",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "race: 6 re-opens + 6 new inserts at once, limit 3 -> exactly 3 active orders",
+      "ok": true,
+      "detail": "ok=3 active=3"
+    },
+    {
+      "title": "race: all rejections are free_plan_limit_reached",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "3 instances x 10 connections, 30 simultaneous calls, limit 12 -> exactly 12 allowed",
+      "ok": true,
+      "detail": "allowed=12"
+    },
+    {
+      "title": "blocked calls report retry_after_seconds >= 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a second burst in the same window is fully blocked",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "separate operation key: same identity on another scope is not affected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "separate identity key: another identity on the same scope is not affected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "30 calls under a limit of 30 are all allowed (no off-by-one)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the 31st call is blocked (no off-by-one)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "window expiry resets the counter",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "one row per (scope, identity), not per call (5 distinct keys used)",
+      "ok": true,
+      "detail": "rows=5"
+    },
+    {
+      "title": "invalid scope or identity hash is rejected by the table checks",
+      "ok": true,
+      "detail": "new row for relation \"rate_limits\" violates check constraint \"rate_limits_scope_check\""
+    },
+    {
+      "title": "raw (unhashed) identities are rejected by the table check",
+      "ok": true,
+      "detail": "new row for relation \"rate_limits\" violates check constraint \"rate_limits_identity_hash_check\""
+    }
+  ]
+}
