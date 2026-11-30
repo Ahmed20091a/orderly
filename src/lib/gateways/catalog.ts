@@ -1,5 +1,7 @@
 export const GATEWAY_IDS = ["paymob", "kashier", "fawry"] as const;
 export type GatewayId = (typeof GATEWAY_IDS)[number];
+/** Gateways with a complete payment cycle (start, webhook, database). Only these are offered in the dashboard. */
+export const AVAILABLE_GATEWAY_IDS: readonly GatewayId[] = ["paymob"];
 export type GatewayMode = "test" | "live";
 
 export interface GatewayField {

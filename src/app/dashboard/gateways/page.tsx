@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Label, Select } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { useApi } from "@/lib/api";
-import { EMPTY_GATEWAY, GATEWAY_IDS, GATEWAYS, type GatewayId, type GatewayMode, type GatewayState } from "@/lib/gateways/catalog";
+import { AVAILABLE_GATEWAY_IDS, EMPTY_GATEWAY, GATEWAY_IDS, GATEWAYS, type GatewayId, type GatewayMode, type GatewayState } from "@/lib/gateways/catalog";
 
 type Drafts = Record<GatewayId, { mode: GatewayMode; values: Record<string, string> }>;
 
@@ -103,7 +103,7 @@ export default function GatewaysPage() {
         </p>
       </div>
 
-      {GATEWAY_IDS.map((id) => {
+      {AVAILABLE_GATEWAY_IDS.map((id) => {
         const info = GATEWAYS[id];
         const state = states[id];
         const draft = drafts[id];

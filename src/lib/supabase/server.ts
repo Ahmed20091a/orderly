@@ -66,8 +66,8 @@ export const serviceRpc: ServiceRpc = async (name, args) => {
 };
 
 
-/** Auth admin calls (create or confirm an account). Same key, same file as every other service use. */
-export async function authAdminFetch(path: string, init: { method: string; body: unknown }): Promise<Response | null> {
+/** Auth admin calls. Private on purpose: only the three operations below can reach the Admin API, each with a fixed path. */
+async function authAdminFetch(path: string, init: { method: "POST" | "PUT" | "DELETE"; body: unknown }): Promise<Response | null> {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key || !SUPABASE_URL) return null;
   return fetch(`${SUPABASE_URL}/auth/v1/admin/${path}`, {
@@ -75,4 +75,12 @@ export async function authAdminFetch(path: string, init: { method: string; body:
     headers: { apikey: key, Authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify(init.body),
   });
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const createAuthUser = (body: { email: string; password: string; email_confirm: boolean; user_metadata: Record<string, string> }) => authAdminFetch("users", { method: "POST", body });
+export const updateAuthUser = (id: string, body: { password?: string; email_confirm?: boolean }) => (UUID.test(id) ? authAdminFetch(`users/${id}`, { method: "PUT", body }) : Promise.resolve(null));
+export async function deleteAuthUser(id: string): Promise<boolean> {
+  if (!UUID.test(id)) return false;
+  const res = await authAdminFetch(`users/${id}`, { method: "DELETE", body: {} });
+  return Boolean(res?.ok);
 }

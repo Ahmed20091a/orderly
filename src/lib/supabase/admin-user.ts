@@ -1,4 +1,4 @@
-import { authAdminFetch } from "@/lib/supabase/server";
+import { createAuthUser, updateAuthUser } from "@/lib/supabase/server";
 
 /** Creates an account that is not confirmed yet. No mail is sent by this call. */
 export async function createPendingUser(
@@ -7,10 +7,7 @@ export async function createPendingUser(
   metadata: Record<string, string>,
 ): Promise<{ ok: true; id: string } | { ok: false; exists: boolean }> {
   try {
-    const response = await authAdminFetch("users", {
-      method: "POST",
-      body: { email, password, email_confirm: false, user_metadata: metadata },
-    });
+    const response = await createAuthUser({ email, password, email_confirm: false, user_metadata: metadata });
     if (!response) return { ok: false, exists: false };
     if (response.ok) {
       const body = (await response.json()) as { id?: string };
@@ -23,9 +20,8 @@ export async function createPendingUser(
 }
 
 export async function updateUser(id: string, patch: { password?: string; email_confirm?: boolean }): Promise<boolean> {
-  if (!/^[0-9a-f-]{36}$/.test(id)) return false;
   try {
-    const response = await authAdminFetch(`users/${id}`, { method: "PUT", body: patch });
+    const response = await updateAuthUser(id, patch);
     return Boolean(response?.ok);
   } catch {
     return false;

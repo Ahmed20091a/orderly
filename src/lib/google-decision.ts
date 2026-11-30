@@ -30,3 +30,11 @@ export function decideGoogle(f: GoogleFacts): GoogleOutcome {
   if (f.intent.mode === "login" && f.createdNow) return { kind: "refuse", reason: "no_account", cleanup: "delete_user" };
   return { kind: "choose" };
 }
+
+/**
+ * Google was just attached to an account that already existed and that account's email only became confirmed through this very login.
+ * That is the shape of an account somebody opened with this address before its owner did, so any password set on it is not the owner's.
+ */
+export function shouldRotatePassword(f: { linkedNow: boolean; confirmedNow: boolean }): boolean {
+  return f.linkedNow && f.confirmedNow;
+}

@@ -136,6 +136,29 @@ const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
   suite.check("seller who sets the switches cannot detach the customer account", e !== null || (await o.query("select customer_user_id from public.orders where id=$1", [row.id])).rows[0].customer_user_id === null, String(e));
   await c.query("reset all");
 }
+
+// ---- pack 4 review round
+{
+  await actAs(c, { role: "owner" });
+  const bad = (await o.query(`select p.proname from pg_proc p where p.pronamespace='public'::regnamespace and p.prosecdef and p.proname <> 'handle_new_user' and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) x where x like 'search_path=%pg_temp%')`)).rows.map((r) => r.proname);
+  suite.check("every SECURITY DEFINER function pins search_path with pg_temp last", bad.length === 0, bad.join(","));
+  await actAs(c, { role: "authenticated", sub: IDS.A });
+  let e = await expectError(c, "select public.review_order($1, null)", [IDS.A]);
+  suite.check("review_order with a null decision is refused as invalid", /invalid_decision/.test(e ?? ""), e ?? "ALLOWED");
+  await actAs(c, { role: "service_role" });
+  const shirt2 = (await o.query("select id from public.products where seller_id=$1 limit 1", [IDS.A])).rows[0]?.id;
+  if (shirt2) {
+    const cust2 = JSON.stringify({ name: "منى", phone: "01099990001", address: "شارع 2", notes: "" });
+    const l2 = JSON.stringify([{ product_id: shirt2, quantity: 1 }]);
+    e = await expectError(c, "select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,$3::uuid,null,null)", [cust2, l2, "00000000-0000-0000-0000-0000000000aa"]);
+    suite.check("an account id that is not a customer is refused by the order function", /invalid_request/.test(e ?? ""), e ?? "ALLOWED");
+    await o.query("insert into public.store_configs (seller_id, config) values ($1, '{\"defaultFee\":60,\"freeAbove\":0}'::jsonb) on conflict (seller_id) do update set config = excluded.config", [IDS.A]);
+    e = await expectError(c, "select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,$3::jsonb,null)", [cust2, l2, JSON.stringify({ governorate: "القاهرة", shipping: 0, discount: 0, payment: "cash" })]);
+    suite.check("shipping below the store's own fee is refused", /invalid_pricing/.test(e ?? ""), e ?? "ALLOWED");
+    const ok = await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null,$3::jsonb,null) r", [cust2, l2, JSON.stringify({ governorate: "القاهرة", shipping: 60, discount: 0, payment: "cash" })]).then((r) => r.rows[0].r, (x) => "ERR " + x.message);
+    suite.check("shipping equal to the store's fee is accepted", /^[0-9a-f]{48}$/.test(ok), ok);
+  }
+}
 await c.end();
 suite.finish();
 await stopServer();

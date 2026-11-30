@@ -12,7 +12,7 @@ import {
 import { enforceClientLimit, enforceRateLimit, tooMany } from "@/lib/rate-limit";
 import { beginEmailSignup } from "@/lib/signup-code";
 import { notifyOwnerSignup } from "@/lib/owner-notify";
-import { authAdminFetch, serviceRpc, supabaseServer } from "@/lib/supabase/server";
+import { deleteAuthUser, serviceRpc, supabaseServer } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
 import { computeQuote, couponExpiryInstant, sanitizeConfig, toPublicConfig, type StoreConfig, type Quote } from "@/lib/pricing";
 import type { AbandonedCheckout, CustomerOrder, Product, PublicStore, Result, Session, StoreSettings } from "@/lib/types";
@@ -485,8 +485,8 @@ export async function deleteCustomerAccountAction(confirmEmail: string): Promise
   if (!limited.ok) return tooMany(limited);
   const cleaned = await serviceRpc("anonymize_customer", { p_user: user.id });
   if (cleaned.error) return { ok: false, error: "تعذر حذف الحساب، جرب تاني" };
-  const removed = await authAdminFetch(`users/${user.id}`, { method: "DELETE", body: {} });
-  if (!removed || !removed.ok) return { ok: false, error: "تم مسح بياناتك من الطلبات لكن تعذر إغلاق الدخول، تواصل مع الدعم" };
+  const removed = await deleteAuthUser(user.id);
+  if (!removed) return { ok: false, error: "تم مسح بياناتك من الطلبات لكن تعذر إغلاق الدخول، تواصل مع الدعم" };
   await supabase.auth.signOut();
   revalidatePath("/");
   return { ok: true, data: null };

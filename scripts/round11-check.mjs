@@ -189,6 +189,8 @@ suite.check("transaction id over 64 chars is invalid", (await rec("x".repeat(65)
 suite.check("correct amount marks paid", (await rec("t-ok", cents, true)) === "paid" && (await pay()) === "paid");
 suite.check("same transaction replayed is a duplicate, no second row", (await rec("t-ok", cents, true)) === "duplicate" && Number((await o.query("select count(*) n from public.order_payments where provider_txn='t-ok'")).rows[0].n) === 1);
 suite.check("a late failed callback never downgrades a paid order", (await rec("t-late-fail", cents, false)) === "failed" && (await pay()) === "paid");
+suite.check("a second successful payment with another transaction id is kept as its own record, never a second 'paid'", (await rec("t-second", cents, true)) === "already_paid" && Number((await o.query("select count(*) n from public.order_payments where order_id=$1 and outcome='paid'", [gid])).rows[0].n) === 1 && Number((await o.query("select count(*) n from public.order_payments where provider_txn='t-second' and outcome='duplicate_paid'")).rows[0].n) === 1 && (await pay()) === "paid");
+suite.check("the same second payment replayed is a duplicate, no new row", (await rec("t-second", cents, true)) === "duplicate");
 // concurrent replay of the same transaction from 8 connections: exactly one paid row
 {
   const id2 = await pend(301);

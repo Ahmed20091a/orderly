@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { decideGoogle, type GoogleFacts } from "@/lib/google-decision";
+import { decideGoogle, shouldRotatePassword, type GoogleFacts } from "@/lib/google-decision";
 import { INTENT_MAX_AGE, readIntent, signIntent } from "@/lib/google-intent";
 
 const base: GoogleFacts = {
@@ -66,5 +66,14 @@ describe("google intent cookie", () => {
     process.env.ADMIN_CODE_PEPPER = "short";
     expect(readIntent(c)).toBeNull();
     process.env.ADMIN_CODE_PEPPER = old;
+  });
+});
+
+describe("password of an account that Google just confirmed", () => {
+  it("is replaced only when Google was linked to an older account and the address became confirmed in that same login", () => {
+    expect(shouldRotatePassword({ linkedNow: true, confirmedNow: true })).toBe(true);
+    expect(shouldRotatePassword({ linkedNow: true, confirmedNow: false })).toBe(false);
+    expect(shouldRotatePassword({ linkedNow: false, confirmedNow: true })).toBe(false);
+    expect(shouldRotatePassword({ linkedNow: false, confirmedNow: false })).toBe(false);
   });
 });

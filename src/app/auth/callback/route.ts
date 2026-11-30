@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { randomBytes } from "node:crypto";
 import { ROLE_COOKIE } from "@/lib/role-hint";
 import { INTENT_COOKIE, readIntent } from "@/lib/google-intent";
-import { decideGoogle } from "@/lib/google-decision";
+import { decideGoogle, shouldRotatePassword } from "@/lib/google-decision";
 import { enforceClientLimit } from "@/lib/rate-limit";
-import { authAdminFetch, serviceRpc, supabaseServer } from "@/lib/supabase/server";
+import { deleteAuthUser, serviceRpc, supabaseServer, updateAuthUser } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -55,10 +56,16 @@ export async function GET(req: NextRequest) {
   if (outcome.kind === "refuse") {
     if (outcome.cleanup === "unlink") await supabase.auth.unlinkIdentity(identity).catch(() => undefined);
     await supabase.auth.signOut();
-    if (outcome.cleanup === "delete_user") await authAdminFetch(`users/${user.id}`, { method: "DELETE", body: {} }).catch(() => null);
+    if (outcome.cleanup === "delete_user") await deleteAuthUser(user.id).catch(() => false);
     return back(`${page}?google=${outcome.reason}`, true);
   }
   if (state.error) return refuse("failed");
+  const confirmedNow = now - new Date(user.email_confirmed_at ?? 0).getTime() < FRESH_MS;
+  if (shouldRotatePassword({ linkedNow: identityFresh && !userFresh, confirmedNow })) {
+    // the address was confirmed by this Google login, so a password set earlier on that account came from whoever opened it first
+    const rotated = await updateAuthUser(user.id, { password: randomBytes(32).toString("hex") }).catch(() => null);
+    if (!rotated?.ok) return refuse("failed");
+  }
   if (outcome.kind === "choose") return back(`/auth/choose?t=${intent.type}`);
 
   const res = back(outcome.as === "customer" ? "/account/orders" : "/dashboard");

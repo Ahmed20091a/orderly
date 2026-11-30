@@ -13,13 +13,27 @@ export function normalizeShopHost(input: string): string | null {
   return HOST.test(v) ? v : null;
 }
 
-const QUERY = `query($q: String!, $after: String) {
+const FULL_QUERY = `query($q: String!, $after: String) {
   orders(first: 50, after: $after, query: $q, sortKey: CREATED_AT) {
     pageInfo { hasNextPage endCursor }
     nodes {
       legacyResourceId createdAt phone
       customer { firstName lastName phone }
       shippingAddress { name phone address1 address2 city province }
+      totalDiscountsSet { shopMoney { amount } }
+      shippingLine { originalPriceSet { shopMoney { amount } } }
+      lineItems(first: 50) { nodes { title quantity originalUnitPriceSet { shopMoney { amount } } } }
+    }
+  }
+}`;
+
+// Stores without access to customer data (no read_customers scope, or a plan that blocks it) refuse the fields above.
+// The same query without them still returns the orders, with the buyer details left empty.
+const LEAN_QUERY = `query($q: String!, $after: String) {
+  orders(first: 50, after: $after, query: $q, sortKey: CREATED_AT) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      legacyResourceId createdAt
       totalDiscountsSet { shopMoney { amount } }
       shippingLine { originalPriceSet { shopMoney { amount } } }
       lineItems(first: 50) { nodes { title quantity originalUnitPriceSet { shopMoney { amount } } } }
@@ -58,7 +72,7 @@ export function mapShopifyNode(node: unknown): ParsedOrder | null {
 
 export type PullResult =
   | { ok: true; orders: ParsedOrder[]; skipped: number; newest: string | null }
-  | { ok: false; reason: "auth" | "error" };
+  | { ok: false; reason: "auth" | "error" | "pii" };
 
 /** Reads orders created after `since`. At most 4 pages (200 orders) per run. No redirects, 10 s limit per call, 1 MB response cap. */
 export async function fetchShopifyOrders(host: string, token: string, since: Date, fetchImpl: typeof fetch = fetch): Promise<PullResult> {
@@ -67,6 +81,7 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
   let skipped = 0;
   let newest: string | null = null;
   let after: string | null = null;
+  const query = FULL_QUERY;
   for (let page = 0; page < 4; page++) {
     let res: Response;
     try {
@@ -75,7 +90,7 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
         headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
-        body: JSON.stringify({ query: QUERY, variables: { q: `created_at:>'${since.toISOString()}'`, after } }),
+        body: JSON.stringify({ query, variables: { q: `created_at:>'${since.toISOString()}'`, after } }),
       });
     } catch {
       return { ok: false, reason: "error" };
@@ -91,7 +106,24 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
       return { ok: false, reason: "error" };
     }
     if (!isObj(json)) return { ok: false, reason: "error" };
-    if (Array.isArray(json.errors) && json.errors.length > 0) return { ok: false, reason: "auth" };
+    if (Array.isArray(json.errors) && json.errors.length > 0) {
+      const denied = json.errors.every((e) => isObj(e) && isObj(e.extensions) && e.extensions.code === "ACCESS_DENIED");
+      if (!denied) return { ok: false, reason: "error" };
+      // Orders without a buyer phone cannot be fulfilled, so a store that hides customer data is reported, not half-imported.
+      if (query === FULL_QUERY) {
+        const probe = await fetchImpl(`https://${host}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
+          method: "POST",
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+          headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
+          body: JSON.stringify({ query: LEAN_QUERY, variables: { q: `created_at:>'${since.toISOString()}'`, after: null } }),
+        }).catch(() => null);
+        const body = probe && probe.ok ? ((await probe.json().catch(() => null)) as unknown) : null;
+        const clean = isObj(body) && isObj(body.data) && !(Array.isArray(body.errors) && body.errors.length > 0);
+        return { ok: false, reason: clean ? "pii" : "auth" };
+      }
+      return { ok: false, reason: "auth" };
+    }
     const conn = isObj(json.data) && isObj(json.data.orders) ? json.data.orders : null;
     if (!conn || !Array.isArray(conn.nodes)) return { ok: false, reason: "error" };
     for (const n of conn.nodes) {

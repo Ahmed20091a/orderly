@@ -49,6 +49,7 @@ const MIGRATIONS = [
   "0033_platform_pull.sql",
   "0034_signup_code_hour_cap.sql",
   "0035_due_pulls_order.sql",
+  "0036_review_round_pack4.sql",
 ];
 
 const migrationSql = (name) =>

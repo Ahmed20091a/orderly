@@ -3,7 +3,7 @@ import { serviceRpc } from "@/lib/supabase/server";
 import { fetchShopifyOrders } from "./shopify-pull";
 
 export interface SyncSummary {
-  status: "ok" | "auth" | "error" | "limit" | "missing";
+  status: "ok" | "auth" | "error" | "limit" | "missing" | "pii";
   created: number;
   duplicate: number;
   rejected: number;
@@ -23,7 +23,7 @@ export async function syncShopify(sellerId: string, fetchImpl: typeof fetch = fe
   const since = new Date(row.since);
   const pulled = await fetchShopifyOrders(row.host, secrets.token, since, fetchImpl);
   if (!pulled.ok) {
-    await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: pulled.reason, p_since: null });
+    await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: pulled.reason === "pii" ? "auth" : pulled.reason, p_since: null });
     return { ...out, status: pulled.reason };
   }
   let status: SyncSummary["status"] = "ok";

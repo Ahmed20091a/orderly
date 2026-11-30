@@ -49,6 +49,7 @@ export async function connectShopifyPullAction(input: unknown): Promise<Result<t
   if (!limited.ok) return tooMany(limited);
   if (!sealingAvailable()) return { ok: false, error: "الربط غير متاح دلوقتي" };
   const probe = await fetchShopifyOrders(host, parsed.data.token, new Date());
+  if (!probe.ok && probe.reason === "pii") return { ok: false, error: "المتجر مش بيسمح بقراءة بيانات العملاء، فالطلبات هتيجي من غير رقم تليفون. فعّل صلاحية read_customers وتأكد إن باقة المتجر بتسمح ببيانات العملاء" };
   if (!probe.ok) return { ok: false, error: probe.reason === "auth" ? "المفتاح مش مقبول من المتجر، اتأكد إنه بصلاحية قراءة الطلبات" : "تعذر الوصول للمتجر، جرب تاني" };
   const sealed = seal("platform-pull:shopify", { token: parsed.data.token });
   if (!sealed) return { ok: false, error: "الربط غير متاح دلوقتي" };
@@ -64,6 +65,7 @@ export async function syncNowAction(): Promise<Result<{ created: number; duplica
   if (!limited.ok) return tooMany(limited);
   const r = await syncShopify(user.id);
   if (r.status === "missing") return { ok: false, error: "اربط متجرك الأول" };
+  if (r.status === "pii") return { ok: false, error: "المتجر مش بيسمح بقراءة بيانات العملاء، فعّل صلاحية read_customers" };
   if (r.status === "auth") return { ok: false, error: "المتجر رفض المفتاح، اربطه من جديد" };
   if (r.status === "limit") return { ok: false, error: "وصلت للحد اليومي للطلبات المستوردة" };
   if (r.status === "error") return { ok: false, error: "تعذر التحديث، جرب تاني" };
