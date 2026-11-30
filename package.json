@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:rls": "node scripts/rls-check.mjs",
+    "test:suspended": "node scripts/suspended-check.mjs",
     "test:admin": "node scripts/admin-mfa-check.mjs",
     "test:concurrency": "node scripts/concurrency-check.mjs",
     "test:privacy": "node scripts/tracking-privacy-check.mjs",

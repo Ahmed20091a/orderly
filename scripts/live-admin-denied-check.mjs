@@ -21,7 +21,13 @@ const attempt = async (who, f) => {
     const statusOnly = f.proname === "admin_access" || f.proname === "admin_email_verified";
     if (statusOnly && /(admin":false|admin_email_verified":false)/.test(v)) verdict = "answers not-admin " + v;
     else { failed++; verdict = "ALLOWED " + v; }
-  } catch (e) { verdict = "refused: " + e.message.slice(0, 50); }
+  } catch (e) {
+    // strict: only a real denial counts (42501 permission denied, or the function's own forbidden / not_authenticated).
+    // Any other error (bad arguments, a crash) is not proof of a refusal and fails the check.
+    const denied = e.code === "42501" || (e.code === "P0001" && /^(forbidden|not_authenticated)$/.test(e.message));
+    if (denied) verdict = `refused (${e.code}): ` + e.message.slice(0, 40);
+    else { failed++; verdict = `ALLOWED-OR-BROKEN unexpected error ${e.code}: ` + e.message.slice(0, 50); }
+  }
   console.log(`${/ALLOWED|RETURNED ADMIN/.test(verdict) ? "FAIL" : "PASS"}  ${who.padEnd(14)} ${f.proname.padEnd(26)} ${verdict}`);
   await c.query("rollback to savepoint " + sp);
 };
