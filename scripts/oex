@@ -1,0 +1,416 @@
+#!/usr/bin/env node
+/* oex — Orderly Exchange
+ * إدارة تبادل الملفات بين المستودع و ChatGPT.
+ * الاستخدام: node scripts/oex <command> [args]
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { execFileSync } = require('child_process');
+
+function git(args, opts) {
+  return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...(opts || {}) }).trim();
+}
+function gitOk(args) { try { git(args); return true; } catch (e) { return false; } }
+function root() {
+  try { return git(['rev-parse', '--show-toplevel']); } catch (e) { return process.cwd(); }
+}
+const ROOT = root();
+const EX = path.join(ROOT, 'exchange');
+function sha256(buf) { return crypto.createHash('sha256').update(buf).digest('hex'); }
+function readJson(p, d) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return d; } }
+function writeJson(p, v) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(v, null, 2) + '\n'); }
+function die(msg, code) { console.error('خطأ: ' + msg); process.exit(code || 1); }
+function log(msg) { console.log(msg); }
+
+/* ---------- أسرار ---------- */
+const SECRET_PATTERNS = [
+  [/AKIA[0-9A-Z]{16}/, 'AWS access key'],
+  [/ASIA[0-9A-Z]{16}/, 'AWS temp key'],
+  [/gh[pousr]_[A-Za-z0-9]{20,}/, 'GitHub token'],
+  [/github_pat_[A-Za-z0-9_]{20,}/, 'GitHub fine-grained token'],
+  [/sk-[A-Za-z0-9]{20,}/, 'API key (sk-)'],
+  [/sk-proj-[A-Za-z0-9_-]{20,}/, 'OpenAI key'],
+  [/xox[baprs]-[A-Za-z0-9-]{10,}/, 'Slack token'],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'private key'],
+  [/eyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{8,}/, 'JWT'],
+  [/postgres(ql)?:\/\/[^\s'"]*:[^\s'"@]+@(?!127\.0\.0\.1|localhost|::1)/, 'DB URL with password'],
+  [/mysql:\/\/[^\s'"]*:[^\s'"@]+@(?!127\.0\.0\.1|localhost|::1)/, 'DB URL with password'],
+  [/(SUPABASE_SERVICE_ROLE_KEY|SERVICE_ROLE_KEY)\s*[:=]\s*['"][^'"]{20,}/, 'service role key'],
+  [/re_[A-Za-z0-9]{16,}/, 'Resend key'],
+  [/xkeysib-[a-f0-9]{20,}/, 'Brevo key'],
+];
+const BLOCKED_PATHS = [
+  /(^|\/)\.env(\.|$)/, /(^|\/)\.env$/, /\.pem$/, /\.key$/, /\.p12$/, /(^|\/)\.sealkey$/,
+  /(^|\/)\.vault(\/|$)/, /(^|\/)node_modules(\/|$)/, /(^|\/)\.vercel(\/|$)/, /(^|\/)\.git(\/|$)/,
+];
+function scanSecrets(text, where) {
+  const hits = [];
+  for (const [re, label] of SECRET_PATTERNS) {
+    const m = text.match(re);
+    if (m) hits.push({ where, label, sample: m[0].slice(0, 6) + '…' });
+  }
+  return hits;
+}
+function pathAllowed(p) {
+  if (/(^|\/)\.env\.example$/.test(p)) return true;
+  // .vercel/project.json holds only the non-secret project/org ids and is tracked on purpose
+  if (/(^|\/)\.vercel\/project\.json$/.test(p)) return true;
+  return !BLOCKED_PATHS.some((re) => re.test(p));
+}
+function safeRel(p) {
+  const n = path.normalize(p).replace(/^\.\//, '');
+  if (n.startsWith('..') || path.isAbsolute(n)) return null;
+  return n;
+}
+
+/* ---------- glob بسيط ---------- */
+function walk(dir, base) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    const rel = path.relative(base, full);
+    if (e.isDirectory()) {
+      if (/(^|\/)(node_modules|\.next|\.git|\.vercel|\.vault|coverage|dist|build)$/.test(rel)) continue;
+      out.push(...walk(full, base));
+    } else out.push(rel);
+  }
+  return out;
+}
+function expand(spec) {
+  if (!/[*?]/.test(spec)) return fs.existsSync(path.join(ROOT, spec)) ? [spec] : [];
+  const re = new RegExp('^' + spec.replace(/\./g, '\\.').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*').replace(/\?/g, '[^/]') + '$');
+  return walk(ROOT, ROOT).filter((f) => re.test(f));
+}
+
+/* ---------- التبادلات ---------- */
+function exchanges() {
+  if (!fs.existsSync(EX)) return [];
+  return fs.readdirSync(EX, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && /^CH-\d{3}/.test(d.name))
+    .map((d) => ({ dir: d.name, id: d.name.slice(0, 6), full: path.join(EX, d.name) }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+function resolveEx(arg) {
+  if (!arg) die('لازم رقم التبادل، مثال: CH-001');
+  const id = /^\d+$/.test(arg) ? 'CH-' + String(arg).padStart(3, '0') : arg.toUpperCase();
+  const found = exchanges().find((e) => e.id === id || e.dir.startsWith(id + '-'));
+  if (!found) die('مفيش تبادل بالرقم ' + id);
+  return found;
+}
+function slugify(topic) {
+  const s = topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  return s || 'exchange';
+}
+
+/* ---------- new ---------- */
+function cmdNew(topic, opts) {
+  if (!topic) die('اكتب موضوع التبادل');
+  const all = exchanges();
+  const next = all.length ? Math.max(...all.map((e) => parseInt(e.id.slice(3), 10))) + 1 : 1;
+  const id = 'CH-' + String(next).padStart(3, '0');
+  const dir = path.join(EX, id + '-' + slugify(topic));
+  fs.mkdirSync(path.join(dir, 'files'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'response'), { recursive: true });
+
+  const specs = (opts.files || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const picked = [];
+  for (const s of specs) {
+    const hits = expand(s);
+    if (!hits.length) log('تحذير: مفيش ملفات طابقت ' + s);
+    for (const h of hits) if (!picked.includes(h)) picked.push(h);
+  }
+  const files = [];
+  for (const rel of picked) {
+    if (!pathAllowed(rel)) die('مسار ممنوع: ' + rel);
+    const buf = fs.readFileSync(path.join(ROOT, rel));
+    const hits = scanSecrets(buf.toString('utf8'), rel);
+    if (hits.length) die('الملف ' + rel + ' فيه سر (' + hits[0].label + '). امسحه قبل الحزمة.');
+    fs.mkdirSync(path.dirname(path.join(dir, 'files', rel)), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, rel), path.join(dir, 'files', rel));
+    files.push({ path: rel, sha256: sha256(buf), bytes: buf.length, lines: buf.toString('utf8').split('\n').length });
+  }
+  let base = 'none';
+  try { base = git(['rev-parse', 'HEAD']); } catch (e) { base = 'none'; }
+
+  const briefPath = path.join(dir, 'brief.md');
+  const tmpl = fs.readFileSync(path.join(EX, 'TEMPLATE', 'brief.md'), 'utf8');
+  fs.writeFileSync(briefPath, tmpl.replace(/CH-xxx/g, id).replace('<الموضوع>', topic));
+
+  writeJson(path.join(dir, 'manifest.json'), {
+    id, topic, created_at: new Date().toISOString(), base_commit: base, files,
+  });
+  log('اتعمل تبادل ' + id + ' في exchange/' + path.basename(dir));
+  log('الملفات: ' + (files.length ? files.map((f) => f.path).join(', ') : 'مفيش — عدّل brief.md وحدد الملفات'));
+  log('التالي: عدّل brief.md، وبعدها: node scripts/oex pack ' + id);
+}
+
+/* ---------- pack ---------- */
+function cmdPack(arg) {
+  const ex = resolveEx(arg);
+  const m = readJson(path.join(ex.full, 'manifest.json'));
+  if (!m) die('مفيش manifest.json — التبادل مش متجهز صح');
+  if (!m.files.length) die('مفيش ملفات في التبادل. أضف ملفات بـ oex new --files أو استخدم add.');
+  const brief = fs.readFileSync(path.join(ex.full, 'brief.md'), 'utf8');
+  const rules = fs.existsSync(path.join(ROOT, 'docs/CHATGPT-PROMPT.md'))
+    ? fs.readFileSync(path.join(ROOT, 'docs/CHATGPT-PROMPT.md'), 'utf8') : '';
+  const projRules = fs.existsSync(path.join(ROOT, 'docs/PROJECT-RULES.md'))
+    ? fs.readFileSync(path.join(ROOT, 'docs/PROJECT-RULES.md'), 'utf8') : '';
+
+  const L = [];
+  L.push('# PACK ' + m.id + ' — ' + m.topic, '');
+  L.push('> الحزمة دي بتتبعت لـ ChatGPT كملف واحد. لو مش قادر يستقبل ملف، الصق نصها في الشات زي ما هو.', '');
+  L.push('## بيانات الحزمة', '');
+  L.push('- EXCHANGE: `' + m.id + '`');
+  L.push('- BASE: `' + m.base_commit + '`');
+  L.push('- عدد الملفات: ' + m.files.length);
+  L.push('- تاريخ التجهيز: ' + m.created_at, '');
+  const briefBody = brief.replace(/^#\s*CH-\d+.*$/m, '').replace(/^##\s*المطلوب\s*$/m, '').trim();
+  if (/<جملة واضحة|<حاجات ميعملهاش/.test(briefBody)) log('تحذير: brief.md لسه فيه مكان فاضي. اكتب المطلوب قبل ما تبعتها.');
+  L.push('## المطلوب', '', briefBody, '');
+  L.push('## الملفات والبصمات', '', '| الملف | سطور | SHA-256 |', '|---|---|---|');
+  for (const f of m.files) L.push('| `' + f.path + '` | ' + f.lines + ' | `' + f.sha256.slice(0, 16) + '` |');
+  L.push('');
+  if (rules) { L.push('---', '', '## تعليماتك', '', rules.replace(/^#\s.*$/m, '').trim(), ''); }
+  if (projRules) { L.push('---', '', '## قواعد المشروع', '', projRules.replace(/^#\s.*$/m, '').trim(), ''); }
+  L.push('---', '', '## الكود الحالي', '');
+  for (const f of m.files) {
+    const p = path.join(ex.full, 'files', f.path);
+    if (!fs.existsSync(p)) die('نسخة الملف مش موجودة: ' + f.path);
+    L.push('@@OEX FILE: ' + f.path + ' replace');
+    L.push(fs.readFileSync(p, 'utf8').replace(/\s+$/, ''));
+    L.push('@@OEX END FILE', '');
+  }
+  L.push('---', '', '## شكل الرد', '',
+    'رد واحد بس، بالشكل ده من غير أي كلام قبله أو بعده:', '',
+    '```', '<<<OEX-1', 'EXCHANGE: ' + m.id, 'BASE: ' + m.base_commit,
+    'SUMMARY: سطر أو اتنين', 'FILES:',
+    '@@OEX FILE: <مسار> replace', '<محتوى الملف كامل>', '@@OEX END FILE',
+    'NOTES: none', 'RISKS: none', 'OEX-1>>>', '```', '');
+  const out = path.join(ex.full, 'PACK.md');
+  fs.writeFileSync(out, L.join('\n'));
+  const lines = L.join('\n').split('\n').length;
+  log('اتجهزت الحزمة: exchange/' + ex.dir + '/PACK.md (' + lines + ' سطر)');
+  log('ابعتها لـ ChatGPT. الرد يرجع زي ما هو بـ: node scripts/oex apply ' + m.id + ' <ملف-الرد>');
+}
+
+/* ---------- apply ---------- */
+function parseOex(text) {
+  const start = text.indexOf('<<<OEX-1');
+  const end = text.indexOf('OEX-1>>>');
+  if (start === -1 || end === -1) return null;
+  const body = text.slice(start + 8, end);
+  const head = { exchange: null, base: null, summary: '', notes: '', risks: '', mode: 'files', files: [], deletes: [] };
+  const lines = body.split('\n');
+  let i = 0;
+  let cur = null;
+  let buf = [];
+  const flush = () => { if (cur) { cur.content = buf.join('\n').replace(/\s+$/, '') + '\n'; head.files.push(cur); } cur = null; buf = []; };
+  for (; i < lines.length; i++) {
+    const line = lines[i];
+    const f = line.match(/^@@OEX FILE:\s*(.+?)\s+(replace|new)\s*$/);
+    if (f) { flush(); cur = { path: f[1].trim(), op: f[2] }; continue; }
+    if (/^@@OEX END FILE\s*$/.test(line)) { flush(); continue; }
+    const d = line.match(/^@@OEX DELETE:\s*(.+?)\s*$/);
+    if (d) { flush(); head.deletes.push(d[1].trim()); continue; }
+    if (cur) { buf.push(line); continue; }
+    const kv = line.match(/^(EXCHANGE|BASE|SUMMARY|NOTES|RISKS|MODE):\s*(.*)$/);
+    if (kv) {
+      const k = kv[1].toLowerCase();
+      if (k === 'exchange') head.exchange = kv[2].trim();
+      else if (k === 'base') head.base = kv[2].trim();
+      else if (k === 'summary') head.summary = kv[2].trim();
+      else if (k === 'notes') head.notes = kv[2].trim();
+      else if (k === 'risks') head.risks = kv[2].trim();
+      else if (k === 'mode') head.mode = kv[2].trim();
+    }
+  }
+  flush();
+  return head;
+}
+
+function cmdApply(arg, replyPath, opts) {
+  const ex = resolveEx(arg);
+  const m = readJson(path.join(ex.full, 'manifest.json'));
+  if (!m) die('مفيش manifest.json');
+  if (!replyPath) die('لازم ملف الرد: node scripts/oex apply ' + m.id + ' <file>');
+  if (!fs.existsSync(replyPath)) die('ملف الرد مش موجود: ' + replyPath);
+  const raw = fs.readFileSync(replyPath, 'utf8');
+  const head = parseOex(raw);
+  const problems = [];
+  const mode = opts.mode || 'auto';
+  const isDiff = /^---\s+a\//m.test(raw) || /^diff --git /m.test(raw);
+
+  if (!head && !isDiff) die('الرد مش فيه بلوك OEX-1 ولا diff. ابعته زي ما رجع من ChatGPT.');
+
+  const touched = [];
+  if (head) {
+    if (head.exchange && head.exchange.toUpperCase() !== m.id) problems.push('رقم التبادل في الرد (' + head.exchange + ') مش ' + m.id);
+    if (head.base && m.base_commit !== 'none' && head.base !== m.base_commit) problems.push('BASE مختلف: الرد مبني على ' + head.base.slice(0, 8) + ' والحزمة على ' + m.base_commit.slice(0, 8));
+    const inPack = new Set(m.files.map((f) => f.path));
+    for (const f of head.files) {
+      const rel = safeRel(f.path);
+      if (!rel) { problems.push('مسار غلط: ' + f.path); continue; }
+      if (!pathAllowed(rel)) { problems.push('مسار ممنوع: ' + rel); continue; }
+      if (f.op === 'replace' && !inPack.has(rel)) { problems.push('ملف مش في الحزمة واتعدّل: ' + rel); continue; }
+      if (!f.content || !f.content.trim()) { problems.push('محتوى فاضي: ' + rel); continue; }
+      const s = scanSecrets(f.content, rel);
+      if (s.length) { problems.push('سر في ' + rel + ': ' + s[0].label); continue; }
+      // تعارض: بصمة الملف الحالي
+      const cur = path.join(ROOT, rel);
+      if (f.op === 'replace') {
+        const want = m.files.find((x) => x.path === rel).sha256;
+        const now = fs.existsSync(cur) ? sha256(fs.readFileSync(cur)) : null;
+        if (now && now !== want) problems.push('الملف اتغيّر بعد الحزمة: ' + rel + ' — محتاج تبادل جديد');
+      }
+      touched.push({ rel, op: f.op, content: f.content });
+    }
+    for (const d of head.deletes) {
+      const rel = safeRel(d);
+      if (!rel) { problems.push('مسار حذف غلط: ' + d); continue; }
+      if (!inPack.has(rel)) { problems.push('حذف ملف مش في الحزمة: ' + rel); continue; }
+    }
+  }
+
+  const respDir = path.join(ex.full, 'response');
+  fs.mkdirSync(respDir, { recursive: true });
+  const prevAttempts = fs.readdirSync(respDir).filter((f) => /^attempt-\d+\.md$/.test(f)).length;
+  const attemptName = 'attempt-' + String(prevAttempts + 1).padStart(2, '0') + '.md';
+  fs.writeFileSync(path.join(respDir, attemptName), raw);
+  fs.writeFileSync(path.join(respDir, 'raw-reply.md'), raw);
+
+  if (problems.length) {
+    const msg = ['# ' + m.id + ' — الرد مرفوض', '', 'الملف الخام محفوظ في `response/' + attemptName + '`.', '', '## المشاكل', '']
+      .concat(problems.map((p) => '- ' + p)).join('\n') + '\n';
+    fs.writeFileSync(path.join(ex.full, 'review.md'), msg);
+    console.error('اترفض:\n' + problems.map((p) => ' - ' + p).join('\n'));
+    console.error('التفاصيل في exchange/' + ex.dir + '/review.md');
+    process.exit(2);
+  }
+
+  const branch = 'chatgpt/' + m.id;
+  const prev = (() => { try { return git(['rev-parse', '--abbrev-ref', 'HEAD']); } catch (e) { return 'main'; } })();
+  const exRel = path.join('exchange', ex.dir);
+  const dirty = (() => { try { return git(['status', '--porcelain', '--', exRel]).length > 0; } catch (e) { return false; } })();
+  if (dirty) {
+    git(['add', '--', exRel]);
+    git(['commit', '-m', m.id + ': أرشيف الحزمة والرد']);
+    log('اتأرشف التبادل على ' + prev);
+  }
+  if (!gitOk(['rev-parse', '--verify', branch])) git(['checkout', '-b', branch]);
+  else git(['checkout', branch]);
+
+  if (head && head.mode === 'files') {
+    for (const t of touched) {
+      const dest = path.join(ROOT, t.rel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, t.content);
+    }
+    for (const d of head.deletes) {
+      const rel = safeRel(d);
+      if (rel && fs.existsSync(path.join(ROOT, rel))) fs.unlinkSync(path.join(ROOT, rel));
+    }
+    git(['add', '--'].concat(touched.map((t) => t.rel)).concat(head.deletes.map((d) => safeRel(d)).filter(Boolean)));
+  } else {
+    const diffFile = path.join(ex.full, 'response', 'reply.patch');
+    fs.writeFileSync(diffFile, raw);
+    try { execFileSync('git', ['apply', '--whitespace=nowarn', diffFile], { cwd: ROOT, stdio: 'pipe' }); }
+    catch (e) { console.error('الـ diff مش بيتطبق: ' + (e.stderr ? e.stderr.toString() : e.message)); process.exit(3); }
+    git(['add', '-A', '--', ':!exchange']);
+  }
+
+  const stat = (() => { try { return git(['diff', '--cached', '--stat']); } catch (e) { return ''; } })();
+  const review = ['# ' + m.id + ' — مراجعة', '',
+    '- الموضوع: ' + m.topic,
+    '- الفرع: `' + branch + '`',
+    '- وقت التطبيق: ' + new Date().toISOString(),
+    '- ملخص ChatGPT: ' + (head && head.summary ? head.summary : '(مفيش)'),
+    '- ملاحظاته: ' + (head && head.notes ? head.notes : '—'),
+    '- مخاطره: ' + (head && head.risks ? head.risks : '—'), '',
+    '## اللي اتغير', '', '```', stat, '```', '',
+    '## الملفات', ''].concat(touched.map((t) => '- `' + t.rel + '` (' + t.op + ')')).join('\n') + '\n';
+  fs.writeFileSync(path.join(ex.full, 'review.md'), review);
+  const msg = m.id + ': ' + (head && head.summary ? head.summary : m.topic).slice(0, 70);
+  git(['commit', '-m', msg]);
+  git(['add', '--', path.join('exchange', ex.dir, 'review.md')]);
+  git(['commit', '-m', m.id + ': مراجعة']);
+  log('اتطبق على فرع ' + branch + ' (مش على ' + prev + ')');
+  log(stat);
+  log('المراجعة: exchange/' + ex.dir + '/review.md');
+  log('بعد المراجعة: git checkout main && git merge ' + branch);
+}
+
+/* ---------- status ---------- */
+function cmdStatus() {
+  const list = exchanges();
+  if (!list.length) { log('مفيش تبادلات لسه.'); return; }
+  log(['#', 'الموضوع', 'الملفات', 'حزمة', 'رد', 'فرع', 'مراجعة'].join(' | '));
+  for (const e of list) {
+    const m = readJson(path.join(e.full, 'manifest.json'), { topic: '', files: [] });
+    const has = (f) => fs.existsSync(path.join(e.full, f)) ? '✓' : '—';
+    const br = gitOk(['rev-parse', '--verify', 'chatgpt/' + e.id]) ? '✓' : '—';
+    log([e.id, m.topic || '', String((m.files || []).length), has('PACK.md'), has('response/raw-reply.md'), br, has('review.md')].join(' | '));
+  }
+}
+
+/* ---------- check-secrets ---------- */
+function cmdCheckSecrets(args) {
+  const all = args.includes('--all');
+  let files = args.filter((a) => a !== '--all');
+  if (all) {
+    files = [];
+    const tracked = (() => { try { return git(['ls-files']).split('\n'); } catch (e) { return []; } })();
+    const untracked = (() => { try { return git(['ls-files', '--others', '--exclude-standard']).split('\n'); } catch (e) { return []; } })();
+    const list = tracked.concat(untracked).filter(Boolean);
+    files = list.length ? list : walk(ROOT, ROOT);
+  }
+  if (!files.length) die('حدد ملفات أو استخدم --all');
+  let bad = 0;
+  for (const f of files) {
+    const p = path.join(ROOT, f);
+    if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) continue;
+    if (!pathAllowed(f)) { console.error('✗ ملف ممنوع: ' + f); bad++; continue; }
+    const buf = fs.readFileSync(p);
+    if (buf.length > 2_000_000) continue;
+    const hits = scanSecrets(buf.toString('utf8'), f);
+    for (const h of hits) { console.error('✗ ' + h.label + ' في ' + f); bad++; }
+  }
+  if (bad) { console.error('فيه ' + bad + ' مشكلة. متكملش.'); process.exit(1); }
+  log('نضيف: مفيش أسرار في ' + files.length + ' ملف.');
+}
+
+/* ---------- main ---------- */
+const argv = process.argv.slice(2);
+const cmd = argv[0];
+const flags = {};
+const pos = [];
+for (let i = 1; i < argv.length; i++) {
+  const a = argv[i];
+  if (a.startsWith('--')) { const [k, v] = a.slice(2).split('='); flags[k] = v === undefined ? (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true) : v; }
+  else pos.push(a);
+}
+switch (cmd) {
+  case 'new': cmdNew(pos.join(' '), { files: flags.files }); break;
+  case 'pack': cmdPack(pos[0]); break;
+  case 'apply': cmdApply(pos[0], pos[1], { mode: flags.mode }); break;
+  case 'status': cmdStatus(); break;
+  case 'check-secrets': cmdCheckSecrets(argv.slice(1)); break;
+  default:
+    console.log(`oex — تبادل الشغل مع ChatGPT
+
+  node scripts/oex new "<الموضوع>" --files "src/a.tsx,src/lib/**"
+      يعمل تبادل جديد وياخد نسخة من الملفات
+
+  node scripts/oex pack CH-001
+      يطلع PACK.md (ملف واحد) تبعته لـ ChatGPT
+
+  node scripts/oex apply CH-001 رد.md
+      يطبق رد ChatGPT على فرع chatgpt/CH-001 بعد الفحص
+
+  node scripts/oex status
+      حالة كل التبادلات
+
+  node scripts/oex check-secrets --all
+      فحص أسرار في المستودع`);
+}

@@ -8,64 +8,53 @@
  * roles anon / authenticated / service_role. Everything else (tables, triggers,
  * policies, grants, functions) is the real migration set, including pgcrypto.
  */
-import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, readdirSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 
-const MIGRATIONS = [
-  "0001_init.sql",
-  "0002_seed.sql",
-  "0003_security_hardening.sql",
-  "0004_round2_hardening.sql",
-  "0005_round3_hardening.sql",
-  "0006_round4_audit_nonempty.sql",
-  "0007_storefront_customers.sql",
-  "0008_store_pricing_leads.sql",
-  "0009_pgcrypto_search_path.sql",
-  "0010_gateways.sql",
-  "0011_admin_email_code.sql",
-  "0012_daily_digest.sql",
-  "0013_support_number.sql",
-  "0014_open_stores.sql",
-  "0015_open_stores_ready.sql",
-  "0016_signup_codes.sql",
-  "0017_one_account_per_email.sql",
-  "0018_open_products.sql",
-  "0019_commerce_safety.sql",
-  "0020_review_fixes.sql",
-  "0021_account_exists.sql",
-  "0022_privacy_retention.sql",
-  "0023_payment_txn_guard.sql",
-  "0024_password_reset_codes.sql",
-  "0025_google_profiles.sql",
-  "0026_seller_sources.sql",
-  "0027_reset_issue_lock.sql",
-  "0028_trigger_function_grants.sql",
-  "0029_round7_fixes.sql",
-  "0030_coupon_recheck.sql",
-  "0031_platform_connections.sql",
-  "0032_fingerprint_expiry.sql",
-  "0033_platform_pull.sql",
-  "0034_signup_code_hour_cap.sql",
-  "0035_due_pulls_order.sql",
-  "0036_review_round_pack4.sql",
-  "0037_least_privilege_fingerprint.sql",
-  "0038_null_pricing_policy.sql",
-  "0039_default_privileges.sql",
-  "0040_admin_signin_audit.sql",
-  "0041_suspended_freeze.sql",
-  "0042_audit_target_strict.sql",
-  "0043_default_function_privileges.sql",
-  "0044_one_profile_per_login.sql",
-  "0045_shopify_id_cursor.sql",
-  "0046_one_profile_serialize.sql",
-  "0047_google_rotation_marker.sql",
-  "0048_google_link_marks_rotation.sql",
-];
+const MIGRATIONS_DIR = new URL("../../supabase/migrations/", import.meta.url);
 
-const migrationSql = (name) =>
-  readFileSync(new URL(`../../supabase/migrations/${name}`, import.meta.url), "utf8");
+/**
+ * Discover every SQL migration automatically instead of trusting a hardcoded
+ * list: a file added to the folder without a list update can no longer be
+ * skipped silently, and a numbering gap or duplicate fails explicitly.
+ */
+export function discoverMigrations() {
+  const sqlFiles = readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".sql"))
+    .map((entry) => entry.name);
+  if (sqlFiles.length === 0) throw new Error("Migration discovery failed: no SQL migrations found.");
+  const migrations = sqlFiles.map((filename) => {
+    const match = filename.match(/^(\d{4,})_([a-zA-Z0-9][a-zA-Z0-9_-]*)\.sql$/);
+    if (!match) throw new Error(`Invalid migration filename: ${filename}. Expected NNNN_description.sql.`);
+    const sequence = Number(match[1]);
+    if (!Number.isSafeInteger(sequence) || sequence <= 0) throw new Error(`Invalid migration sequence: ${filename}`);
+    return { filename, sequence };
+  });
+  migrations.sort((a, b) => a.sequence - b.sequence);
+  if (migrations[0].sequence !== 1) throw new Error(`Migration sequence must start at 0001. Found ${migrations[0].filename}.`);
+  for (let i = 0; i < migrations.length; i++) {
+    const current = migrations[i];
+    if (i > 0 && current.sequence === migrations[i - 1].sequence) {
+      throw new Error(`Duplicate migration sequence ${current.sequence}: ${migrations[i - 1].filename} and ${current.filename}.`);
+    }
+    const expected = i + 1;
+    if (current.sequence !== expected) {
+      throw new Error(`Migration sequence gap detected: expected ${String(expected).padStart(4, "0")}, found ${current.filename}.`);
+    }
+  }
+  return migrations.map((migration) => migration.filename);
+}
+
+const MIGRATIONS = discoverMigrations();
+
+const migrationSql = (name) => {
+  const sql = readFileSync(new URL(name, MIGRATIONS_DIR), "utf8");
+  if (!sql.trim()) throw new Error(`Migration file is empty: ${name}`);
+  return sql;
+};
+
 
 const AUTH_STUBS = `
   -- the hosted database keeps pgcrypto in the extensions schema; mirror that layout
@@ -96,11 +85,43 @@ const AUTH_STUBS = `
 `;
 
 let server = null;
-let adminUrl = process.env.DATABASE_URL ?? null;
+let adminUrl = null;
 let counter = 0;
+const createdDatabases = new Set();
+const harnessClients = new Set();
+
+/** The harness creates and drops databases: refuse anything but a disposable loopback server, and only when explicitly enabled. */
+function validateExternalDatabaseUrl(value) {
+  if (process.env.PG_HARNESS_ALLOW_EXTERNAL !== "1") {
+    throw new Error(
+      "External DATABASE_URL is disabled. Use the embedded PostgreSQL default, or set PG_HARNESS_ALLOW_EXTERNAL=1 for a disposable local test database.",
+    );
+  }
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error("DATABASE_URL is invalid.");
+  }
+  // WHATWG URL keeps brackets on IPv6 literals: "::1" arrives as "[::1]"
+  const allowedHosts = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+  if (!allowedHosts.has(parsed.hostname)) {
+    throw new Error("PostgreSQL test harness refuses non-loopback database hosts. Production and remote databases are forbidden.");
+  }
+  if (!["postgres:", "postgresql:"].includes(parsed.protocol)) {
+    throw new Error("DATABASE_URL must use PostgreSQL.");
+  }
+  if (!parsed.pathname || parsed.pathname === "/") {
+    throw new Error("DATABASE_URL must specify a database.");
+  }
+}
 
 export async function startServer() {
-  if (adminUrl) return { url: adminUrl, version: "external" };
+  if (process.env.DATABASE_URL) {
+    validateExternalDatabaseUrl(process.env.DATABASE_URL);
+    adminUrl = process.env.DATABASE_URL;
+    return { url: adminUrl, version: "external (validated loopback)" };
+  }
   const { default: EmbeddedPostgres } = await import("embedded-postgres");
   const dir = mkdtempSync(join(tmpdir(), "orderly-pg-"));
   const port = 54000 + Math.floor(Math.random() * 3000);
@@ -132,6 +153,33 @@ export async function startServer() {
 }
 
 export async function stopServer() {
+  // close every owner connection created by freshDb() before dropping anything
+  for (const client of harnessClients) {
+    try {
+      await client.end();
+    } catch {
+      // cleanup continues even if a connection is already closed
+    }
+  }
+  harnessClients.clear();
+  // drop only databases this harness created, never a pre-existing one
+  if (adminUrl && createdDatabases.size > 0) {
+    const admin = new pg.Client({ connectionString: adminUrl });
+    try {
+      await admin.connect();
+      for (const name of createdDatabases) {
+        try {
+          await admin.query(`DROP DATABASE IF EXISTS "${name}"`);
+        } catch (error) {
+          console.error(`[cleanup] failed to drop ${name}: ${error.message}`);
+          process.exitCode = 1;
+        }
+      }
+    } finally {
+      await admin.end().catch(() => {});
+    }
+  }
+  createdDatabases.clear();
   if (server) {
     const current = server;
     server = null;
@@ -149,12 +197,14 @@ export async function freshDb(migrations = MIGRATIONS) {
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
   await admin.query(`create database ${name} template template0 encoding 'UTF8' lc_collate 'C' lc_ctype 'C'`);
+  createdDatabases.add(name);
   await admin.query(`alter database ${name} set search_path = "$user", public, extensions`);
   await admin.end();
   const url = adminUrl.replace(/\/[^/]*$/, `/${name}`);
   const owner = new pg.Client({ connectionString: url });
   owner.on("error", () => {});
   await owner.connect();
+  harnessClients.add(owner);
   await owner.query(AUTH_STUBS);
   for (const file of migrations) await owner.query(migrationSql(file));
   return { name, url, owner };

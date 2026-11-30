@@ -31,3 +31,61 @@ jobs:
           NEXT_PUBLIC_DEMO_SEED_PW: demo1234
           NEXT_PUBLIC_DEMO_SEED_ADMIN_PW: admin1234
         run: npm test --if-present
+  database-security:
+    name: PostgreSQL security and regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      PG_HARNESS_ALLOW_EXTERNAL: "1"
+      NEXT_PUBLIC_DEMO_MODE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: تثبيت
+        run: npm ci --no-audit --no-fund
+      - name: التأكد من اتصال PostgreSQL
+        run: |
+          node --input-type=module -e '
+            import pg from "pg";
+            const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+            await client.connect();
+            const result = await client.query("SHOW server_version");
+            console.log("PostgreSQL:", result.rows[0].server_version);
+            await client.end();
+          '
+      - name: فحص صلاحيات ACL
+        run: npm run test:acl-audit
+      - name: اختبارات التزامن
+        run: npm run test:concurrency
+      - name: اختبارات علامة Google
+        run: npm run test:google-marker
+      - name: اختبارات تريجر ربط Google
+        run: npm run test:google-link-trigger
+      - name: اختبارات ملف واحد لكل دخول
+        run: npm run test:one-profile
+      - name: رفع تقارير قاعدة البيانات
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-security-reports
+          path: reports/*.json
+          if-no-files-found: warn
+          retention-days: 14
