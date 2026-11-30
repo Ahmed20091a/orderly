@@ -128,9 +128,13 @@ export async function startServer() {
 
 export async function stopServer() {
   if (server) {
-    await server.instance.stop();
-    rmSync(server.dir, { recursive: true, force: true });
+    const current = server;
     server = null;
+    try {
+      await current.instance.stop();
+    } finally {
+      rmSync(current.dir, { recursive: true, force: true });
+    }
   }
 }
 

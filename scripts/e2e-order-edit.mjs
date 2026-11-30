@@ -68,7 +68,6 @@ async function main() {
     },
   );
 
-  let serverOutput = "";
   server.stdout.on("data", (chunk) => { serverOutput += chunk.toString(); });
   server.stderr.on("data", (chunk) => { serverOutput += chunk.toString(); });
 

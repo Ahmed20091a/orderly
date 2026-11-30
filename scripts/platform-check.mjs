@@ -12,8 +12,6 @@ const T1 = "a".repeat(32), T2 = "b".repeat(32);
 const SEALED = "x".repeat(60);
 const cust = JSON.stringify({ name: "منى", phone: "01012345678", address: "شارع 1" });
 const items = JSON.stringify([{ name: "قميص", quantity: 2, price: 150 }]);
-const ingest = (tok, plat, ext, cu = cust, it = items, ship = 30, disc = 0) =>
-  expectError(c, "select public.ingest_platform_order($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7) r", [tok, plat, ext, cu, it, ship, disc]);
 const ing = async (tok, plat, ext, cu = cust, it = items, ship = 30, disc = 0) =>
   (await q("select public.ingest_platform_order($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7) r", [tok, plat, ext, cu, it, ship, disc]))[0].r;
 

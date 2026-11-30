@@ -9,7 +9,7 @@ const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", head
 const AUDIT = () => {
   const lum = (c) => { const [r, g, bl] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
   const parse = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { c: p.slice(0, 3), a: p.length > 3 ? p[3] : 1 }; };
-  const bgOf = (el) => { let e = el; let acc = [11, 18, 21]; const stack = []; while (e) { const p = parse(getComputedStyle(e).backgroundColor); if (p && p.a > 0) stack.push(p); if (p && p.a >= 1) break; e = e.parentElement; } let base = [10, 18, 21]; for (const p of stack.reverse()) base = base.map((v, i) => v * (1 - p.a) + p.c[i] * p.a); return base; };
+  const bgOf = (el) => { let e = el; const stack = []; while (e) { const p = parse(getComputedStyle(e).backgroundColor); if (p && p.a > 0) stack.push(p); if (p && p.a >= 1) break; e = e.parentElement; } let base = [10, 18, 21]; for (const p of stack.reverse()) base = base.map((v, i) => v * (1 - p.a) + p.c[i] * p.a); return base; };
   const dark = document.documentElement.classList.contains("dark");
   const issues = [];
   const seen = new Set();
@@ -35,7 +35,7 @@ const AUDIT = () => {
   if (document.documentElement.scrollWidth > window.innerWidth + 2) issues.push("HORIZONTAL-OVERFLOW " + document.documentElement.scrollWidth);
   return issues;
 };
-async function register(p, theme) {
+async function register(p) {
   await p.goto(BASE + "/register"); await p.waitForSelector("form");
   const id = Date.now().toString(36);
   await p.locator("#storeName").fill("متجر المراجعة");
