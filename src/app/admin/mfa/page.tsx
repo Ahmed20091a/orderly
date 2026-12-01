@@ -26,6 +26,15 @@ export default function AdminMfaPage() {
   const [method, setMethod] = useState<"email" | "app">("email");
   const [sent, setSent] = useState(false);
   const [info, setInfo] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+
+  // Resend countdown: mirrors the server's ~1 minute too_soon window so the button
+  // is only clickable when a new code can actually be issued.
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
 
   async function sendCode() {
     setError("");
@@ -38,14 +47,22 @@ export default function AdminMfaPage() {
       return;
     }
     setSent(true);
+    setResendIn(60);
     setInfo("بعتنا كود لبريدك. ممكن يتأخر دقيقة، راجع الـ Spam كمان.");
   }
 
-  async function verifyEmailCode(event: React.FormEvent) {
-    event.preventDefault();
+  // Auto-submit once a 6-digit code is complete, so the admin never leaves the keyboard.
+  function onCodeChange(value: string, submit: (digits: string) => void) {
+    const digits = value.replace(/\D/g, "").slice(0, 6);
+    setCode(digits);
+    if (digits.length === 6) submit(digits);
+  }
+
+  async function verifyEmailCode(event?: React.FormEvent, explicit?: string) {
+    event?.preventDefault();
     setError("");
     setLoading(true);
-    const r = await verifyAdminCodeAction(code);
+    const r = await verifyAdminCodeAction(explicit ?? code);
     setLoading(false);
     if (!r.ok) {
       setError(r.error);
@@ -57,8 +74,19 @@ export default function AdminMfaPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    setMode(params.get("mode") === "enroll" ? "enroll" : "verify");
+    const nextMode = params.get("mode") === "enroll" ? "enroll" : "verify";
+    setMode(nextMode);
     setReady(true);
+    // If an authenticator is already enrolled, open on the app code directly — one less
+    // step every login for the common case. Email stays one tap away.
+    if (nextMode === "verify") {
+      void supabaseBrowser()
+        .auth.mfa.listFactors()
+        .then(({ data }) => {
+          if ((data?.totp ?? []).some((factor) => factor.status === "verified")) setMethod("app");
+        })
+        .catch(() => undefined);
+    }
   }, []);
 
   if (IS_DEMO) {
@@ -93,8 +121,8 @@ export default function AdminMfaPage() {
     setSecret(data.totp.secret);
   }
 
-  async function verify(event: React.FormEvent) {
-    event.preventDefault();
+  async function verify(event?: React.FormEvent, explicit?: string) {
+    event?.preventDefault();
     setError("");
     setLoading(true);
     const supabase = supabaseBrowser();
@@ -112,7 +140,7 @@ export default function AdminMfaPage() {
 
     const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
       factorId: id,
-      code: code.trim(),
+      code: (explicit ?? code).trim(),
     });
     setLoading(false);
     if (verifyError) {
@@ -184,8 +212,11 @@ export default function AdminMfaPage() {
                     id="code"
                     dir="ltr"
                     inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    autoFocus
                     value={code}
-                    onChange={(event) => setCode(event.target.value)}
+                    onChange={(event) => onCodeChange(event.target.value, (d) => verify(undefined, d))}
                     placeholder="123456"
                   />
                 </div>
@@ -201,8 +232,8 @@ export default function AdminMfaPage() {
         ) : method === "email" ? (
           <div className="mt-5 space-y-3">
             <p className="text-[12.5px] leading-6 text-ink-soft">هنبعتلك كود من 6 أرقام على بريد حساب الإدارة. الكود صالح 10 دقايق ويتستخدم مرة واحدة.</p>
-            <Button className="w-full" loading={loading} variant={sent ? "outline" : "primary"} onClick={sendCode}>
-              {sent ? "ابعت كود جديد" : "ابعت الكود لبريدي"}
+            <Button className="w-full" loading={loading} variant={sent ? "outline" : "primary"} onClick={sendCode} disabled={resendIn > 0}>
+              {resendIn > 0 ? `ابعت كود جديد (${resendIn})` : sent ? "ابعت كود جديد" : "ابعت الكود لبريدي"}
             </Button>
             <form onSubmit={verifyEmailCode} className="space-y-3">
               <div>
@@ -215,8 +246,9 @@ export default function AdminMfaPage() {
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
+                  autoFocus
                   value={code}
-                  onChange={(event) => setCode(event.target.value)}
+                  onChange={(event) => onCodeChange(event.target.value, (d) => verifyEmailCode(undefined, d))}
                   placeholder="123456"
                 />
               </div>
@@ -243,8 +275,11 @@ export default function AdminMfaPage() {
                 id="code"
                 dir="ltr"
                 inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                autoFocus
                 value={code}
-                onChange={(event) => setCode(event.target.value)}
+                onChange={(event) => onCodeChange(event.target.value, (d) => verify(undefined, d))}
                 placeholder="123456"
               />
             </div>
