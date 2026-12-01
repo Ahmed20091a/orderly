@@ -250,5 +250,6 @@ export interface HelpTicketSummary {
   status: HelpTicketStatus;
   lastMessageAt: string;
   unread: number;
+  writer: "merchant" | "customer" | "visitor";
   messages: HelpTicketMessage[];
 }

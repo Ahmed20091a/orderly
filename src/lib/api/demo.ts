@@ -237,6 +237,7 @@ export const demoApi: Api = {
         status: "waiting_support",
         lastMessageAt: new Date(now - 4 * 60_000).toISOString(),
         unread: 2,
+        writer: "visitor" as const,
         messages: [
           { author: "merchant", label: null, body: "الدفع عند الاستلام متاح ولا لأ؟", at: new Date(now - 9 * 60_000).toISOString() },
           { author: "merchant", label: null, body: "ولو إنستاباي، أضيف بياناتي منين؟", at: new Date(now - 4 * 60_000).toISOString() },
@@ -250,6 +251,7 @@ export const demoApi: Api = {
         status: "answered",
         lastMessageAt: new Date(now - 40 * 60_000).toISOString(),
         unread: 0,
+        writer: "visitor" as const,
         messages: [
           { author: "merchant", label: null, body: "العميل مش شايف حالة الطلب", at: new Date(now - 55 * 60_000).toISOString() },
           { author: "admin", label: "أحمد", body: "ابعتله رابط التتبع من صفحة الطلب، بيشتغل من غير تسجيل.", at: new Date(now - 40 * 60_000).toISOString() },
@@ -263,6 +265,7 @@ export const demoApi: Api = {
         status: "waiting_support",
         lastMessageAt: new Date(now - 2 * 60 * 60_000).toISOString(),
         unread: 1,
+        writer: "visitor" as const,
         messages: [
           { author: "merchant", label: null, body: "عايز أغيّر رابط المتجر بتاعي", at: new Date(now - 2 * 60 * 60_000).toISOString() },
         ],

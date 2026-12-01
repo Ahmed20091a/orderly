@@ -11,6 +11,8 @@ import { PushToggle } from "@/components/admin/push-toggle";
 import { cn, formatDateTime } from "@/lib/utils";
 import type { HelpTicketStatus, HelpTicketSummary } from "@/lib/types";
 
+const WRITER_LABEL = { merchant: "تاجر", customer: "عميل مسجّل", visitor: "زائر غير مسجّل" } as const;
+
 const STATUS_LABEL: Record<HelpTicketStatus, string> = {
   waiting_support: "مستنية رد",
   answered: "اترد عليها",
@@ -272,7 +274,10 @@ export default function AdminHelpPage() {
                       {last ? ` · ${last.body}` : ""}
                     </p>
                     <div className="mt-1 flex items-center justify-between text-[11.5px] text-ink-mute">
-                      <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Badge>
+                      <span className="flex items-center gap-1.5">
+                        <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Badge>
+                        <Badge>{WRITER_LABEL[t.writer]}</Badge>
+                      </span>
                       {t.unread > 0 && <span className="rounded-full bg-brand-600 px-2 py-0.5 font-bold text-white">{t.unread} جديدة</span>}
                     </div>
                   </button>
@@ -296,7 +301,7 @@ export default function AdminHelpPage() {
                 <div className="flex-1">
                   <p className="text-sm font-bold text-ink">{selected.name}</p>
                   <p className="text-[12px] text-ink-mute">
-                    {selected.topic} · <span dir="ltr">{selected.phone}</span>
+                    {WRITER_LABEL[selected.writer]} · {selected.topic} · <span dir="ltr">{selected.phone}</span>
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

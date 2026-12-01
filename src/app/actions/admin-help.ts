@@ -65,6 +65,7 @@ type RpcTicket = {
   status?: unknown;
   last_message_at?: unknown;
   unread?: unknown;
+  writer?: unknown;
   messages?: unknown;
 };
 
@@ -97,6 +98,7 @@ function mapTicket(raw: RpcTicket): HelpTicketSummary | null {
     status,
     lastMessageAt: typeof raw.last_message_at === "string" ? raw.last_message_at : "",
     unread: typeof raw.unread === "number" ? raw.unread : 0,
+    writer: raw.writer === "merchant" || raw.writer === "customer" ? raw.writer : "visitor",
     messages,
   };
 }
