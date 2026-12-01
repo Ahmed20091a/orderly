@@ -79,9 +79,10 @@ export function unlockSound(): void {
   }
 }
 
-/** Soft single bell (G4 ~392 Hz, faint octave harmonic, fast attack, smooth decay). No-op while muted or locked. */
-export function playMessageSound(): void {
-  if (isSoundMuted()) return;
+/** Soft single bell (G4 ~392 Hz, faint octave harmonic, fast attack, smooth decay). No-op while muted or locked.
+ *  The customer widget passes force=true: its sound is always on (it has no mute toggle). */
+export function playMessageSound(force = false): void {
+  if (!force && isSoundMuted()) return;
   armUnlock();
   const c = makeContext();
   if (!c) return;

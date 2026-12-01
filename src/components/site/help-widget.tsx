@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Bot, Check, MessageCircle, Plus, Send, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowRight, Bot, Check, MessageCircle, Plus, Send, X } from "lucide-react";
 import { useApi } from "@/lib/api";
 import { IS_DEMO } from "@/lib/config";
 import { supportWhatsappLink } from "@/lib/support-link";
 import { cleanHelpName, cleanHelpPhone, isDoneSignal, type HelpTopic } from "@/lib/help";
 import { cn } from "@/lib/utils";
-import { isSoundMuted, onSoundPreferenceChange, playMessageSound, setSoundMuted, unlockSound } from "@/lib/notify-sound";
+import { playMessageSound, unlockSound } from "@/lib/notify-sound";
 
 type ChatMsg = {
   id: string;
@@ -341,7 +341,6 @@ export function HelpWidget() {
   const [waLink, setWaLink] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [unread, setUnread] = useState(0);
-  const [muted, setMutedState] = useState(false);
   const lastHeardRef = useRef<string>("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -453,12 +452,8 @@ export function HelpWidget() {
     if (askTick > 0) botReplyRef.current?.(ASK_NAME, undefined, INTAKE_TYPING_MS);
   }, [askTick]);
 
-  // Sound preference: init from storage and follow the toggle. The context unlocks on the
-  // first real gesture (autoplay policy) and incoming staff messages play a short tone.
-  useEffect(() => {
-    setMutedState(isSoundMuted());
-    return onSoundPreferenceChange(() => setMutedState(isSoundMuted()));
-  }, []);
+  // Widget sound is always on (no mute toggle here; the admin page keeps its own).
+  // The context unlocks on the first real gesture (autoplay policy).
   useEffect(() => {
     const unlock = () => unlockSound();
     window.addEventListener("pointerdown", unlock, { once: true });
@@ -474,7 +469,7 @@ export function HelpWidget() {
     }
     if (latestKey && latestKey !== lastHeardRef.current) {
       lastHeardRef.current = latestKey;
-      playMessageSound();
+      playMessageSound(true);
     }
   }, [server]);
 
@@ -506,7 +501,7 @@ export function HelpWidget() {
       if (!res.ok || !data.ticket) {
         if (!silent) {
           setLocal((l) => [...l, botMsg("تعذر تحميل المحادثة، جرب تاني.")]);
-          playMessageSound();
+          playMessageSound(true);
         }
         return;
       }
@@ -519,7 +514,7 @@ export function HelpWidget() {
     } catch {
       if (!silent) {
         setLocal((l) => [...l, botMsg("حصلت مشكلة في الاتصال، جرب تاني.")]);
-        playMessageSound();
+        playMessageSound(true);
       }
     }
   }, [ticket?.id, startFresh]);
@@ -650,7 +645,7 @@ export function HelpWidget() {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (still) {
       setLocal((l) => [...l, botMsg(body, chips)]);
-      playMessageSound();
+      playMessageSound(true);
       return;
     }
     setTyping(true);
@@ -658,7 +653,7 @@ export function HelpWidget() {
     typingTimer.current = setTimeout(() => {
       setTyping(false);
       setLocal((l) => [...l, botMsg(body, chips)]);
-      playMessageSound();
+      playMessageSound(true);
     }, delayMs);
   }
 
@@ -1061,16 +1056,6 @@ export function HelpWidget() {
                   <MessageCircle className="h-4.5 w-4.5" />
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setSoundMuted(!muted)}
-                aria-label={muted ? "تشغيل صوت التنبيه" : "كتم صوت التنبيه"}
-                aria-pressed={muted}
-                title={muted ? "تشغيل صوت التنبيه" : "كتم صوت التنبيه"}
-                className="rounded-lg p-1 text-ink-mute transition hover:bg-slate-100 hover:text-ink"
-              >
-                {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-              </button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
