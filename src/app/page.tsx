@@ -187,6 +187,9 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* WhatsApp conversation to order demo (illustrative, fictional data) */}
+        <WhatsappOrderDemo />
+
         {/* At a glance */}
         <section id="stores" aria-labelledby="stores-h" className="mx-auto w-full max-w-6xl px-4 pt-16 sm:px-6">
           <div className="mb-6 max-w-2xl">
@@ -356,9 +359,6 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
-
-        {/* WhatsApp conversation to order demo (illustrative, fictional data): its own band, lower on the page */}
-        <WhatsappOrderDemo />
 
         {/* Pricing */}
         <section id="pricing" className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
