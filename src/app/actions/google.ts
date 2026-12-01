@@ -27,7 +27,10 @@ export async function startGoogleAction(input: unknown): Promise<Result<{ url: s
     options: { redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/auth/callback`, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
   });
   if (error || !data.url) return { ok: false, error: "تعذر بدء الدخول بجوجل، جرب تاني" };
-  (await cookies()).set(INTENT_COOKIE, signIntent(parsed.data.type, parsed.data.mode, randomBytes(12).toString("hex")), { ...cookieBase, maxAge: INTENT_MAX_AGE });
+  const nonce = randomBytes(16).toString("hex");
+  const stored = await serviceRpc("google_new_nonce", { p_nonce: nonce, p_ttl_seconds: INTENT_MAX_AGE });
+  if (stored.error) return { ok: false, error: "تعذر بدء الدخول بجوجل، جرب تاني" };
+  (await cookies()).set(INTENT_COOKIE, signIntent(parsed.data.type, parsed.data.mode, nonce), { ...cookieBase, maxAge: INTENT_MAX_AGE });
   return { ok: true, data: { url: data.url } };
 }
 

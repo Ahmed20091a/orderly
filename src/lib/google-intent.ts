@@ -14,9 +14,11 @@ export function signIntent(type: GoogleType, mode: GoogleMode, nonce: string, no
   return `${body}.${mac(body)}`;
 }
 
-export function readIntent(value: string | undefined, now = Date.now()): { type: GoogleType; mode: GoogleMode } | null {
+export function readIntent(value: string | undefined, now = Date.now()): { type: GoogleType; mode: GoogleMode; n: string } | null {
   if (!value || key().length < 32) return null;
-  const [body, tag] = value.split(".");
+  const parts = value.split(".");
+  if (parts.length !== 2) return null;
+  const [body, tag] = parts;
   if (!body || !tag) return null;
   const want = Buffer.from(mac(body));
   const got = Buffer.from(tag);
@@ -25,7 +27,8 @@ export function readIntent(value: string | undefined, now = Date.now()): { type:
     const v = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as Partial<Intent>;
     if ((v.type !== "seller" && v.type !== "customer") || (v.mode !== "login" && v.mode !== "register")) return null;
     if (typeof v.exp !== "number" || v.exp < now) return null;
-    return { type: v.type, mode: v.mode };
+    if (typeof v.n !== "string" || v.n.length < 16) return null;
+    return { type: v.type, mode: v.mode, n: v.n };
   } catch {
     return null;
   }

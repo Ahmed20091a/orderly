@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { decideGoogle, shouldRotatePassword, type GoogleFacts } from "@/lib/google-decision";
+import { createHmac } from "node:crypto";
 import { INTENT_MAX_AGE, readIntent, signIntent } from "@/lib/google-intent";
 
 const base: GoogleFacts = {
@@ -47,25 +48,33 @@ describe("google intent cookie", () => {
   });
   it("round trips", () => {
     const now = Date.now();
-    expect(readIntent(signIntent("seller", "register", "n1", now), now)).toEqual({ type: "seller", mode: "register" });
+    expect(readIntent(signIntent("seller", "register", "nonce-0123456789ab", now), now)).toEqual({ type: "seller", mode: "register", n: "nonce-0123456789ab" });
   });
   it("expires after the window", () => {
     const now = Date.now();
-    const c = signIntent("customer", "login", "n1", now);
+    const c = signIntent("customer", "login", "nonce-0123456789ab", now);
     expect(readIntent(c, now + INTENT_MAX_AGE * 1000 + 1)).toBeNull();
   });
   it("rejects tampering, garbage and missing values", () => {
-    const c = signIntent("customer", "login", "n1");
+    const c = signIntent("customer", "login", "nonce-0123456789ab");
     const [body, tag] = c.split(".");
-    const forged = Buffer.from(JSON.stringify({ type: "seller", mode: "login", exp: Date.now() + 1e6, n: "x" })).toString("base64url");
+    const forged = Buffer.from(JSON.stringify({ type: "seller", mode: "login", exp: Date.now() + 1e6, n: "nonce-0123456789ab" })).toString("base64url");
     expect(readIntent(`${forged}.${tag}`)).toBeNull();
     expect(readIntent(`${body}.AAAA`)).toBeNull();
     expect(readIntent("nonsense")).toBeNull();
     expect(readIntent(undefined)).toBeNull();
     expect(readIntent("")).toBeNull();
   });
+  it("rejects extra segments and short or missing nonces", () => {
+    const c = signIntent("customer", "login", "nonce-0123456789ab");
+    expect(readIntent(`${c}.extra`)).toBeNull();
+    expect(readIntent(signIntent("customer", "login", "short"))).toBeNull();
+    const noNonce = Buffer.from(JSON.stringify({ type: "seller", mode: "login", exp: Date.now() + 1e6 })).toString("base64url");
+    const mac = (b: string) => createHmac("sha256", process.env.ADMIN_CODE_PEPPER ?? "").update(`google-intent:${b}`).digest("base64url");
+    expect(readIntent(`${noNonce}.${mac(noNonce)}`)).toBeNull();
+  });
   it("is rejected when the secret is missing or short", () => {
-    const c = signIntent("seller", "login", "n");
+    const c = signIntent("seller", "login", "nonce-0123456789ab");
     const old = process.env.ADMIN_CODE_PEPPER;
     process.env.ADMIN_CODE_PEPPER = "short";
     expect(readIntent(c)).toBeNull();

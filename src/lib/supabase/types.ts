@@ -266,6 +266,8 @@ export interface Database {
       help_admin_mark_read: { Args: { p_ticket: string }; Returns: Json };
       help_admin_set_status: { Args: { p_ticket: string; p_status: string }; Returns: Json };
       help_close_ticket: { Args: { p_ticket: string; p_claim: string }; Returns: Json };
+      google_new_nonce: { Args: { p_nonce: string; p_ttl_seconds: number }; Returns: undefined };
+      google_use_nonce: { Args: { p_nonce: string }; Returns: boolean };
       prepare_gateway_checkout: { Args: { p_public_id: string; p_gateway: string }; Returns: Json };
       daily_digest: { Args: Record<string, never>; Returns: Json };
       list_open_stores: { Args: { p_limit?: number }; Returns: Json };

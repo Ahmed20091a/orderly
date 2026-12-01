@@ -568,6 +568,12 @@ export function HelpWidget() {
         return next;
       });
       writeActive(t);
+      // The intake segment moved into the ticket's own thread: a later "new chat" must start empty.
+      try {
+        localStorage.removeItem(CHAT_NEW_KEY);
+      } catch {
+        /* non-critical */
+      }
       // The whole conversation so far stays visible above the transfer line.
       setTicket(t);
       setServer(null);

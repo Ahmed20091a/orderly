@@ -27,6 +27,9 @@ export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   if (!intent || !code) return back("/login?google=expired");
   const page = pageFor(intent.type, intent.mode);
+  // The intent nonce is single-use server-side: consume it before anything else, atomically.
+  const used = await serviceRpc("google_use_nonce", { p_nonce: intent.n });
+  if (used.error || used.data !== true) return back(`${page}?google=expired`, true);
   const limited = await enforceClientLimit("google-callback", 30, 15 * 60 * 1000);
   if (!limited.ok) return back(`${page}?google=busy`);
 
