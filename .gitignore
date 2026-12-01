@@ -6,3 +6,7 @@ out
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# Generated test artifacts (local runs; CI uploads its own)
+/reports/
+/shots/
