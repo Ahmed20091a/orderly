@@ -5,7 +5,7 @@
  * as PGlite cannot show these races, so none of this runs on PGlite.
  */
 import { startServer, stopServer, freshDb, connect, actAs, createSuite, IDS } from "./lib/pg-harness.mjs";
-import { seed } from "./lib/seed.mjs";
+import { seed, seedGateway } from "./lib/seed.mjs";
 
 const suite = createSuite("concurrency");
 const info = await startServer();
@@ -158,13 +158,14 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
 {
   const db = await freshDb();
   await seed(db.owner);
+  await seedGateway(db.owner, IDS.A);
   const ins = await db.owner.query(
     "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
     [IDS.A]);
   const pub = ins.rows[0].public_id;
   const cents = 10000;
   const conns = await withConns(db.url, 2, { role: "service_role" });
-  const pay = (k, t) => k.query("select public.record_gateway_payment($1,'paymob',left($2,32),$3,$4,true,'po-cc',null,'EGP') r", [IDS.A, pub, t, cents]).then((x) => x.rows[0].r);
+  const pay = (k, t) => k.query("select public.record_gateway_payment($1,'paymob',left($2,32),$3,$4,true,'po-cc','seed-int','EGP') r", [IDS.A, pub, t, cents]).then((x) => x.rows[0].r);
   const [r1, r2] = await Promise.all([pay(conns[0], "t-race-1"), pay(conns[1], "t-race-2")]);
   const paidCount = [r1, r2].filter((r) => r === "paid").length;
   const otherOk = [r1, r2].every((r) => r === "paid" || r === "already_paid");
@@ -180,6 +181,7 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
 {
   const db = await freshDb();
   await seed(db.owner);
+  await seedGateway(db.owner, IDS.A);
   const mk = () => db.owner.query(
     "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
     [IDS.A]).then((r) => r.rows[0]);
@@ -188,7 +190,7 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   const o3 = await mk();
   const cents = 10000;
   const conns = await withConns(db.url, 4, { role: "service_role" });
-  const pay = (k, pub, t) => k.query("select public.record_gateway_payment($1,'paymob',left($2,32),$3,$4,true,'po-cc',null,'EGP') r", [IDS.A, pub, t, cents]).then((x) => x.rows[0].r);
+  const pay = (k, pub, t) => k.query("select public.record_gateway_payment($1,'paymob',left($2,32),$3,$4,true,'po-cc','seed-int','EGP') r", [IDS.A, pub, t, cents]).then((x) => x.rows[0].r);
 
   // 7a: the same provider_txn replayed twice at the same moment against the SAME order
   const [s1, s2] = await Promise.all([pay(conns[0], o1.public_id, "t-replay-1"), pay(conns[1], o1.public_id, "t-replay-1")]);
@@ -209,10 +211,12 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   await db.owner.end();
 }
 
-// ---- 8. payment validation: bad gateway/seller/reference values are rejected ------------
+// ---- 8. payment validation: gateway/seller/integration/reference values are enforced in SQL ----
 {
   const db = await freshDb();
   await seed(db.owner);
+  await seedGateway(db.owner, IDS.A);
+  await seedGateway(db.owner, IDS.B);
   const ins = await db.owner.query(
     "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
     [IDS.A]);
@@ -220,9 +224,33 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   const cents = 10000;
   const [c] = await withConns(db.url, 1, { role: "service_role" });
   const pay = (sql, params) => c.query(sql, params).then((x) => x.rows[0].r);
+  const rec = (seller, pref, txn, integration) =>
+    pay("select public.record_gateway_payment($1,'paymob',$2,$3,$4,true,'po-cc',$5,'EGP') r", [seller, pref, txn, cents, integration]);
+
+  // positive control: the configured integration id pays
+  suite.check("configured integration id pays", (await rec(IDS.A, pub.slice(0, 32), "t-ok-8", "seed-int")) === "paid");
+
+  // integration binding: null, empty, unconfigured and cross-seller integration ids are rejected
+  suite.check("null integration id is rejected as invalid", (await rec(IDS.A, pub.slice(0, 32), "t-null-int", null)) === "invalid");
+  suite.check("empty integration id is rejected as invalid", (await rec(IDS.A, pub.slice(0, 32), "t-empty-int", "")) === "invalid");
+  suite.check("unconfigured integration id is rejected as invalid", (await rec(IDS.A, pub.slice(0, 32), "t-wrong-int", "99999")) === "invalid");
+  const insB = await db.owner.query(
+    "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
+    [IDS.B]);
+  suite.check("an integration id only the OTHER seller configured is rejected for this seller",
+    (await pay("select public.record_gateway_payment($1,'paymob',$2,'t-xseller-int',$3,true,'po-cc',$4,'EGP') r", [IDS.B, insB.rows[0].public_id.slice(0, 32), cents, "99999"])) === "invalid");
+  suite.check("cross-seller: seller B with seller A's order reference finds no order",
+    (await rec(IDS.B, pub.slice(0, 32), "t-xseller-ref", "seed-int")) === "unknown_order");
+  const paidB = Number((await db.owner.query("select count(*) n from public.order_payments where seller_id=$1", [IDS.B])).rows[0].n);
+  suite.check("no payment rows were recorded for the rejected cross-seller attempts", paidB === 0, `rows=${paidB}`);
+
+  // a disabled gateway cannot record even with the right integration id
+  await db.owner.query("update public.seller_gateways set enabled = false where seller_id = $1", [IDS.A]);
+  suite.check("disabled gateway is rejected as invalid", (await rec(IDS.A, pub.slice(0, 32), "t-disabled", "seed-int")) === "invalid");
+  await db.owner.query("update public.seller_gateways set enabled = true where seller_id = $1", [IDS.A]);
 
   // a gateway outside the platform allowlist never reaches an order
-  const badGw = await pay("select public.record_gateway_payment($1,'stripe',left($2,32),'t-bad-gw',$3,true,'po-cc',null,'EGP') r", [IDS.A, pub, cents]);
+  const badGw = await pay("select public.record_gateway_payment($1,'stripe',$2,'t-bad-gw',$3,true,'po-cc','seed-int','EGP') r", [IDS.A, pub.slice(0, 32), cents]);
   suite.check("unknown gateway is rejected as invalid", badGw === "invalid", badGw);
 
   // a seller that never configured this gateway cannot record through it
@@ -231,17 +259,17 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   const insC = await db.owner.query(
     "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
     [C]);
-  const noGw = await pay("select public.record_gateway_payment($1,'paymob',left($2,32),'t-no-gw',$3,true,'po-cc',null,'EGP') r", [C, insC.rows[0].public_id, cents]);
+  const noGw = await pay("select public.record_gateway_payment($1,'paymob',$2,'t-no-gw',$3,true,'po-cc','seed-int','EGP') r", [C, insC.rows[0].public_id.slice(0, 32), cents]);
   suite.check("seller without a configured gateway is rejected as invalid", noGw === "invalid", noGw);
   const paidC = Number((await db.owner.query("select count(*) n from public.order_payments where seller_id=$1", [C])).rows[0].n);
   suite.check("the rejected seller has no payment rows", paidC === 0, `rows=${paidC}`);
 
   // a seller id that does not exist at all
-  const ghost = await pay("select public.record_gateway_payment($1,'paymob',left($2,32),'t-ghost',$3,true,'po-cc',null,'EGP') r", ["99999999-9999-4999-8999-999999999999", pub, cents]);
+  const ghost = await pay("select public.record_gateway_payment($1,'paymob',$2,'t-ghost',$3,true,'po-cc','seed-int','EGP') r", ["99999999-9999-4999-8999-999999999999", pub.slice(0, 32), cents]);
   suite.check("unknown seller id returns unknown_seller", ghost === "unknown_seller", ghost);
 
   // malformed reference prefix
-  const badRef = await pay("select public.record_gateway_payment($1,'paymob','not-a-real-ref','t-bad-ref',$2,true,'po-cc',null,'EGP') r", [IDS.A, cents]);
+  const badRef = await pay("select public.record_gateway_payment($1,'paymob','not-a-real-ref','t-bad-ref',$2,true,'po-cc','seed-int','EGP') r", [IDS.A, cents]);
   suite.check("malformed reference prefix is rejected as invalid", badRef === "invalid", badRef);
 
   await closeAll([c]);

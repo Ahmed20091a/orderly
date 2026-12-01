@@ -12,10 +12,14 @@ export async function seed(owner) {
     insert into public.platform_settings (key, value) values ('platform',
       '{"platformName":"Orderly","freePlanMonthlyOrders":50,"supportWhatsapp":"","maintenanceMode":false}')
       on conflict (key) do update set value = excluded.value;
-    -- record_gateway_payment requires the seller to actually have the gateway configured;
-    -- both seed sellers get a paymob row so payment-path tests exercise the real gate.
-    insert into public.seller_gateways (seller_id, gateway, enabled, mode, fields, sealed) values
-      ('${IDS.A}', 'paymob', true, 'test', '{}', 'seed-placeholder-sealed-value-00000001'),
-      ('${IDS.B}', 'paymob', true, 'test', '{}', 'seed-placeholder-sealed-value-00000001');
   `);
+}
+
+/** Gives a seeded seller a configured, enabled paymob gateway row bound to an integration id.
+ *  Payment-path suites call this per test database: record_gateway_payment requires the row
+ *  and validates the callback's integration id against fields.integrationId. */
+export async function seedGateway(owner, sellerId, integrationId = "seed-int") {
+  await owner.query(
+    "insert into public.seller_gateways (seller_id, gateway, enabled, mode, fields, sealed) values ($1,'paymob',true,'test',jsonb_build_object('integrationId',$2::text),'seed-placeholder-sealed-value-00000001')",
+    [sellerId, integrationId]);
 }

@@ -1,6 +1,6 @@
 {
   "suite": "concurrency",
-  "total": 27,
+  "total": 40,
   "failed": 0,
   "database": "PostgreSQL 19.0, max_connections=100",
   "results": [
@@ -112,7 +112,7 @@
     {
       "title": "two concurrent callbacks: exactly one pays, the other is already_paid",
       "ok": true,
-      "detail": "paid | already_paid"
+      "detail": "already_paid | paid"
     },
     {
       "title": "the order is paid exactly once",
@@ -122,7 +122,7 @@
     {
       "title": "same-txn replay on the same order: exactly one paid, the other a clean duplicate",
       "ok": true,
-      "detail": "paid | duplicate"
+      "detail": "duplicate | paid"
     },
     {
       "title": "same-txn replay: the txn is recorded exactly once and the order paid once",
@@ -138,6 +138,71 @@
       "title": "the raced txn id still lands on exactly one order",
       "ok": true,
       "detail": "tShared=1"
+    },
+    {
+      "title": "configured integration id pays",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "null integration id is rejected as invalid",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "empty integration id is rejected as invalid",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "unconfigured integration id is rejected as invalid",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "an integration id only the OTHER seller configured is rejected for this seller",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "cross-seller: seller B with seller A's order reference finds no order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "no payment rows were recorded for the rejected cross-seller attempts",
+      "ok": true,
+      "detail": "rows=0"
+    },
+    {
+      "title": "disabled gateway is rejected as invalid",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "unknown gateway is rejected as invalid",
+      "ok": true,
+      "detail": "invalid"
+    },
+    {
+      "title": "seller without a configured gateway is rejected as invalid",
+      "ok": true,
+      "detail": "invalid"
+    },
+    {
+      "title": "the rejected seller has no payment rows",
+      "ok": true,
+      "detail": "rows=0"
+    },
+    {
+      "title": "unknown seller id returns unknown_seller",
+      "ok": true,
+      "detail": "unknown_seller"
+    },
+    {
+      "title": "malformed reference prefix is rejected as invalid",
+      "ok": true,
+      "detail": "invalid"
     }
   ]
 }
