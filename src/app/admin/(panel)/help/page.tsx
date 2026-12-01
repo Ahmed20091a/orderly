@@ -14,8 +14,8 @@ import type { HelpTicketStatus, HelpTicketSummary } from "@/lib/types";
 const WRITER_LABEL = { merchant: "تاجر", customer: "عميل مسجّل", visitor: "زائر غير مسجّل" } as const;
 
 const STATUS_LABEL: Record<HelpTicketStatus, string> = {
-  waiting_support: "مستنية رد",
-  answered: "اترد عليها",
+  waiting_support: "مفتوحة",
+  answered: "خلصت",
   closed: "مقفولة",
 };
 
@@ -43,6 +43,7 @@ export default function AdminHelpPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [tab, setTab] = useState<"open" | "done">("open");
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
   const [label, setLabel] = useState("");
@@ -98,11 +99,12 @@ export default function AdminHelpPage() {
   }
 
   const term = search.trim().toLowerCase();
-  // The inbox only ever shows what needs a reply: answered and closed tickets are finished
-  // and leave via the delete action below (audited in the database).
+  // A ticket stays open until the admin presses "خلصت المحادثة". A support reply never moves
+  // it to done; a new message from the person brings a done ticket back to open.
   const doneTickets = tickets.filter((t) => t.status !== "waiting_support");
+  const openCount = tickets.length - doneTickets.length;
   const visibleTickets = tickets.filter((t) => {
-    if (t.status !== "waiting_support") return false;
+    if (tab === "open" ? t.status !== "waiting_support" : t.status === "waiting_support") return false;
     if (unreadOnly && t.unread === 0) return false;
     if (!term) return true;
     return (
@@ -180,14 +182,14 @@ export default function AdminHelpPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h1 className="text-xl font-black text-ink">تذاكر الدعم</h1>
           <p className="mt-0.5 text-[13px] text-ink-mute">
             {unreadTotal > 0 ? `${unreadTotal} رسالة جديدة مستنية رد` : "مفيش رسائل جديدة"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 [&>*]:shrink-0">
           {doneTickets.length > 0 && (
             <Button
               variant="outline"
@@ -227,12 +229,29 @@ export default function AdminHelpPage() {
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
           {/* Ticket list */}
           <div className={cn("space-y-2", selected && "hidden lg:block")}>
+            <div className="flex gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="حالة التذاكر">
+              {([["open", `مفتوحة (${openCount})`], ["done", `خلصت (${doneTickets.length})`]] as const).map(([key, text]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  onClick={() => setTab(key)}
+                  className={cn(
+                    "h-9 flex-1 rounded-lg text-[12.5px] font-bold transition",
+                    tab === key ? "bg-white text-ink shadow-sm" : "text-ink-mute hover:text-ink",
+                  )}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
             <div className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="دوّر بالاسم أو الرقم أو الموضوع..."
+                  placeholder="دوّر بالاسم أو الرقم..."
                   aria-label="بحث في التذاكر"
                 />
               </div>
@@ -241,7 +260,7 @@ export default function AdminHelpPage() {
                 onClick={() => setUnreadOnly((v) => !v)}
                 aria-pressed={unreadOnly}
                 className={cn(
-                  "h-11 shrink-0 rounded-xl border px-3 text-[12.5px] font-bold transition",
+                  "h-11 shrink-0 whitespace-nowrap rounded-xl border px-3 text-[12.5px] font-bold transition",
                   unreadOnly ? "border-brand-400 bg-brand-50 text-brand-700" : "border-slate-300 bg-white text-ink-mute hover:text-ink",
                 )}
               >
@@ -250,7 +269,7 @@ export default function AdminHelpPage() {
             </div>
             {visibleTickets.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-300 py-8 text-center text-[13px] text-ink-mute">
-                {unreadOnly || term ? "مفيش نتايج مطابقة" : "مفيش تذاكر مستنية الرد"}
+                {unreadOnly || term ? "مفيش نتايج مطابقة" : tab === "open" ? "مفيش تذاكر مفتوحة" : "مفيش محادثات خلصت"}
               </p>
             ) : (
               visibleTickets.map((t) => {
@@ -306,6 +325,28 @@ export default function AdminHelpPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge tone={STATUS_TONE[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
+                  {selected.status !== "closed" && (
+                    <Button
+                      variant={selected.status === "waiting_support" ? "primary" : "outline"}
+                      size="sm"
+                      loading={busy}
+                      onClick={async () => {
+                        const finishing = selected.status === "waiting_support";
+                        setBusy(true);
+                        const r = await api.adminSetHelpTicketStatus(selected.id, finishing ? "answered" : "waiting_support");
+                        setBusy(false);
+                        if (!r.ok) {
+                          toast.push(r.error, "error");
+                          return;
+                        }
+                        toast.push(finishing ? "المحادثة اتنقلت لـ خلصت" : "المحادثة رجعت مفتوحة", "success");
+                        if (finishing) setSelectedId(null);
+                        await load(true);
+                      }}
+                    >
+                      {selected.status === "waiting_support" ? "خلصت المحادثة" : "رجّعها مفتوحة"}
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"

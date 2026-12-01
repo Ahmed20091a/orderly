@@ -77,8 +77,8 @@ export default function AdminSellersPage() {
         </div>
       </div>
 
-      <div className="surface overflow-hidden">
-        <table className="w-full text-right">
+      <div className="surface overflow-x-auto">
+        <table className="w-full min-w-[560px] text-right">
           <thead className="bg-sand-50 text-[11.5px] uppercase tracking-wide text-ink-mute">
             <tr>
               <th className="px-4 py-3 font-semibold">المتجر</th>

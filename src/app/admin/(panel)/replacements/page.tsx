@@ -41,7 +41,7 @@ export default function ReplacementsPage() {
   }
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="min-w-0 max-w-2xl space-y-5">
       <div>
         <h1 className="text-xl font-extrabold text-ink">طلبات بديلة مجانية</h1>
         <p className="mt-1 text-[13px] leading-6 text-ink-mute">

@@ -82,7 +82,7 @@ export function PushToggle() {
 
   if (state === "unsupported") return null;
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex max-w-full flex-wrap items-center gap-2">
       {state === "on" ? (
         <Button variant="outline" size="sm" onClick={unsubscribe}>
           <BellOff className="h-4 w-4" />
@@ -95,6 +95,14 @@ export function PushToggle() {
         </Button>
       )}
       {error && <span className="text-[12px] font-semibold text-red-600">{error}</span>}
+      {state === "denied" && (
+        <ol className="w-full list-decimal space-y-1 rounded-xl border border-slate-200 bg-white px-8 py-3 text-[12.5px] leading-6 text-ink-soft">
+          <li>اضغط على أيقونة القفل 🔒 اللي جنب عنوان الموقع فوق.</li>
+          <li>اختار «إعدادات الموقع» (Site settings).</li>
+          <li>افتح «الإشعارات» (Notifications) واختار «السماح» (Allow).</li>
+          <li>ارجع للصفحة واعمل تحديث، وبعدها اضغط «تفعيل الإشعارات».</li>
+        </ol>
+      )}
     </span>
   );
 }

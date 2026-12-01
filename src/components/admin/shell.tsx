@@ -137,7 +137,7 @@ export function AdminShell({ children, initialSession }: { children: React.React
           </div>
         </aside>
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 max-w-full flex-1">
           <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-sand-50 px-4 sm:px-6">
             <div className="flex items-center gap-2 lg:hidden">
               <button
@@ -232,7 +232,7 @@ export function AdminShell({ children, initialSession }: { children: React.React
             </div>
           ) : null}
 
-          <main className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+          <main className="mx-auto w-full min-w-0 max-w-[1500px] overflow-x-clip px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
         </div>
       </div>
     </div>
