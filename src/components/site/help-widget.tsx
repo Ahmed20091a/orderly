@@ -259,22 +259,13 @@ export function HelpWidget() {
 
   return (
     <>
-      {open && (
-        <button
-          type="button"
-          aria-label="إغلاق الدعم"
-          onClick={() => setOpen(false)}
-          className="fixed inset-0 z-40 bg-ink/30 sm:hidden"
-        />
-      )}
-
       {open ? (
         <div
           role="dialog"
           aria-label="دعم Orderly"
-          className="fixed inset-x-0 bottom-0 z-50 sm:inset-x-auto sm:left-5 sm:bottom-24 sm:w-[380px]"
+          className="fixed bottom-3 left-3 z-50 w-[min(86vw,340px)] sm:bottom-24 sm:left-5 sm:w-[380px]"
         >
-          <div className="flex max-h-[85dvh] flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-lift sm:max-h-[70vh] sm:rounded-2xl">
+          <div className="flex max-h-[min(72dvh,560px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_48px_-16px_rgba(15,23,42,.30),0_6px_18px_-8px_rgba(15,23,42,.16)] sm:max-h-[70vh]">
             {/* Header */}
             <div className="flex items-center gap-2 border-b border-slate-100 bg-white px-4 py-3">
               {backStep[step] ? (
