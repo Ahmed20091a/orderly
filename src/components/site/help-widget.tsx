@@ -376,18 +376,22 @@ export function HelpWidget() {
   }, [open, ticket, staffLabel, nudged, server]);
 
   // Merged thread: local bot/setup messages + server conversation, oldest first.
+  // The visitor's own lines live in both; keep the local copy only.
+  const localUserBodies = new Set(local.filter((m) => m.kind === "user").map((m) => m.body));
   const messages: ChatMsg[] = [
     ...local,
-    ...(server?.messages ?? []).map((m): ChatMsg => {
-      const at = Date.parse(m.at);
-      return {
-        id: `s-${m.at}-${m.body.length}`,
-        kind: m.author === "merchant" ? "user" : "support",
-        label: m.label,
-        body: m.body,
-        at: Number.isNaN(at) ? Date.now() : at,
-      };
-    }),
+    ...(server?.messages ?? [])
+      .filter((m) => m.author !== "merchant" || !localUserBodies.has(m.body))
+      .map((m): ChatMsg => {
+        const at = Date.parse(m.at);
+        return {
+          id: `s-${m.at}-${m.body.length}`,
+          kind: m.author === "merchant" ? "user" : "support",
+          label: m.label,
+          body: m.body,
+          at: Number.isNaN(at) ? Date.now() : at,
+        };
+      }),
   ].sort((a, b) => a.at - b.at);
 
   if (staffLabel) {
@@ -564,13 +568,11 @@ export function HelpWidget() {
         return next;
       });
       writeActive(t);
-      // The new conversation gets its own local segment: carry over the pending user line.
-      const carried = local.filter((m) => m.pending);
+      // The whole conversation so far stays visible above the transfer line.
       setTicket(t);
       setServer(null);
       setClosed(false);
-      setLocal([...carried]);
-      setLocal((l) => [...l, sysMsg(`تم تحويل لـ ${DEFAULT_SUPPORT_NAME} من الدعم`)]);
+      setLocal((l) => [...l.map((m) => (m.pending ? { ...m, pending: false } : m)), sysMsg(`تم تحويل لـ ${DEFAULT_SUPPORT_NAME} من الدعم`)]);
       setHandoffName(DEFAULT_SUPPORT_NAME);
       await loadThread(t, true);
     } catch {
