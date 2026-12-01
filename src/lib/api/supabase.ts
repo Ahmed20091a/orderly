@@ -51,7 +51,7 @@ import {
   adminUpdateSettingsAction,
   claimAdminAction,
 } from "@/app/actions/admin";
-import { listHelpTicketsAction, noteHelpTicketAction, replyHelpTicketAction } from "@/app/actions/admin-help";
+import { listHelpTicketsAction, markHelpTicketReadAction, noteHelpTicketAction, replyHelpTicketAction } from "@/app/actions/admin-help";
 import type { OrderStatus } from "@/lib/types";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -175,6 +175,7 @@ export const supabaseApi: Api = {
   adminListHelpTickets: () => listHelpTicketsAction(),
   adminReplyHelpTicket: (id, body, label) => replyHelpTicketAction(id, body, label),
   adminNoteHelpTicket: (id, body) => noteHelpTicketAction(id, body),
+  adminMarkHelpTicketRead: (id) => markHelpTicketReadAction(id),
   adminLookupOrder: async () => fail("الميزة دي لسه مش متاحة، هتتفعّل قريبًا"),
   adminCreateReplacement: async () => fail("الميزة دي لسه مش متاحة، هتتفعّل قريبًا"),
   claimAdmin: (token) => claimAdminAction(token),

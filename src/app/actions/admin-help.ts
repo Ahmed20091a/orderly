@@ -127,6 +127,19 @@ export async function replyHelpTicketAction(ticketId: string, body: string, labe
   return { ok: true, data: null };
 }
 
+/** Marks a ticket read when the admin opens it. */
+export async function markHelpTicketReadAction(ticketId: string): Promise<Result<null>> {
+  const ctx = await requireAdmin();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+
+  const id = uuidSchema.safeParse(ticketId);
+  if (!id.success) return { ok: false, error: "التذكرة غير موجودة" };
+
+  const { error } = await ctx.user.rpc("help_admin_mark_read", { p_ticket: id.data });
+  if (error) return { ok: false, error: translateHelpError(error.message) };
+  return { ok: true, data: null };
+}
+
 /** Internal note: saved on the ticket, never shown to the merchant. */
 export async function noteHelpTicketAction(ticketId: string, body: string): Promise<Result<null>> {
   const ctx = await requireAdmin();

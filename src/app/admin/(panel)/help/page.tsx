@@ -30,6 +30,8 @@ export default function AdminHelpPage() {
   const toast = useToast();
   const [tickets, setTickets] = useState<HelpTicketSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
   const [label, setLabel] = useState("");
@@ -67,6 +69,29 @@ export default function AdminHelpPage() {
   }, [load]);
 
   const selected = tickets.find((t) => t.id === selectedId) ?? null;
+
+  function openTicket(id: string) {
+    setSelectedId(id);
+    const t = tickets.find((x) => x.id === id);
+    if (t && t.unread > 0) {
+      // Mark read on open: zero the badge now, confirm through the server action.
+      setTickets((all) => all.map((x) => (x.id === id ? { ...x, unread: 0 } : x)));
+      api.adminMarkHelpTicketRead(id).then((r) => {
+        if (!r.ok) toast.push(r.error, "error");
+      });
+    }
+  }
+
+  const term = search.trim().toLowerCase();
+  const visibleTickets = tickets.filter((t) => {
+    if (unreadOnly && t.unread === 0) return false;
+    if (!term) return true;
+    return (
+      t.name.toLowerCase().includes(term) ||
+      t.phone.toLowerCase().includes(term) ||
+      t.topic.toLowerCase().includes(term)
+    );
+  });
 
   useEffect(() => {
     const box = scrollRef.current;
@@ -138,27 +163,60 @@ export default function AdminHelpPage() {
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
           {/* Ticket list */}
           <div className={cn("space-y-2", selected && "hidden lg:block")}>
-            {tickets.map((t) => (
+            <div className="flex gap-2">
+              <div className="flex-1">
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="دوّر بالاسم أو الرقم أو الموضوع..."
+                  aria-label="بحث في التذاكر"
+                />
+              </div>
               <button
-                key={t.id}
                 type="button"
-                onClick={() => setSelectedId(t.id)}
+                onClick={() => setUnreadOnly((v) => !v)}
+                aria-pressed={unreadOnly}
                 className={cn(
-                  "w-full rounded-xl border px-3.5 py-3 text-start transition",
-                  selectedId === t.id ? "border-brand-400 bg-brand-50" : "border-slate-200 bg-white hover:border-slate-300",
+                  "h-11 shrink-0 rounded-xl border px-3 text-[12.5px] font-bold transition",
+                  unreadOnly ? "border-brand-400 bg-brand-50 text-brand-700" : "border-slate-300 bg-white text-ink-mute hover:text-ink",
                 )}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-[13.5px] font-bold text-ink">{t.name}</p>
-                  <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Badge>
-                </div>
-                <p className="mt-0.5 truncate text-[12.5px] text-ink-mute">{t.topic}</p>
-                <div className="mt-1 flex items-center justify-between text-[11.5px] text-ink-mute">
-                  <span dir="ltr">{t.phone}</span>
-                  {t.unread > 0 && <span className="rounded-full bg-brand-600 px-2 py-0.5 font-bold text-white">{t.unread} جديدة</span>}
-                </div>
+                غير المقروءة
               </button>
-            ))}
+            </div>
+            {visibleTickets.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-300 py-8 text-center text-[13px] text-ink-mute">
+                {unreadOnly || term ? "مفيش نتايج مطابقة" : "مفيش تذاكر"}
+              </p>
+            ) : (
+              visibleTickets.map((t) => {
+                const last = t.messages[t.messages.length - 1];
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => openTicket(t.id)}
+                    className={cn(
+                      "w-full rounded-xl border px-3.5 py-3 text-start transition",
+                      selectedId === t.id ? "border-brand-400 bg-brand-50" : "border-slate-200 bg-white hover:border-slate-300",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className={cn("truncate text-[13.5px] text-ink", t.unread > 0 ? "font-black" : "font-bold")}>{t.name}</p>
+                      <span className="shrink-0 text-[10.5px] text-ink-mute">{t.lastMessageAt ? formatDateTime(t.lastMessageAt) : ""}</span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[12.5px] text-ink-mute">
+                      {t.topic}
+                      {last ? ` · ${last.body}` : ""}
+                    </p>
+                    <div className="mt-1 flex items-center justify-between text-[11.5px] text-ink-mute">
+                      <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Badge>
+                      {t.unread > 0 && <span className="rounded-full bg-brand-600 px-2 py-0.5 font-bold text-white">{t.unread} جديدة</span>}
+                    </div>
+                  </button>
+                );
+              })
+            )}
           </div>
 
           {/* Thread */}
