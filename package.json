@@ -40,7 +40,8 @@
     "test:help-audit": "node scripts/help-audit-check.mjs",
     "test:rls-two-merchants": "node scripts/rls-two-merchants-check.mjs",
     "test:replacements": "node scripts/replacements-check.mjs",
-    "test:admin-gate-reverse": "node scripts/admin-gate-reverse-check.mjs"
+    "test:admin-gate-reverse": "node scripts/admin-gate-reverse-check.mjs",
+    "test:rating-token": "node scripts/rating-token-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",

@@ -79,6 +79,8 @@ jobs:
         run: npm run test:aal1-matrix
       - name: الفحص العكسي لبوابة الأدمن (pg_proc)
         run: npm run test:admin-gate-reverse
+      - name: اختبارات رمز التقييم
+        run: npm run test:rating-token
       - name: تدقيق رسائل المساعدة
         run: npm run test:help-audit
       - name: اختبارات RLS
