@@ -233,7 +233,7 @@ export type OrderInput = {
 };
 
 export type HelpTicketStatus = "waiting_support" | "answered" | "closed";
-export type HelpAuthor = "merchant" | "admin" | "assistant" | "note";
+export type HelpAuthor = "merchant" | "admin" | "assistant" | "note" | "system";
 
 export interface HelpTicketMessage {
   author: HelpAuthor;

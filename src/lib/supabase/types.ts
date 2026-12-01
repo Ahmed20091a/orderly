@@ -272,6 +272,7 @@ export interface Database {
       help_admin_note: { Args: { p_ticket: string; p_body: string }; Returns: Json };
       help_admin_mark_read: { Args: { p_ticket: string }; Returns: Json };
       help_admin_set_status: { Args: { p_ticket: string; p_status: string }; Returns: Json };
+      help_admin_end: { Args: { p_ticket: string; p_text: string }; Returns: Json };
       help_close_ticket: { Args: { p_ticket: string; p_claim: string }; Returns: Json };
       google_new_nonce: { Args: { p_nonce: string; p_ttl_seconds: number }; Returns: undefined };
       google_use_nonce: { Args: { p_nonce: string; p_user?: string | null }; Returns: boolean };

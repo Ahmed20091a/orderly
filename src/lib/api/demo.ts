@@ -284,6 +284,9 @@ export const demoApi: Api = {
   async adminDeleteHelpTicket() {
     return fail("الميزة دي لسه مش متاحة، هتتفعّل قريبًا");
   },
+  async adminEndHelpTicket() {
+    return { ok: true, data: null };
+  },
   async adminReplyHelpTicket() {
     return fail("تذاكر الدعم بتشتغل في وضع Supabase فقط");
   },

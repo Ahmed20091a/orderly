@@ -69,7 +69,7 @@ type RpcTicket = {
   messages?: unknown;
 };
 
-const AUTHORS: HelpAuthor[] = ["merchant", "admin", "assistant", "note"];
+const AUTHORS: HelpAuthor[] = ["merchant", "admin", "assistant", "note", "system"];
 const STATUSES: HelpTicketStatus[] = ["waiting_support", "answered", "closed"];
 
 function mapMessage(raw: RpcMessage): HelpTicketMessage | null {
@@ -182,6 +182,21 @@ export async function setHelpTicketStatusAction(ticketId: string, status: HelpTi
   if (!STATUSES.includes(status)) return { ok: false, error: "حالة غير صالحة" };
 
   const { error } = await ctx.user.rpc("help_admin_set_status", { p_ticket: id.data, p_status: status });
+  if (error) return { ok: false, error: translateHelpError(error.message) };
+  return { ok: true, data: null };
+}
+
+/** Ends a conversation with a closing line the visitor can read, then closes it (migration 0085). */
+export async function endHelpTicketAction(ticketId: string, text: string): Promise<Result<null>> {
+  const ctx = await requireAdmin();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+
+  const id = uuidSchema.safeParse(ticketId);
+  if (!id.success) return { ok: false, error: "التذكرة غير موجودة" };
+  const clean = typeof text === "string" ? text.trim() : "";
+  if (clean.length < 1 || clean.length > 200) return { ok: false, error: "اكتب سطر الإنهاء (حتى 200 حرف)" };
+
+  const { error } = await ctx.user.rpc("help_admin_end", { p_ticket: id.data, p_text: clean });
   if (error) return { ok: false, error: translateHelpError(error.message) };
   return { ok: true, data: null };
 }

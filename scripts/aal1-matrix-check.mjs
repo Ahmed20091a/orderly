@@ -39,13 +39,14 @@ const CALLS = (ticket, tag) => ({
   admin_stats: ["select public.admin_stats()", []],
   admin_update_settings: ["select public.admin_update_settings($1::jsonb)", [JSON.stringify({ freePlanMonthlyOrders: 51 })]],
   help_admin_delete: ["select public.help_admin_delete($1)", [ticket.delete]],
+  help_admin_end: ["select public.help_admin_end($1, 'تم إنهاء المحادثة')", [ticket.end]],
   help_admin_mark_read: ["select public.help_admin_mark_read($1)", [ticket.keep]],
   help_admin_note: ["select public.help_admin_note($1, 'ملاحظة')", [ticket.keep]],
   help_admin_reply: ["select public.help_admin_reply($1, 'رد', null, 'admin')", [ticket.keep]],
   help_admin_set_status: ["select public.help_admin_set_status($1, 'answered')", [ticket.keep]],
   help_list_tickets: ["select public.help_list_tickets(10)", []],
 });
-const tickets = async () => ({ keep: await newTicket(), delete: await newTicket() });
+const tickets = async () => ({ keep: await newTicket(), delete: await newTicket(), end: await newTicket() });
 
 // ---- the surface, read from the database rather than hardcoded
 const fns = (await o.query(`select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -56,7 +57,7 @@ const SIGNIN_PROBES = ["admin_access", "admin_email_verified", "admin_issue_emai
 const adminSurface = names.filter((n) => /^(admin_|help_admin_|help_list_tickets)/.test(n));
 const ungated = adminSurface.filter((n) => !gated.includes(n) && !SIGNIN_PROBES.includes(n));
 suite.check("every admin RPC except the sign-in probes runs the aal2 assertion", ungated.length === 0, ungated.join());
-const walked = Object.keys(CALLS({ keep: "x", delete: "y" }, "t")).sort();
+const walked = Object.keys(CALLS({ keep: "x", delete: "y", end: "z" }, "t")).sort();
 suite.check("the aal2-gated set is exactly the surface this suite walks", gated.join() === walked.join(), `gated=${gated.join()} walked=${walked.join()}`);
 
 // ---- the switch is off by default, and only the owner can flip it

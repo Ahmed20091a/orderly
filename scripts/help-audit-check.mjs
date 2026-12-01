@@ -56,11 +56,34 @@ e = await expectError(c, "select public.help_staff_reply($1, 'فريق الدع�
 const staff = (await audits()).filter((a) => a.action === "help.staff_reply");
 suite.check("the service-role staff reply still writes help.staff_reply", e === null && staff.length === 1 && JSON.stringify(staff[0].details) === JSON.stringify({ label: "فريق الدعم" }), `${e ?? ""} ${JSON.stringify(staff)}`);
 
+// ---- the name change dropped a system transfer line, the same name again does not
+let sys = (await o.query("select body from public.help_messages where ticket_id=$1 and author='system'", [tk.ticket_id])).rows;
+suite.check("renaming the support person inserts one transfer line", sys.length === 1 && sys[0].body === "تم تحويلك إلى فريق الدعم", JSON.stringify(sys));
+e = await expectError(c, "select public.help_staff_reply($1, 'فريق الدعم', 'رد تاني')", [tk.ticket_id]);
+sys = (await o.query("select body from public.help_messages where ticket_id=$1 and author='system'", [tk.ticket_id])).rows;
+suite.check("same name again: no second transfer line", e === null && sys.length === 1, `${e ?? ""} ${JSON.stringify(sys)}`);
+const thread = (await o.query("select public.help_ticket_thread($1, $2) t", [tk.ticket_id, tk.claim])).rows[0].t;
+suite.check("the visitor thread includes the transfer line", JSON.stringify(thread.messages).includes("تم تحويلك إلى فريق الدعم"), "");
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
+
+// ---- ending the conversation: closing line + closed + audit
+e = await expectError(c, "select public.help_admin_end($1, 'تم إنهاء المحادثة')", [tk.ticket_id]);
+const endSys = (await o.query("select body from public.help_messages where ticket_id=$1 and author='system' order by created_at desc limit 1", [tk.ticket_id])).rows[0];
+const st = (await o.query("select status from public.help_tickets where id=$1", [tk.ticket_id])).rows[0].status;
+row = (await audits()).filter((a) => a.action === "help.ticket_status").at(-1);
+suite.check("help_admin_end: closing line, ticket closed, audit written", e === null && endSys?.body === "تم إنهاء المحادثة" && st === "closed" && JSON.stringify(row?.details) === JSON.stringify({ status: "closed" }), `${e ?? ""} ${JSON.stringify({ endSys, st, row })}`);
+await actAs(c, { role: "service_role" });
+e = await expectError(c, "select public.help_staff_reply($1, 'فريق الدعم', 'بعد القفل')", [tk.ticket_id]);
+suite.check("a closed ticket refuses staff replies", (e ?? "").includes("ticket_not_open"), e ?? "allowed");
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
+e = await expectError(c, "select public.help_admin_set_status($1, 'waiting_support')", [tk.ticket_id]);
+suite.check("reopen for the delete flow", e === null, e ?? "");
+
 // ---- delete records the ticket and its message count
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
 e = await expectError(c, "select public.help_admin_delete($1)", [tk.ticket_id]);
 row = (await audits()).find((a) => a.action === "help_ticket.deleted");
-suite.check("the delete writes help_ticket.deleted with name and message count", e === null && row?.target_id === tk.ticket_id && Number(row?.details.messages) === 5, `${e ?? ""} ${JSON.stringify(row?.details)}`);
+suite.check("the delete writes help_ticket.deleted with name and message count", e === null && row?.target_id === tk.ticket_id && Number(row?.details.messages) === 8, `${e ?? ""} ${JSON.stringify(row?.details)}`);
 
 // ---- every action on the ticket is attributed to the same admin, and the log holds no bodies
 const all = await audits();

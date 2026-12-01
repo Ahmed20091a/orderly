@@ -113,6 +113,7 @@ export interface Api {
   adminNoteHelpTicket(id: string, body: string): Promise<Result<null>>;
   adminMarkHelpTicketRead(id: string): Promise<Result<null>>;
   adminSetHelpTicketStatus(id: string, status: HelpTicketStatus): Promise<Result<null>>;
+  adminEndHelpTicket(id: string, text: string): Promise<Result<null>>;
   claimAdmin(token: string): Promise<Result<null>>;
 }
 

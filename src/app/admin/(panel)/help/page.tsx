@@ -46,6 +46,8 @@ export default function AdminHelpPage() {
   const [tab, setTab] = useState<"open" | "done">("open");
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
+  const [ending, setEnding] = useState(false);
+  const [endText, setEndText] = useState("تم إنهاء المحادثة");
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<"admin" | "assistant">("assistant");
   const [loading, setLoading] = useState(true);
@@ -121,9 +123,9 @@ export default function AdminHelpPage() {
 
   async function sendReply() {
     if (!selected || !reply.trim()) return;
-    // The display name is fixed for the conversation once a staff reply exists.
-    const existing = selected.messages.find((m) => m.author !== "merchant" && m.author !== "note" && m.label)?.label;
-    const cleanLabel = (existing ?? label).trim();
+    // The typed name wins every time (owner decision 2026-12-01). A name change drops a
+    // "تم تحويلك إلى <name>" line into the conversation server-side.
+    const cleanLabel = label.trim();
     if (!cleanLabel) {
       toast.push("اكتب اسمك عشان يظهر مع الرد", "error");
       return;
@@ -325,27 +327,66 @@ export default function AdminHelpPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge tone={STATUS_TONE[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
-                  {selected.status !== "closed" && (
+                  {selected.status !== "closed" && !ending && (
                     <Button
                       variant={selected.status === "waiting_support" ? "primary" : "outline"}
                       size="sm"
                       loading={busy}
                       onClick={async () => {
                         const finishing = selected.status === "waiting_support";
+                        if (finishing) {
+                          setEndText("تم إنهاء المحادثة");
+                          setEnding(true);
+                          return;
+                        }
                         setBusy(true);
-                        const r = await api.adminSetHelpTicketStatus(selected.id, finishing ? "answered" : "waiting_support");
+                        const r = await api.adminSetHelpTicketStatus(selected.id, "waiting_support");
                         setBusy(false);
                         if (!r.ok) {
                           toast.push(r.error, "error");
                           return;
                         }
-                        toast.push(finishing ? "المحادثة اتنقلت لـ خلصت" : "المحادثة رجعت مفتوحة", "success");
-                        if (finishing) setSelectedId(null);
+                        toast.push("المحادثة رجعت مفتوحة", "success");
                         await load(true);
                       }}
                     >
                       {selected.status === "waiting_support" ? "خلصت المحادثة" : "رجّعها مفتوحة"}
                     </Button>
+                  )}
+                  {ending && selected.status !== "closed" && (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={endText}
+                        onChange={(e) => setEndText(e.target.value)}
+                        maxLength={200}
+                        aria-label="سطر الإنهاء"
+                        className="h-9 w-48"
+                      />
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        loading={busy}
+                        disabled={!endText.trim()}
+                        onClick={async () => {
+                          setBusy(true);
+                          const r = await api.adminEndHelpTicket(selected.id, endText);
+                          setBusy(false);
+                          if (!r.ok) {
+                            toast.push(r.error, "error");
+                            return;
+                          }
+                          toast.push("المحادثة اتنهت", "success");
+                          setEnding(false);
+                          setSelectedId(null);
+                          await load(true);
+                        }}
+                      >
+                        إنهاء
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => setEnding(false)}>
+                        إلغاء
+                      </Button>
+                    </div>
                   )}
                   <Button
                     variant="outline"
@@ -391,7 +432,9 @@ export default function AdminHelpPage() {
 
               <div ref={scrollRef} className="max-h-[46vh] flex-1 space-y-3 overflow-y-auto px-4 py-4">
                 {selected.messages.map((m, i) =>
-                  m.author === "note" ? (
+                  m.author === "system" ? (
+                    <p key={i} className="py-0.5 text-center text-[11.5px] font-semibold text-ink-mute">{m.body}</p>
+                  ) : m.author === "note" ? (
                     <div key={i} className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5">
                       <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-bold text-amber-700">
                         <StickyNote className="h-3.5 w-3.5" />

@@ -22,7 +22,7 @@ type ChatMsg = {
 
 type Stored = { id: string; claim: string; name?: string; phone?: string };
 
-type ServerMessage = { author: "merchant" | "admin" | "assistant"; label: string | null; body: string; at: string };
+type ServerMessage = { author: "merchant" | "admin" | "assistant" | "system"; label: string | null; body: string; at: string };
 type ServerThread = {
   id: string;
   status: "waiting_support" | "answered" | "closed";
@@ -78,7 +78,7 @@ const TREE: TreeNode[] = [
   {
     id: "other",
     label: "مشكلتي مش موجودة هنا",
-    answer: "ماشي، ابعت مشكلتك لفريق الدعم وهيردو عليك هنا في المحادثة.",
+    answer: "ماشي، دوس على «كلّم فريق الدعم» تحت، وهيردو عليك هنا في المحادثة.",
     children: [CONTACT_NODE],
   },
 ];
@@ -90,6 +90,51 @@ const NODE_INDEX: Record<string, TreeNode> = {};
     if (n.children) index(n.children);
   }
 })([...TREE, CONTACT_NODE]);
+
+const FAQ_LEAVES: TreeNode[] = Object.values(NODE_INDEX).filter((n) => n.answer);
+
+// The bot answers free text itself before support is ever involved (owner decision
+// 2026-12-01: no instant staff handoff - FAQ first, humans only on explicit request).
+// Arabic matching folds hamza/alef forms, ta marbuta and yeh variants, drops diacritics
+// and the definite article, so "الطلبات" and "طلب" compare equal.
+const normAr = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
+    .replace(/\u0629/g, "\u0647")
+    .replace(/\u0649/g, "\u064A");
+const faqWords = (s: string): string[] =>
+  normAr(s)
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((w) => w.replace(/^\u0627\u0644/, ""))
+    .filter((w) => w.length >= 3);
+
+function matchFaq(text: string): TreeNode | null {
+  const q = new Set(faqWords(text));
+  if (q.size === 0) return null;
+  let best: TreeNode | null = null;
+  let bestScore = 0;
+  for (const n of FAQ_LEAVES) {
+    const label = new Set(faqWords(n.label));
+    const answer = new Set(faqWords(n.answer ?? ""));
+    let score = 0;
+    for (const w of q) {
+      if (label.has(w)) score += 2;
+      else if (answer.has(w)) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = n;
+    }
+  }
+  return bestScore >= 2 ? best : null;
+}
+
+// Typed phrases that count as the visitor explicitly asking for a human; they open the
+// same intake as tapping "كلّم فريق الدعم". Anything else stays with the bot.
+const HUMAN_RE = /(اكلم|اتكلم|اتواصل|تواصل).*(حد|فريق|دعم|موظف|بشر|انسان)|(خدمه العملاء)|(حد من الدعم)|(دعم فني)/;
+const wantsHuman = (text: string): boolean => HUMAN_RE.test(normAr(text));
 
 // Visitor chat state lives in localStorage: the conversation survives reloads, new tabs and
 // browser restarts, so the visitor can always come back to it (owner decision 2026-12-01: keep
@@ -113,7 +158,7 @@ const INTAKE_TYPING_MS = 2000;
 const NEW_CHAT_LOCKED_NOTE = "لازم تنهي المحادثة الحالية الأول عشان تبدأ محادثة جديدة.";
 const DEFAULT_TOPIC: HelpTopic = "حاجة تانية";
 
-const GREETING = "أهلاً بيك في دعم Orderly 👋 اختار موضوع من دول ورد عليك فورًا، أو اكتب سؤالك على طول وفريق الدعم هيتابعه.";
+const GREETING = "أهلاً بيك في دعم Orderly 👋 اختار موضوع من دول ورد عليك فورًا، أو اكتب سؤالك وأنا هجاوبك على طول.";
 const ASK_NAME = "أهلاً بيك في دعم Orderly 👋 عشان نقدر نساعدك صح، الأول اسمك إيه؟";
 const DONE_LINE = "تم الانتهاء";
 
@@ -492,7 +537,7 @@ export function HelpWidget() {
         const at = Date.parse(m.at);
         return {
           id: `s-${m.at}-${m.body.length}`,
-          kind: m.author === "merchant" ? "user" : "support",
+          kind: m.author === "merchant" ? "user" : m.author === "system" ? "sys" : "support",
           label: m.label,
           body: m.body,
           at: Number.isNaN(at) ? Date.now() : at,
@@ -633,6 +678,12 @@ export function HelpWidget() {
   }
 
   function startNew() {
+    // A new conversation opens exactly like the first time: no leftover draft state.
+    try {
+      store()?.removeItem(CHAT_NEW_KEY);
+    } catch {
+      /* non-critical */
+    }
     activate(null);
   }
 
@@ -682,25 +733,30 @@ export function HelpWidget() {
     }
   }
 
+  // The only two doors to a human: the "كلّم فريق الدعم" chip, or the visitor typing an
+  // explicit request for one. Both land here; identity comes from the intake questions.
+  function requestContact() {
+    const id = readVisitorId();
+    const knownName = (pendingName || id?.name || "").trim();
+    const knownPhone = (pendingPhone || id?.phone || "").trim();
+    if (knownName && knownPhone) {
+      void createTicket(knownName, knownPhone, "محتاج مساعدة من فريق الدعم.");
+    } else if (knownName) {
+      setAwaiting("phone");
+      botReply("حاضر! قبل ما أوصلك بفريق الدعم: رقم تليفونك؟");
+    } else {
+      setAwaiting("name");
+      botReply("حاضر! قبل ما أوصلك بفريق الدعم: اسمك إيه؟");
+    }
+  }
+
   function tapNode(node: TreeNode) {
     // After the transfer to support the bot stays completely silent for the rest of the
     // conversation - option taps included. Only staff replies appear from here on.
     if (ticket) return;
     setLocal((l) => [...l, userMsg(node.label)]);
     if (node.contact) {
-      // The bot's own message offered support; hand the visitor to the intake questions.
-      const id = readVisitorId();
-      const knownName = (pendingName || id?.name || "").trim();
-      const knownPhone = (pendingPhone || id?.phone || "").trim();
-      if (knownName && knownPhone) {
-        void createTicket(knownName, knownPhone, "محتاج مساعدة من فريق الدعم.");
-      } else if (knownName) {
-        setAwaiting("phone");
-        botReply("حاضر! قبل ما أوصلك بفريق الدعم: رقم تليفونك؟");
-      } else {
-        setAwaiting("name");
-        botReply("حاضر! قبل ما أوصلك بفريق الدعم: اسمك إيه؟");
-      }
+      requestContact();
       return;
     }
     if (node.children) {
@@ -828,24 +884,19 @@ export function HelpWidget() {
 
     // A normal message.
     if (!ticket) {
-      // No ticket yet: hold this as the first support message; identity comes from the intake.
-      setLocal((l) => [...l, userMsg(text, true)]);
-      const id = readVisitorId();
-      const knownName = (pendingName || id?.name || "").trim();
-      const knownPhone = (pendingPhone || id?.phone || "").trim();
-      if (knownName && knownPhone) {
-        await createTicket(knownName, knownPhone, text);
+      // No ticket yet: the bot answers first and free text never opens a ticket on its
+      // own (owner decision 2026-12-01). Support gets involved only on an explicit ask.
+      setLocal((l) => [...l, userMsg(text)]);
+      if (wantsHuman(text)) {
+        requestContact();
         return;
       }
-      if (knownName) {
-        setPendingName(knownName);
-        setAwaiting("phone");
-        botReply("حاضر! قبل ما أوصل رسالتك للدعم: رقم تليفونك؟");
+      const hit = matchFaq(text);
+      if (hit) {
+        botReply(hit.answer ?? "", [CONTACT_ID]);
         return;
       }
-      setIntake(true);
-      setAwaiting("name");
-      botReply(ASK_NAME);
+      botReply("لسه مش لاقي رد جاهز على سؤالك ده. اختار أقرب موضوع من دول، أو كلّم فريق الدعم:", [...TREE.map((n) => n.id), CONTACT_ID]);
       return;
     }
 
