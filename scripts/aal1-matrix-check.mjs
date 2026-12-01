@@ -23,11 +23,19 @@ const ADMIN2 = "cccccccc-3333-4333-8333-cccccccccccc";
 await o.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, 'admin2@shop.test', '{\"store_name\":\"إدارة ٢\"}')", [ADMIN2]);
 await o.query("insert into public.admins (user_id, note) values ($1, 'second')", [ADMIN2]);
 
+// Replacement-order calls get their own seller, never touched by the suspend checks.
+const SELLER_R = "dddddddd-4444-4444-8444-dddddddddddd";
+await o.query(
+  "insert into auth.users (id, email, raw_user_meta_data) values ($1, 'r@shop.test', '{\"store_name\":\"متجر ر\",\"owner_name\":\"ر\",\"phone\":\"01000000003\"}')",
+  [SELLER_R],
+);
+const newOrder = async () =>
+  (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, channel, source, review_status, status) values ($1, 'زبون تجربة', '01000000000', 'whatsapp', 'manual', 'accepted', 'new') returning public_id", [SELLER_R])).rows[0].public_id;
 const newTicket = async () =>
   (await o.query("insert into public.help_tickets (claim_secret, name, phone, topic) values ('s', 'أحمد', '01000000000', 'سؤال') returning id")).rows[0].id;
 
 /** One entry per admin RPC; the delete gets its own ticket so the other calls still find theirs. */
-const CALLS = (ticket, tag) => ({
+const CALLS = (ticket, tag, orderCode) => ({
   admin_audit_log: ["select public.admin_audit_log(10)", []],
   admin_drop_push_subscription: ["select public.admin_drop_push_subscription($1)", [`https://fcm.googleapis.com/${tag}`]],
   admin_get_settings: ["select public.admin_get_settings()", []],
@@ -35,6 +43,8 @@ const CALLS = (ticket, tag) => ({
   admin_save_push_subscription: ["select public.admin_save_push_subscription($1,$2,$3)", [`https://fcm.googleapis.com/${tag}`, "B".repeat(40), "a".repeat(12)]],
   admin_review_payment_exception: ["select public.admin_review_payment_exception($1, 'kept')", ["00000000-0000-4000-8000-000000000000"]],
   admin_set_seller_status: ["select public.admin_set_seller_status($1, 'suspended')", [IDS.B]],
+  admin_create_replacement: ["select public.admin_create_replacement($1, 'damaged')", [orderCode]],
+  admin_lookup_order: ["select public.admin_lookup_order($1)", [orderCode]],
   admin_payment_exceptions: ["select public.admin_payment_exceptions()", []],
   admin_stats: ["select public.admin_stats()", []],
   admin_update_settings: ["select public.admin_update_settings($1::jsonb)", [JSON.stringify({ freePlanMonthlyOrders: 51 })]],
@@ -57,7 +67,7 @@ const SIGNIN_PROBES = ["admin_access", "admin_email_verified", "admin_issue_emai
 const adminSurface = names.filter((n) => /^(admin_|help_admin_|help_list_tickets)/.test(n));
 const ungated = adminSurface.filter((n) => !gated.includes(n) && !SIGNIN_PROBES.includes(n));
 suite.check("every admin RPC except the sign-in probes runs the aal2 assertion", ungated.length === 0, ungated.join());
-const walked = Object.keys(CALLS({ keep: "x", delete: "y", end: "z" }, "t")).sort();
+const walked = Object.keys(CALLS({ keep: "x", delete: "y", end: "z" }, "t", "w")).sort();
 suite.check("the aal2-gated set is exactly the surface this suite walks", gated.join() === walked.join(), `gated=${gated.join()} walked=${walked.join()}`);
 
 // ---- the switch is off by default, and only the owner can flip it
@@ -76,8 +86,9 @@ const verifyEmailCode = (userId, sid, ch) =>
 await verifyEmailCode(IDS.ADMIN, S_ADMIN, "a");
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
 let tk = await tickets();
+let oc = await newOrder();
 let blocked = [];
-for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s1"))) {
+for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s1", oc))) {
   const err = await expectError(c, sql, params);
   if (err && !(name === "admin_review_payment_exception" && err.includes("not_found"))) blocked.push(`${name}: ${err}`);
 }
@@ -92,8 +103,9 @@ suite.check("with a verified authenticator the switch reports required", (await 
 await verifyEmailCode(IDS.ADMIN, S_ADMIN, "a"); // a fresh emailed code for this session
 const auditBefore = Number((await o.query("select count(*) n from public.audit_log")).rows[0].n);
 tk = await tickets();
+oc = await newOrder();
 let leaked = [];
-for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s2"))) {
+for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s2", oc))) {
   const err = await expectError(c, sql, params);
   if (!(err ?? "").includes("mfa_required")) leaked.push(`${name}: ${err ?? "allowed"}`);
 }
@@ -104,8 +116,9 @@ suite.check("the refused calls wrote no audit row", Number((await o.query("selec
 // ---- scenario 3: aal2 gets through, so the gate is what refused aal1
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
 tk = await tickets();
+oc = await newOrder();
 let stillBlocked = [];
-for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s3"))) {
+for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s3", oc))) {
   const err = await expectError(c, sql, params);
   if ((err ?? "").includes("mfa_required")) stillBlocked.push(`${name}: ${err}`);
 }
@@ -116,8 +129,9 @@ suite.check("the aal2 call did change seller B", (await o.query("select status f
 await verifyEmailCode(ADMIN2, S_ADMIN2, "b");
 await actAs(c, { role: "authenticated", sub: ADMIN2, aal: "aal1", session: S_ADMIN2 });
 tk = await tickets();
+oc = await newOrder();
 let lockedOut = [];
-for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s4"))) {
+for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s4", oc))) {
   const err = await expectError(c, sql, params);
   if (err && !(name === "admin_review_payment_exception" && err.includes("not_found"))) lockedOut.push(`${name}: ${err}`);
 }
