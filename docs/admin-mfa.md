@@ -53,7 +53,14 @@ Turning it on for an account whose authenticator is not at hand is a lockout, an
 The switch is a per-project row, it is reversible in one statement, and the break-glass path above needs only the
 database owner, so the decision belongs to the owner with the enrollment step already done, not to a default.
 
-## Enrollment plan (proposed 2026-12-01, pending the owner's decision)
+## Owner decision (2026-12-01, confirmed by Ahmed through the main agent)
+
+Ahmed decided to skip admin MFA for now: he has no authenticator app, and it is his call.
+The `admin_security.require_totp` switch stays OFF. Accepted risk, disclosed to reviewers:
+the admin panel is protected by password (and the emailed code) only. The enrollment plan
+below stays on file unchanged for whenever he wants it; do not re-ask him.
+
+## Enrollment plan (proposed 2026-12-01, superseded by the owner decision above)
 
 The reviewers asked for a dated stage for the switch. The switch itself stays off until
 Ahmed says otherwise; the code and database are ready for either answer today.
