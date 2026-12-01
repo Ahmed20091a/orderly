@@ -46,26 +46,26 @@ export function unlockSound(): void {
   }
 }
 
-/** Short two-tone notice for an incoming chat message. No-op while muted or locked. */
+/** Soft single bell (G4 ~392 Hz, faint octave harmonic, fast attack, smooth decay). No-op while muted or locked. */
 export function playMessageSound(): void {
   if (isSoundMuted() || !ctx || ctx.state !== "running") return;
   try {
     const now = ctx.currentTime;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-    gain.connect(ctx.destination);
-    const tone = (freq: number, start: number, length: number) => {
+    const partial = (freq: number, peak: number, decayEnd: number) => {
       const osc = ctx!.createOscillator();
+      const gain = ctx!.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, now + start);
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(peak, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + decayEnd);
       osc.connect(gain);
-      osc.start(now + start);
-      osc.stop(now + start + length);
+      gain.connect(ctx!.destination);
+      osc.start(now);
+      osc.stop(now + 1);
     };
-    tone(880, 0, 0.12);
-    tone(660, 0.12, 0.18);
+    partial(392, 0.16, 0.6); // fundamental G4, mostly faded by ~0.4s, silent by ~0.6s
+    partial(784, 0.04, 0.35); // faint octave for the bell feel
   } catch {
     /* never break chat over a sound */
   }
