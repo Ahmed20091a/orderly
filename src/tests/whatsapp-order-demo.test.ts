@@ -49,7 +49,7 @@ describe("story data", () => {
     expect(STAGES).toHaveLength(5);
     expect(EVENTS[0]).toMatchObject({ kind: "msg", who: "customer" });
     expect(EVENTS.some((e) => "text" in e && /https?:|www\.|\d{9,}/.test(e.text))).toBe(false); // no links or phone-like numbers
-    expect(totalDuration()).toBeLessThan(30_000); // one bounded pass, not endless autoplay
+    expect(totalDuration()).toBeLessThan(25_000); // one short pass; the section loops it with a hold at the end
   });
   it("derives stage states", () => {
     expect(stageStates(-1)).toEqual(["todo", "todo", "todo", "todo", "todo"]);
