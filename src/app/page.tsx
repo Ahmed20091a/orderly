@@ -27,6 +27,7 @@ import { Marketplace } from "@/components/site/marketplace";
 import { Reveal } from "@/components/site/reveal";
 import { LiveDashboardMock } from "@/components/site/live-mock";
 import { TrackingMock } from "@/components/site/tracking-mock";
+import { WhatsappOrderDemo } from "@/components/site/whatsapp-order-demo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useApi } from "@/lib/api";
@@ -185,6 +186,9 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* WhatsApp conversation to order demo (illustrative, fictional data) */}
+        <WhatsappOrderDemo />
 
         {/* At a glance */}
         <section id="stores" aria-labelledby="stores-h" className="mx-auto w-full max-w-6xl px-4 pt-16 sm:px-6">

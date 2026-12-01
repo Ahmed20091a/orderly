@@ -372,3 +372,108 @@ html.dark .tab-selected { background-color: #1f3a33; box-shadow: inset 0 0 0 1.5
 }
 html.reduce-motion .btn-shine::after { display: none; }
 html.reduce-motion .hero-mark { animation: none; }
+
+/* ---------- WhatsApp order demo (.wad) ----------
+   Class based, transform + opacity only, no inline styles. Entrances use fill-mode `backwards`
+   so no transform is kept after they finish. The component sets dir="rtl", so transform-origin: right is the reading start. */
+.wad {
+  --wad-panel-a: #ecfdf7; --wad-panel-b: #fbf9f5; --wad-line: #e2e8f0; --wad-chat: #f5f1e9;
+  --wad-in: #ffffff; --wad-out: #d1fae9; --wad-text: #0f1c24; --wad-meta: #33474f; --wad-chip: #e3f1ea;
+  --wad-head: #0d5f47; --wad-card: #ffffff; --wad-accent: #0d9668; --wad-on-accent: #ffffff; --wad-dot: #566770;
+  --wad-pill-bg: #d1fae9; --wad-pill-fg: #0c4e3c;
+}
+html.dark .wad {
+  --wad-panel-a: #0f1f1c; --wad-panel-b: #0a1215; --wad-line: #1f313a; --wad-chat: #0d171c;
+  --wad-in: #1a2a32; --wad-out: #14463a; --wad-text: #e6efec; --wad-meta: #b4c4c0; --wad-chip: #1a2a32;
+  --wad-head: #0d3d30; --wad-card: #111c22; --wad-accent: #34d3a0; --wad-on-accent: #04241a; --wad-dot: #9db0ab;
+  --wad-pill-bg: #14463a; --wad-pill-fg: #b9f5dd;
+}
+
+.wad-panel { overflow: hidden; border: 1px solid var(--wad-line); border-radius: 1.5rem; padding: 1.25rem; background: linear-gradient(180deg, var(--wad-panel-a), var(--wad-panel-b)); }
+@media (min-width: 640px) { .wad-panel { padding: 2rem; } }
+@media (min-width: 1024px) { .wad-panel { padding: 2.5rem; } }
+
+.wad-btn[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+
+/* chat window */
+.wad-window { overflow: hidden; border-radius: 1.25rem; border: 1px solid var(--wad-line); background: var(--wad-chat); box-shadow: 0 1px 2px rgba(15, 28, 36, 0.05), 0 18px 40px -20px rgba(15, 28, 36, 0.28); }
+.wad-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--wad-head); color: #fff; }
+.wad-head-sub { color: #d6efe6; }
+.wad-avatar { display: grid; place-items: center; flex-shrink: 0; width: 2.25rem; height: 2.25rem; border-radius: 9999px; background: rgba(255, 255, 255, 0.16); font-size: 14px; font-weight: 800; }
+.wad-tag { flex-shrink: 0; border-radius: 9999px; background: #d1fae9; color: #0c4e3c; padding: 0.2rem 0.6rem; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.wad-chat { list-style: none; margin: 0; padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+
+.wad-row { display: grid; }
+.wad-row > * { grid-area: 1 / 1; }
+.wad-row-c { justify-items: start; }
+.wad-row-m { justify-items: end; }
+.wad-bubble { margin: 0; max-width: 86%; padding: 0.5rem 0.8rem; border-radius: 1rem; border: 1px solid transparent; color: var(--wad-text); font-size: 13.5px; line-height: 1.7; overflow-wrap: anywhere; }
+.wad-row-c .wad-bubble { background: var(--wad-in); border-color: var(--wad-line); border-start-start-radius: 0.35rem; transform-origin: right bottom; }
+.wad-row-m .wad-bubble { background: var(--wad-out); border-start-end-radius: 0.35rem; transform-origin: left bottom; }
+
+.wad-typing { visibility: hidden; align-self: start; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.7rem 0.85rem; border-radius: 1rem; }
+.wad-row-c .wad-typing { background: var(--wad-in); border: 1px solid var(--wad-line); border-start-start-radius: 0.35rem; }
+.wad-row-m .wad-typing { background: var(--wad-out); border: 1px solid transparent; border-start-end-radius: 0.35rem; }
+.wad-d { display: block; width: 0.4rem; height: 0.4rem; border-radius: 9999px; background: var(--wad-dot); animation: wad-dot 1.05s ease-in-out infinite; }
+.wad-d:nth-child(2) { animation-delay: 0.15s; }
+.wad-d:nth-child(3) { animation-delay: 0.3s; }
+
+.wad-note-row { display: flex; justify-content: center; padding-block: 0.25rem; }
+.wad-note { border-radius: 9999px; background: var(--wad-chip); color: var(--wad-meta); padding: 0.25rem 0.8rem; font-size: 12px; font-weight: 600; line-height: 1.6; text-align: center; }
+
+/* phases (no class = shown / static) */
+.wad-pending { visibility: hidden; }
+.wad-typing-on .wad-bubble { visibility: hidden; }
+.wad-typing-on .wad-typing { visibility: visible; animation: wad-in 0.25s ease-out backwards; }
+.wad-fresh .wad-bubble, .wad-fresh .wad-note { animation: wad-in 0.42s cubic-bezier(0.16, 0.8, 0.2, 1) backwards; }
+
+/* order card */
+.wad-cardwrap { display: grid; }
+.wad-cardwrap > * { grid-area: 1 / 1; }
+.wad-card { border-radius: 1.25rem; border: 1px solid var(--wad-line); background: var(--wad-card); padding: 1rem; color: var(--wad-text); box-shadow: 0 1px 2px rgba(15, 28, 36, 0.05), 0 18px 40px -22px rgba(15, 28, 36, 0.28); }
+.wad-slot { visibility: hidden; display: grid; place-items: center; border: 2px dashed var(--wad-line); border-radius: 1.25rem; padding: 1rem; text-align: center; font-size: 12.5px; color: var(--wad-meta); }
+.wad-cardwrap.wad-pending .wad-slot { visibility: visible; }
+.wad-cardwrap.wad-pending .wad-card { visibility: hidden; }
+.wad-cardwrap.wad-fresh .wad-card { animation: wad-card-in 0.6s cubic-bezier(0.16, 0.8, 0.2, 1) backwards; }
+
+.wad-lines { margin: 0.75rem 0 0; border-top: 1px solid var(--wad-line); }
+.wad-lines > div { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--wad-line); font-size: 13px; }
+.wad-lines dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.wad-total { font-weight: 800; }
+.wad-pill { display: inline-block; margin: 0.85rem 0 0; border-radius: 9999px; background: var(--wad-pill-bg); color: var(--wad-pill-fg); padding: 0.25rem 0.75rem; font-size: 12.5px; font-weight: 800; }
+
+.wad-track { list-style: none; margin: 0.9rem 0 0; padding: 0; }
+.wad-step { position: relative; display: flex; align-items: flex-start; gap: 0.7rem; padding-bottom: 0.85rem; color: var(--wad-text); font-size: 13px; font-weight: 600; }
+.wad-step:last-child { padding-bottom: 0; }
+.wad-step:not(:last-child)::before,
+.wad-step:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 0.6875rem; top: 1.5rem; bottom: 0; width: 2px; border-radius: 2px; }
+.wad-step:not(:last-child)::before { background: var(--wad-line); }
+.wad-step:not(:last-child)::after { background: var(--wad-accent); transform: scaleY(0); transform-origin: top; transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.wad-step-done:not(:last-child)::after { transform: scaleY(1); }
+.wad-step-todo { color: var(--wad-meta); }
+.wad-step-todo .wad-steplabel { font-weight: 500; }
+.wad-step-current { font-weight: 800; }
+.wad-steplabel { padding-top: 0.1rem; line-height: 1.5; }
+.wad-mark { position: relative; z-index: 1; display: grid; place-items: center; flex-shrink: 0; width: 1.5rem; height: 1.5rem; border-radius: 9999px; border: 2px solid var(--wad-line); background: var(--wad-card); color: var(--wad-on-accent); transition: background-color 0.3s ease, border-color 0.3s ease; }
+.wad-step-done .wad-mark { background: var(--wad-accent); border-color: var(--wad-accent); }
+.wad-step-current .wad-mark { border-color: var(--wad-accent); }
+.wad-core { width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: var(--wad-accent); }
+.wad-pop { animation: wad-pop 0.4s cubic-bezier(0.2, 0.8, 0.3, 1.2) backwards; }
+
+@keyframes wad-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes wad-card-in { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes wad-dot { 0%, 60%, 100% { opacity: 0.35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+@keyframes wad-pop { from { transform: scale(0.6); } 60% { transform: scale(1.15); } to { transform: scale(1); } }
+
+/* user pause / offscreen / hidden tab: freeze everything in place */
+.wad-paused, .wad-paused *, .wad-paused *::before, .wad-paused *::after { animation-play-state: paused; }
+
+/* safety net; the component already renders the static story when motion is reduced */
+@media (prefers-reduced-motion: reduce) { .wad *, .wad *::before, .wad *::after { animation: none !important; transition: none !important; } }
+html.reduce-motion .wad *, html.reduce-motion .wad *::before, html.reduce-motion .wad *::after { animation: none !important; transition: none !important; }
+
+/* printing mid-story still prints the whole story */
+@media print {
+  .wad-pending, .wad-typing-on .wad-bubble, .wad-cardwrap.wad-pending .wad-card { visibility: visible; }
+  .wad-typing, .wad-slot { display: none; }
+}
