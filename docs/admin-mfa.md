@@ -52,3 +52,25 @@ path that works when nobody can sign in.
 Turning it on for an account whose authenticator is not at hand is a lockout, and the panel has no self-service reset.
 The switch is a per-project row, it is reversible in one statement, and the break-glass path above needs only the
 database owner, so the decision belongs to the owner with the enrollment step already done, not to a default.
+
+## Enrollment plan (proposed 2026-12-01, pending the owner's decision)
+
+The reviewers asked for a dated stage for the switch. The switch itself stays off until
+Ahmed says otherwise; the code and database are ready for either answer today.
+
+- **Stage 1, by 2026-12-03:** Ahmed enrolls an authenticator on his admin account
+  (`/admin/mfa?mode=enroll`, steps 1-3 above) and confirms one aal2 sign-in works.
+- **Stage 2, 2026-12-04:** Ahmed flips the switch (`require_totp = true`, one SQL statement
+  above) after Stage 1 is confirmed. Only the owner runs this; it is one row and reversible
+  in one statement (break-glass above).
+- **Stage 3, 2026-12-05:** verify from a private window that the emailed code alone is
+  refused for the enrolled admin, and that any admin without an authenticator still signs
+  in with the emailed code. That second case is pinned in CI by
+  `scripts/aal1-matrix-check.mjs` ("switch on: a second admin without an authenticator
+  still works with the emailed code"), so a code change can never silently lock an
+  unenrolled admin out.
+
+Answer to the reviewers' question: no, the emailed-code fallback for an admin with no
+factor does not conflict with the aal2 ask. aal2 binds the second factor to something the
+admin holds; an admin who holds nothing cannot present aal2, and refusing them the email
+path would be a lockout, not hardening. The matrix suite proves both halves on every run.
