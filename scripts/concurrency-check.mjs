@@ -164,7 +164,7 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   const pub = ins.rows[0].public_id;
   const cents = 10000;
   const conns = await withConns(db.url, 2, { role: "service_role" });
-  const pay = (k, t) => k.query("select public.record_gateway_payment($1,'paymob',left($2,32),$3,$4,true,'po-cc',null) r", [IDS.A, pub, t, cents]).then((x) => x.rows[0].r);
+  const pay = (k, t) => k.query("select public.record_gateway_payment($1,'paymob',left($2,32),$3,$4,true,'po-cc',null,'EGP') r", [IDS.A, pub, t, cents]).then((x) => x.rows[0].r);
   const [r1, r2] = await Promise.all([pay(conns[0], "t-race-1"), pay(conns[1], "t-race-2")]);
   const paidCount = [r1, r2].filter((r) => r === "paid").length;
   const otherOk = [r1, r2].every((r) => r === "paid" || r === "already_paid");

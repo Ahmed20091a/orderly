@@ -230,5 +230,21 @@ suite.check("free text in that audit action is rejected", (e ?? "").includes("au
   await actAs(c, M);
 }
 
+// round 8 close: NULL success and NULL currency never reach the paid branch
+{
+  const nu = async (tag) => (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, source, review_status, total, paymob_order_id) values ($1,'عميل','01011111111','storefront','accepted',100,'nn1') returning id, public_id", [IDS.A])).rows[0];
+  await o.query("update public.sellers set currency='EGP' where id=$1", [IDS.A]);
+  const a = await nu();
+  const r1 = (await o.query("select public.record_gateway_payment($1,'paymob',left($2,32),'t-nn1',10000,null,'nn1','i','EGP') r", [IDS.A, a.public_id])).rows[0].r;
+  const st1 = (await o.query("select payment_status from public.orders where id=$1", [a.id])).rows[0].payment_status;
+  const rows1 = Number((await o.query("select count(*) n from public.order_payments where provider_txn='t-nn1'")).rows[0].n);
+  suite.check("NULL success: invalid, order unpaid, no row written", r1 === "invalid" && st1 === "unpaid" && rows1 === 0, JSON.stringify({ r1, st1, rows1 }));
+  const r2 = (await o.query("select public.record_gateway_payment($1,'paymob',left($2,32),'t-nn2',10000,true,'nn1','i',null) r", [IDS.A, a.public_id])).rows[0].r;
+  const st2 = (await o.query("select payment_status from public.orders where id=$1", [a.id])).rows[0].payment_status;
+  suite.check("NULL currency on a success: currency_mismatch, order unpaid", r2 === "currency_mismatch" && st2 === "unpaid", JSON.stringify({ r2, st2 }));
+  const r3 = (await o.query("select public.record_gateway_payment($1,'paymob',left($2,32),'t-nn3',10000,true,'nn1','i','') r", [IDS.A, a.public_id])).rows[0].r;
+  suite.check("empty currency on a success: currency_mismatch", r3 === "currency_mismatch", r3);
+}
+
 await stopServer(info);
 suite.finish();
