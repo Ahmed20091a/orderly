@@ -103,12 +103,10 @@ const INTAKE_TYPING_MS = 2000;
 const LASTSEEN_KEY = "orderly.help.lastseen.v1";
 const AWAY_MS = 5 * 60_000;
 const NEW_CHAT_LOCKED_NOTE = "لازم تنهي المحادثة الحالية الأول عشان تبدأ محادثة جديدة.";
-const NUDGE_MS = 60_000;
 const DEFAULT_TOPIC: HelpTopic = "حاجة تانية";
 
 const GREETING = "أهلاً بيك في دعم Orderly 👋 اختار موضوع من دول ورد عليك فورًا، أو اكتب سؤالك على طول وفريق الدعم هيتابعه.";
 const ASK_NAME = "أهلاً بيك في دعم Orderly 👋 عشان نقدر نساعدك صح، الأول اسمك إيه؟";
-const NUDGE = "فريق الدعم هيرد عليك هنا.";
 const DONE_LINE = "تم الانتهاء";
 
 let seq = 0;
@@ -241,7 +239,6 @@ export function HelpWidget() {
   const [waLink, setWaLink] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [unread, setUnread] = useState(0);
-  const [nudged, setNudged] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -424,31 +421,8 @@ export function HelpWidget() {
   // When support first joins, the thread says who the visitor is talking to (stable per conversation).
   const staffLabel = (server?.messages ?? []).find((m) => m.author !== "merchant" && m.label)?.label ?? null;
 
-  // One quiet nudge if support has not replied within about a minute of the first visitor message.
-  useEffect(() => {
-    if (!open || !ticket || staffLabel || nudged) return;
-    if (!(server?.messages ?? []).some((m) => m.author === "merchant")) return;
-    let flagged = false;
-    try {
-      flagged = localStorage.getItem(`orderly.help.nudge.${ticket.id}`) === "1";
-    } catch {
-      /* non-critical */
-    }
-    if (flagged) {
-      setNudged(true);
-      return;
-    }
-    const timer = setTimeout(() => {
-      setNudged(true);
-      try {
-        localStorage.setItem(`orderly.help.nudge.${ticket.id}`, "1");
-      } catch {
-        /* non-critical */
-      }
-      setLocal((l) => [...l, botMsg(NUDGE)]);
-    }, NUDGE_MS);
-    return () => clearTimeout(timer);
-  }, [open, ticket, staffLabel, nudged, server]);
+  // Free-text messages go to support silently: no automatic bot reply, the widget waits
+  // for a real staff answer from the admin help inbox.
 
   // Merged thread: local bot/setup messages + server conversation, oldest first.
   // The visitor's own lines live in both; keep the local copy only.
@@ -520,7 +494,6 @@ export function HelpWidget() {
     setClosed(false);
     setAwaiting(null);
     setIntake(false);
-    setNudged(false);
     setDraft("");
     setHandoffName(null);
     setPendingName(t?.name ?? "");
