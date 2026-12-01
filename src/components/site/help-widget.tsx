@@ -91,11 +91,12 @@ const NODE_INDEX: Record<string, TreeNode> = {};
   }
 })([...TREE, CONTACT_NODE]);
 
-// Visitor chat state lives in sessionStorage: it survives a reload but never leaks across tabs.
-// The name/phone hint and the support name stay in localStorage (basic state only).
+// Visitor chat state lives in localStorage: the conversation survives reloads, new tabs and
+// browser restarts, so the visitor can always come back to it (owner decision 2026-12-01: keep
+// the open conversation and never start a new one until the visitor ends the current one).
 const store = (): Storage | null => {
   try {
-    return window.sessionStorage;
+    return window.localStorage;
   } catch {
     return null;
   }
@@ -109,9 +110,6 @@ const POLL_IDLE_MS = 60_000;
 const TYPING_MS = 1000;
 // Intake steps reply a little slower so the two-step form feels like a person reading it.
 const INTAKE_TYPING_MS = 2000;
-// Visitor-side privacy: conversations disappear after more than 5 minutes away from the site.
-const LASTSEEN_KEY = "orderly.help.lastseen.v1";
-const AWAY_MS = 5 * 60_000;
 const NEW_CHAT_LOCKED_NOTE = "لازم تنهي المحادثة الحالية الأول عشان تبدأ محادثة جديدة.";
 const DEFAULT_TOPIC: HelpTopic = "حاجة تانية";
 
@@ -313,23 +311,6 @@ export function HelpWidget() {
   const intakeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    // Visitor-side privacy: after more than 5 minutes away from the site, the visitor's
-    // conversations disappear from this device. Server tickets and the admin view are untouched.
-    try {
-      const last = Number(localStorage.getItem(LASTSEEN_KEY) ?? 0);
-      if (last > 0 && Date.now() - last > AWAY_MS) {
-        const st = store();
-        st?.removeItem(LIST_KEY);
-        st?.removeItem(ACTIVE_KEY);
-        if (st) Object.keys(st).filter((k) => k.startsWith("orderly.help.chat.")).forEach((k) => st.removeItem(k));
-        localStorage.removeItem(LIST_KEY);
-        localStorage.removeItem(ACTIVE_KEY);
-        localStorage.removeItem(SUPPORT_NAME_KEY);
-      }
-      localStorage.setItem(LASTSEEN_KEY, String(Date.now()));
-    } catch {
-      /* private mode: nothing persists anyway */
-    }
     // Migrate the single-ticket storage into the conversations list.
     const list = readList();
     const active = readActive();
@@ -341,60 +322,17 @@ export function HelpWidget() {
     setTicket(active);
   }, []);
 
-  // The stamp tracks real activity (clicks, typing, scroll, widget use), not heartbeats:
-  // a tab idle for five minutes loses its visitor-side conversations even while still open.
+  // Activity tracking only feeds the poll slowdown (active tab polls faster). Conversations
+  // are never wiped for idleness: the visitor keeps them until they end one themselves.
   useEffect(() => {
-    const stamp = () => {
-      activityRef.current = Date.now();
-      try {
-        localStorage.setItem(LASTSEEN_KEY, String(Date.now()));
-      } catch {
-        /* private mode */
-      }
-    };
-    let lastStamp = 0;
+    activityRef.current = Date.now();
     const onActivity = () => {
-      const now = Date.now();
-      activityRef.current = now;
-      if (now - lastStamp < 10_000) return;
-      lastStamp = now;
-      stamp();
+      activityRef.current = Date.now();
     };
-    const expireIfIdle = () => {
-      let last = 0;
-      try {
-        last = Number(localStorage.getItem(LASTSEEN_KEY) ?? 0);
-      } catch {
-        return;
-      }
-      if (last === 0 || Date.now() - last <= AWAY_MS) return;
-      try {
-        const st = store();
-        st?.removeItem(LIST_KEY);
-        st?.removeItem(ACTIVE_KEY);
-        if (st) Object.keys(st).filter((k) => k.startsWith("orderly.help.chat.")).forEach((k) => st.removeItem(k));
-        localStorage.removeItem(LIST_KEY);
-        localStorage.removeItem(ACTIVE_KEY);
-        localStorage.removeItem(SUPPORT_NAME_KEY);
-      } catch {
-        /* private mode */
-      }
-      setTicketList([]);
-      setTicket(null);
-      setServer(null);
-      setLocal([]);
-      setUnread(0);
-      setOpen(false);
-    };
-    stamp();
     const events = ["click", "keydown", "scroll", "pointerdown", "touchstart"] as const;
     events.forEach((e) => window.addEventListener(e, onActivity, { passive: true }));
-    window.addEventListener("pagehide", stamp);
-    const timer = setInterval(expireIfIdle, 30_000);
     return () => {
       events.forEach((e) => window.removeEventListener(e, onActivity));
-      window.removeEventListener("pagehide", stamp);
-      clearInterval(timer);
     };
   }, []);
 
