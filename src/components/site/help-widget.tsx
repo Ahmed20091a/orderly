@@ -888,7 +888,7 @@ export function HelpWidget() {
         <div
           role="dialog"
           aria-label="دعم Orderly"
-          className="fixed bottom-3 left-3 z-50 w-[min(80vw,320px)] sm:bottom-24 sm:left-5 sm:w-[380px]"
+          className="fixed bottom-3 left-3 right-3 z-50 sm:bottom-24 sm:left-5 sm:right-auto sm:w-[380px]"
         >
           <div className="flex h-[min(85dvh,620px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_48px_-16px_rgba(15,23,42,.30),0_6px_18px_-8px_rgba(15,23,42,.16)] sm:h-[min(600px,80vh)]">
             {/* Header: the support name replaces the title once support actually replies. */}
@@ -1061,7 +1061,7 @@ export function HelpWidget() {
                           )}
                           <p className="whitespace-pre-wrap">{m.body}</p>
                           <p className={cn("mt-1 text-[10.5px]", m.kind === "user" ? "text-white/70" : "text-ink-mute")}>
-                            {fmtTime(m.at)}
+                            <time dateTime={new Date(m.at).toISOString()}>{fmtTime(m.at)}</time>
                           </p>
                         </div>
                         {m.kind === "bot" && m.chips && optionsRow(m.chips)}
@@ -1109,7 +1109,7 @@ export function HelpWidget() {
                 ) : awaiting === "name" || awaiting === "phone" ? (
                   <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                     <div className="flex items-center gap-2">
-                      <input
+                      <textarea
                         value={intakeDraft}
                         onChange={(e) => setIntakeDraft(e.target.value)}
                         onKeyDown={(e) => {
@@ -1121,14 +1121,16 @@ export function HelpWidget() {
                         inputMode={awaiting === "phone" ? "tel" : "text"}
                         maxLength={awaiting === "phone" ? 20 : 60}
                         autoFocus
+                        rows={3}
                         aria-label={awaiting === "name" ? "اسمك" : "رقم تليفونك المسجل"}
                         placeholder={awaiting === "name" ? "اكتب اسمك هنا" : "اكتب رقم تليفونك المسجل هنا"}
-                        className="h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 text-[16px] text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
+                        className="flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[16px] text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
                       />
                       <button
                         type="button"
                         onClick={confirmIntake}
                         disabled={!intakeDraft.trim() || busy}
+                        aria-disabled={!intakeDraft.trim() || busy}
                         aria-label="تأكيد"
                         className="h-11 shrink-0 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
                       >
@@ -1153,7 +1155,7 @@ export function HelpWidget() {
                         }
                       }}
                       maxLength={2000}
-                      rows={2}
+                      rows={3}
                       aria-label="اكتب رسالتك"
                       placeholder={awaiting === "name" ? "اكتب اسمك..." : awaiting === "phone" ? "اكتب رقم تليفونك..." : "اكتب رسالتك..."}
                       className="max-h-[140px] min-h-[56px] flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[16px] leading-6 text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
@@ -1179,7 +1181,7 @@ export function HelpWidget() {
           type="button"
           onClick={openPanel}
           aria-label="افتح محادثة الدعم"
-          className={`fixed left-5 z-40 ${pathname.startsWith("/dashboard/orders/") ? "bottom-24" : "bottom-5"} flex items-center gap-2 rounded-full bg-[#157f3c] px-4 py-3 text-[13px] font-bold text-white shadow-lift transition hover:scale-[1.03] hover:bg-[#0f6a31]`}
+          className={`fixed left-5 z-40 ${pathname.startsWith("/dashboard/orders/") ? "bottom-24" : "bottom-5"} flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-full bg-[#157f3c] px-4 py-3 text-[13px] font-bold text-white shadow-lift transition hover:scale-[1.03] hover:bg-[#0f6a31]`}
         >
           <MessageCircle className="h-5 w-5" />
           <span className="hidden sm:inline">مساعدة</span>
