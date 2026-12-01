@@ -77,6 +77,8 @@ jobs:
         run: npm run test:acl-audit
       - name: مصفوفة aal1 للوظائف الإدارية
         run: npm run test:aal1-matrix
+      - name: الفحص العكسي لبوابة الأدمن (pg_proc)
+        run: npm run test:admin-gate-reverse
       - name: تدقيق رسائل المساعدة
         run: npm run test:help-audit
       - name: اختبارات RLS

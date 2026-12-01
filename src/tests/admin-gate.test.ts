@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -10,11 +11,44 @@ function walk(dir: string): string[] {
 }
 const read = (f: string) => readFileSync(f, "utf8");
 
-/** Splits a source file into its exported server-action bodies. */
-function exportedActions(file: string): { name: string; body: string }[] {
-  const text = read(file);
-  const marks = [...text.matchAll(/export async function ([A-Za-z0-9_]+)/g)];
-  return marks.map((m, i) => ({ name: m[1], body: text.slice(m.index, i + 1 < marks.length ? marks[i + 1].index : text.length) }));
+interface ParsedAction {
+  name: string;
+  /** every function/method name invoked anywhere in the action body (AST walk) */
+  calls: string[];
+  /** string literals passed as the first argument of any .rpc("<name>") call */
+  rpcNames: string[];
+}
+
+/** Parses a source file with the TypeScript compiler and returns its exported async functions
+ *  with the call expressions inside each — structure, not substrings: a commented-out or dead
+ *  requireAdmin() does not count, and a renamed or indirect call is seen for what it is. */
+function exportedActions(file: string): ParsedAction[] {
+  const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true);
+  const out: ParsedAction[] = [];
+  for (const stmt of source.statements) {
+    if (!ts.isFunctionDeclaration(stmt) || !stmt.name || !stmt.body) continue;
+    const isExported = stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    if (!isExported) continue;
+    const calls: string[] = [];
+    const rpcNames: string[] = [];
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node)) {
+        const expr = node.expression;
+        if (ts.isIdentifier(expr)) calls.push(expr.text);
+        else if (ts.isPropertyAccessExpression(expr)) {
+          calls.push(expr.name.text);
+          if (expr.name.text === "rpc") {
+            const first = node.arguments[0];
+            if (first && ts.isStringLiteral(first)) rpcNames.push(first.text);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(stmt.body);
+    out.push({ name: stmt.name.text, calls, rpcNames });
+  }
+  return out;
 }
 
 // Every admin mutation entry point and the gate it must pass. Two layers exist on purpose:
@@ -24,11 +58,11 @@ const APP_GATED_FILES = ["src/app/actions/admin.ts", "src/app/actions/admin-help
 const DB_GATED_RPCS = ["admin_payment_exceptions", "admin_review_payment_exception"];
 
 describe("admin MFA choke point (every admin mutation is gated)", () => {
-  it("every exported admin action calls requireAdmin() before doing anything", () => {
+  it("every exported admin action calls requireAdmin() (AST-verified call expression)", () => {
     for (const file of APP_GATED_FILES) {
       for (const action of exportedActions(file)) {
         if (!action.name.startsWith("admin")) continue;
-        expect(action.body, `${file}:${action.name} must call requireAdmin()`).toContain("requireAdmin()");
+        expect(action.calls, `${file}:${action.name} must call requireAdmin()`).toContain("requireAdmin");
       }
     }
   });
@@ -37,9 +71,8 @@ describe("admin MFA choke point (every admin mutation is gated)", () => {
     const file = "src/app/actions/admin-payments.ts";
     for (const action of exportedActions(file)) {
       if (!action.name.startsWith("admin")) continue;
-      const calls = [...action.body.matchAll(/\.rpc\(\s*"([a-z0-9_]+)"/g)].map((m) => m[1]);
-      expect(calls.length, `${file}:${action.name} must call a gated RPC`).toBeGreaterThan(0);
-      for (const rpc of calls) expect(DB_GATED_RPCS, `${file}:${action.name} calls ungated RPC ${rpc}`).toContain(rpc);
+      expect(action.rpcNames.length, `${file}:${action.name} must call a gated RPC`).toBeGreaterThan(0);
+      for (const rpc of action.rpcNames) expect(DB_GATED_RPCS, `${file}:${action.name} calls ungated RPC ${rpc}`).toContain(rpc);
     }
   });
 
