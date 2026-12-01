@@ -117,6 +117,8 @@ const userMsg = (body: string, pending = false): ChatMsg => ({ id: nextId(), kin
 const sysMsg = (body: string): ChatMsg => ({ id: nextId(), kind: "sys", body, at: Date.now() });
 // The support alias shown at handoff, before a staff reply carries its own label.
 const DEFAULT_SUPPORT_NAME = "ياسمين";
+// The welcome stage's second beat: the problem options, sent a moment after the welcome bubble.
+const optionsMsg = (): ChatMsg => botMsg("اختار موضوع من دول:", TREE.map((n) => n.id));
 
 function readList(): Stored[] {
   try {
@@ -151,6 +153,34 @@ function writeVisitorId(id: VisitorId) {
     localStorage.setItem("orderly.help.id.v1", JSON.stringify(id));
   } catch {
     /* private mode */
+  }
+}
+
+// The assigned support name, remembered per ticket so a reopened chat keeps it in the
+// header and the conversations list even before any staff reply arrives on this device.
+const SUPPORT_NAME_KEY = "orderly.help.supportname.v1";
+function readSupportName(ticketId: string | null | undefined): string | null {
+  if (!ticketId) return null;
+  try {
+    const raw = localStorage.getItem(SUPPORT_NAME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    const name = parsed?.[ticketId];
+    return typeof name === "string" && name.trim() ? name : null;
+  } catch {
+    return null;
+  }
+}
+function writeSupportName(ticketId: string, name: string) {
+  try {
+    const raw = localStorage.getItem(SUPPORT_NAME_KEY);
+    const map: Record<string, string> = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    map[ticketId] = name;
+    const keys = Object.keys(map);
+    if (keys.length > 20) delete map[keys[0]];
+    localStorage.setItem(SUPPORT_NAME_KEY, JSON.stringify(map));
+  } catch {
+    /* private mode: name just is not persisted */
   }
 }
 
@@ -249,6 +279,7 @@ export function HelpWidget() {
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
   }
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const optionsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     // Visitor-side privacy: after more than 5 minutes away from the site, the visitor's
@@ -261,6 +292,7 @@ export function HelpWidget() {
         Object.keys(localStorage)
           .filter((k) => k.startsWith("orderly.help.chat."))
           .forEach((k) => localStorage.removeItem(k));
+        localStorage.removeItem(SUPPORT_NAME_KEY);
       }
       localStorage.setItem(LASTSEEN_KEY, String(Date.now()));
     } catch {
@@ -372,6 +404,32 @@ export function HelpWidget() {
     }
   }, [local, ticket?.id]);
 
+  // The first thing a new visitor sees: name + registered phone, then the welcome and options.
+  const startFresh = useCallback((): ChatMsg[] => {
+    const id = readVisitorId();
+    if (id && id.phone.trim()) {
+      setPendingName(id.name);
+      setPendingPhone(id.phone);
+      setIntake(false);
+      // Welcome bubble alone first; the problem options land below it about two seconds
+      // later (typing indicator meanwhile), then stay. Reduced motion: show both at once.
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (still) return [botMsg(GREETING), optionsMsg()];
+      if (optionsTimer.current) clearTimeout(optionsTimer.current);
+      optionsTimer.current = setTimeout(() => {
+        setTyping(false);
+        setLocal((l) => [...l, optionsMsg()]);
+      }, TYPING_MS + INTAKE_TYPING_MS);
+      setTyping(true);
+      return [botMsg(GREETING)];
+    }
+    setPendingName("");
+    setPendingPhone("");
+    setIntake(true);
+    setAwaiting("name");
+    return [botMsg(ASK_NAME)];
+  }, []);
+
   const loadThread = useCallback(async (t: Stored, silent: boolean) => {
     try {
       const res = await fetch(`/api/help/${t.id}`, { cache: "no-store", headers: { "x-help-claim": t.claim } });
@@ -403,12 +461,14 @@ export function HelpWidget() {
       }
       setServer(data.ticket);
       setClosed(data.ticket.status === "closed");
+      const staff = data.ticket.messages.find((m) => m.author !== "merchant" && m.label)?.label;
+      if (staff) writeSupportName(t.id, staff);
       // Server copies replace optimistic local bubbles.
       setLocal((l) => l.filter((m) => !m.pending));
     } catch {
       if (!silent) setLocal((l) => [...l, botMsg("حصلت مشكلة في الاتصال، جرب تاني.")]);
     }
-  }, [ticket?.id]);
+  }, [ticket?.id, startFresh]);
 
   // Poll while the panel is open and a ticket exists.
   useEffect(() => {
@@ -465,6 +525,7 @@ export function HelpWidget() {
 
   useEffect(() => () => {
     if (typingTimer.current) clearTimeout(typingTimer.current);
+    if (optionsTimer.current) clearTimeout(optionsTimer.current);
   }, []);
 
   if (IS_DEMO || pathname.startsWith("/admin") || pathname.startsWith("/s/") || pathname.startsWith("/track/")) {
@@ -487,6 +548,16 @@ export function HelpWidget() {
     }, delayMs);
   }
 
+  // Welcome stage: the welcome bubble shows alone first, then about two seconds later the
+  // problem options arrive below it (typing indicator meanwhile). The options then stay.
+  function welcomeWithOptions(text: string, delayMs: number = TYPING_MS) {
+    botReply(text, undefined, delayMs);
+    if (optionsTimer.current) clearTimeout(optionsTimer.current);
+    optionsTimer.current = setTimeout(() => {
+      botReply(optionsMsg().body, optionsMsg().chips, INTAKE_TYPING_MS);
+    }, delayMs);
+  }
+
   function activate(t: Stored | null) {
     writeActive(t);
     setTicket(t);
@@ -506,22 +577,6 @@ export function HelpWidget() {
     setView("chat");
     if (t) loadThread(t, true);
     requestAnimationFrame(() => composerRef.current?.focus());
-  }
-
-  // The first thing a new visitor sees: name + registered phone, then the welcome and options.
-  function startFresh(): ChatMsg[] {
-    const id = readVisitorId();
-    if (id && id.phone.trim()) {
-      setPendingName(id.name);
-      setPendingPhone(id.phone);
-      setIntake(false);
-      return [botMsg(GREETING, TREE.map((n) => n.id))];
-    }
-    setPendingName("");
-    setPendingPhone("");
-    setIntake(true);
-    setAwaiting("name");
-    return [botMsg(ASK_NAME)];
   }
 
   function openPanel() {
@@ -606,7 +661,7 @@ export function HelpWidget() {
         if (pending.length > 0) {
           void createTicket(name, phone, pending[pending.length - 1]);
         } else {
-          botReply(`تمام يا ${name}! ${GREETING}`, TREE.map((n) => n.id), INTAKE_TYPING_MS);
+          welcomeWithOptions(`تمام يا ${name}! ${GREETING}`, INTAKE_TYPING_MS);
         }
         return;
       }
@@ -676,6 +731,7 @@ export function HelpWidget() {
       setClosed(false);
       setLocal((l) => [...l.map((m) => (m.pending ? { ...m, pending: false } : m)), sysMsg(`تم تحويل لـ ${DEFAULT_SUPPORT_NAME} من الدعم`)]);
       setHandoffName(DEFAULT_SUPPORT_NAME);
+      writeSupportName(t.id, DEFAULT_SUPPORT_NAME);
       await loadThread(t, true);
     } catch {
       setLocal((l) => l.filter((m) => !m.pending));
@@ -747,7 +803,7 @@ export function HelpWidget() {
         if (pending.length > 0) {
           await createTicket(name, phone, pending[pending.length - 1]);
         } else {
-          botReply(`تمام يا ${name}! ${GREETING}`, TREE.map((n) => n.id));
+          welcomeWithOptions(`تمام يا ${name}! ${GREETING}`);
         }
         return;
       }
@@ -855,7 +911,7 @@ export function HelpWidget() {
               ) : (
                 <MessageCircle className="h-5 w-5 text-brand-600" />
               )}
-              <p className="flex-1 text-sm font-bold text-ink">{view === "list" ? "محادثاتك" : (staffLabel ?? handoffName ?? "دعم Orderly")}</p>
+              <p className="flex-1 text-sm font-bold text-ink">{view === "list" ? "محادثاتك" : (staffLabel ?? handoffName ?? readSupportName(ticket?.id) ?? "دعم Orderly")}</p>
               {view === "chat" && ticket && !closed && (
                 <button
                   type="button"
@@ -899,7 +955,7 @@ export function HelpWidget() {
                     .map((t) => {
                       const th = listThreads[t.id];
                       const last = th?.messages[th.messages.length - 1];
-                      const supportName = th?.messages.find((m) => m.author !== "merchant" && m.label)?.label ?? "دعم Orderly";
+                      const supportName = th?.messages.find((m) => m.author !== "merchant" && m.label)?.label ?? readSupportName(t.id) ?? "دعم Orderly";
                       const isClosed = th?.status === "closed";
                       const isCurrent = ticket?.id === t.id;
                       return (
