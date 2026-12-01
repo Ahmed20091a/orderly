@@ -71,8 +71,18 @@ jobs:
             console.log("PostgreSQL:", result.rows[0].server_version);
             await client.end();
           '
+      - name: فحص ترتيب الترحيلات
+        run: npm run test:migration-order
       - name: فحص صلاحيات ACL
         run: npm run test:acl-audit
+      - name: مصفوفة aal1 للوظائف الإدارية
+        run: npm run test:aal1-matrix
+      - name: تدقيق رسائل المساعدة
+        run: npm run test:help-audit
+      - name: اختبارات RLS
+        run: npm run test:rls
+      - name: اختبارات RLS بين تاجرين
+        run: npm run test:rls-two-merchants
       - name: اختبارات التزامن
         run: npm run test:concurrency
       - name: اختبارات علامة Google
