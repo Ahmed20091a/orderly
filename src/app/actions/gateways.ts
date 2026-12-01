@@ -62,18 +62,29 @@ export async function saveGatewayAction(
   const upd = await supabase.from("seller_gateways").update(patch).eq("seller_id", user.id).eq("gateway", id);
   if (upd.error) return { ok: false, error: "تعذر الحفظ" };
   // a changed key or mode turns the gateway off in the database, so the store page stops offering it too
-  await syncPayOption(supabase, user.id, id);
-  return { ok: true, data: null };
+  return syncPayOption(supabase, user.id, id);
 }
 
-async function syncPayOption(supabase: any, userId: string, id: GatewayId) {
+// Update-then-insert, never an upsert: an upsert also writes seller_id on conflict, and the column grants forbid
+// that for authenticated, so the whole statement failed silently and the gateway never reached the storefront.
+async function syncPayOption(supabase: any, userId: string, id: GatewayId): Promise<Result<null>> {
   const g = await supabase.from("seller_gateways").select("enabled").eq("seller_id", userId).eq("gateway", id).maybeSingle();
   const enabled = Boolean(g.data?.enabled);
   const cur = await supabase.from("store_configs").select("config").eq("seller_id", userId).maybeSingle();
   const cfg = sanitizeConfig((cur.data?.config ?? {}) as never);
   const rest = cfg.payOptions.filter((o) => o !== id);
   const next = { ...cfg, payOptions: enabled ? [...rest, id] : rest };
-  await supabase.from("store_configs").upsert({ seller_id: userId, config: next as unknown as Json }, { onConflict: "seller_id" });
+  const updated = await supabase.from("store_configs").update({ config: next as unknown as Json }).eq("seller_id", userId).select("seller_id");
+  if (updated.error) return { ok: false, error: "تعذر التحديث" };
+  if (!updated.data || updated.data.length === 0) {
+    const inserted = await supabase.from("store_configs").insert({ seller_id: userId, config: next as unknown as Json });
+    if (inserted.error) {
+      // two writers at once for a seller with no row: the second one lost the insert, so it updates instead
+      const retry = await supabase.from("store_configs").update({ config: next as unknown as Json }).eq("seller_id", userId).select("seller_id");
+      if (retry.error || !retry.data || retry.data.length === 0) return { ok: false, error: "تعذر التحديث" };
+    }
+  }
+  return { ok: true, data: null };
 }
 
 export async function setGatewayEnabledAction(id: GatewayId, enabled: boolean): Promise<Result<null>> {
@@ -86,6 +97,5 @@ export async function setGatewayEnabledAction(id: GatewayId, enabled: boolean): 
   if (!found.data) return { ok: false, error: "احفظ مفاتيح البوابة الأول" };
   const upd = await supabase.from("seller_gateways").update({ enabled: Boolean(enabled) }).eq("seller_id", user.id).eq("gateway", id);
   if (upd.error) return { ok: false, error: "تعذر التحديث" };
-  await syncPayOption(supabase, user.id, id);
-  return { ok: true, data: null };
+  return syncPayOption(supabase, user.id, id);
 }

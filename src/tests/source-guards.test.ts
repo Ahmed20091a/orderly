@@ -168,3 +168,18 @@ describe("documentation matches the code", () => {
     for (const [file, text] of docs) if (/0003/.test(text)) expect(text, file).toContain("0004");
   });
 });
+
+describe("store_configs writes (column grants forbid writing seller_id)", () => {
+  it("no upsert into store_configs anywhere in app code", () => {
+    for (const file of appFiles) {
+      expect(read(file)).not.toMatch(/\.from\("store_configs"\)\.upsert/);
+    }
+  });
+
+  it("gateway toggles propagate the pay-option sync result instead of dropping it", () => {
+    const text = read("src/app/actions/gateways.ts");
+    // a dropped result is what hid the silent upsert failure from sellers; both callers must return it
+    expect(text).not.toMatch(/await syncPayOption\(/);
+    expect(text.match(/return syncPayOption\(/g)?.length).toBe(2);
+  });
+});
