@@ -28,6 +28,14 @@ export const AUDIT_ALLOWLIST: Record<string, { targetTypes: string[]; keys: Reco
   "payment.exception_reviewed": { targetTypes: ["order_payment"], keys: { state: oneOf("refund_requested", "refunded", "kept") } },
   "help.ticket_status": { targetTypes: ["help_ticket"], keys: { status: oneOf("waiting_support", "answered", "closed") } },
   "google.rotation_failed": { targetTypes: ["user"], keys: { reason: oneOf("rotation_failed", "cleanup_failed") } },
+  "order.paid_cancelled": {
+    targetTypes: ["order"],
+    keys: {
+      from_status: oneOf("new", "confirmed", "preparing", "shipped", "delivered", "cancelled", "returned"),
+      payment_status: oneOf("paid", "refunded"),
+      note: isStr(1, 200),
+    },
+  },
 };
 
 /** Returns only allowlisted keys with valid values, or null when the action is unknown or nothing valid is left. */
