@@ -47,12 +47,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!data) return json({ error: "تذكرة غير معروفة" }, 404);
 
   // Best effort: the message is saved either way. No message text in any log line.
-  await notifyOwnerHelpMessage(message);
+  try { await notifyOwnerHelpMessage(message);
+  } catch { /* best effort: the action itself already succeeded */ }
 
   // Web push to admin devices: no PII beyond the visitor name in the payload.
   const thread = await serviceRpc("help_ticket_thread", { p_ticket: id, p_claim: claim });
   const visitor = (thread.data as { name?: string } | null)?.name;
-  await notifyAdmins("رسالة جديدة في الدعم", visitor ? `رسالة جديدة من ${visitor}` : "رسالة جديدة من زائر");
+  try { await notifyAdmins("رسالة جديدة في الدعم", visitor ? `رسالة جديدة من ${visitor}` : "رسالة جديدة من زائر");
+  } catch { /* best effort: the action itself already succeeded */ }
 
   return json({ ok: true });
 }

@@ -519,7 +519,7 @@ export function HelpWidget() {
   useEffect(() => {
     const box = scrollRef.current;
     if (box) box.scrollTop = box.scrollHeight;
-  }, [messages.length, typing, open, view]);
+  }, [messages.length, typing, open, view, awaiting]);
 
   useEffect(() => () => {
     if (typingTimer.current) clearTimeout(typingTimer.current);
@@ -1088,6 +1088,41 @@ export function HelpWidget() {
                     </div>
                   )}
 
+                  {/* Intake asks its questions inside the thread: the field lives in the
+                      conversation itself, with its confirm button right under it. The bottom
+                      composer stays out of it entirely while a question is open. */}
+                  {(awaiting === "name" || awaiting === "phone") && !closed && (
+                    <form
+                      className="flex justify-end"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        confirmIntake();
+                      }}
+                    >
+                      <div className="w-full max-w-[85%] space-y-2 rounded-2xl rounded-bl-md border border-slate-200 bg-white p-3 shadow-sm">
+                        <input
+                          value={intakeDraft}
+                          onChange={(e) => setIntakeDraft(e.target.value)}
+                          inputMode={awaiting === "phone" ? "tel" : "text"}
+                          maxLength={awaiting === "phone" ? 20 : 60}
+                          autoFocus
+                          autoComplete={awaiting === "name" ? "name" : "tel"}
+                          aria-label={awaiting === "name" ? "اسمك" : "رقم تليفونك المسجل"}
+                          placeholder={awaiting === "name" ? "اكتب اسمك هنا" : "اكتب رقم تليفونك المسجل هنا"}
+                          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-[16px] text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!intakeDraft.trim() || busy}
+                          aria-disabled={!intakeDraft.trim() || busy}
+                          className="h-11 w-full rounded-xl bg-brand-600 text-sm font-bold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          تأكيد
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
                   {closed && (
                     <div className="flex items-center gap-2 py-1" aria-hidden>
                       <span className="h-px flex-1 bg-slate-200" />
@@ -1097,9 +1132,9 @@ export function HelpWidget() {
                   )}
                 </div>
 
-                {/* Intake steps get their own input + confirm button; the normal composer
-                    comes back once identity is confirmed. A closed conversation is over for
-                    good: no composer, just the way into a fresh conversation from step one. */}
+                {/* A closed conversation is over for good: no composer, just the way into a
+                    fresh conversation. During intake the bottom bar disappears too - the
+                    question's field lives inside the thread itself, not in the composer. */}
                 {closed ? (
                   <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                     <button
@@ -1110,39 +1145,7 @@ export function HelpWidget() {
                       ابدأ محادثة جديدة
                     </button>
                   </div>
-                ) : awaiting === "name" || awaiting === "phone" ? (
-                  <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                    <div className="flex items-center gap-2">
-                      <textarea
-                        value={intakeDraft}
-                        onChange={(e) => setIntakeDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            confirmIntake();
-                          }
-                        }}
-                        inputMode={awaiting === "phone" ? "tel" : "text"}
-                        maxLength={awaiting === "phone" ? 20 : 60}
-                        autoFocus
-                        rows={3}
-                        aria-label={awaiting === "name" ? "اسمك" : "رقم تليفونك المسجل"}
-                        placeholder={awaiting === "name" ? "اكتب اسمك هنا" : "اكتب رقم تليفونك المسجل هنا"}
-                        className="flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[16px] text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
-                      />
-                      <button
-                        type="button"
-                        onClick={confirmIntake}
-                        disabled={!intakeDraft.trim() || busy}
-                        aria-disabled={!intakeDraft.trim() || busy}
-                        aria-label="تأكيد"
-                        className="h-11 shrink-0 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        تأكيد
-                      </button>
-                    </div>
-                  </div>
-                ) : (
+                ) : awaiting === "name" || awaiting === "phone" ? null : (
                 <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                   <div className="flex items-end gap-2">
                     <textarea
