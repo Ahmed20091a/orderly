@@ -1,6 +1,6 @@
 {
   "suite": "concurrency",
-  "total": 21,
+  "total": 23,
   "failed": 0,
   "database": "PostgreSQL 19.0, max_connections=100",
   "results": [
@@ -108,6 +108,16 @@
       "title": "raw (unhashed) identities are rejected by the table check",
       "ok": true,
       "detail": "new row for relation \"rate_limits\" violates check constraint \"rate_limits_identity_hash_check\""
+    },
+    {
+      "title": "two concurrent callbacks: exactly one pays, the other is already_paid",
+      "ok": true,
+      "detail": "already_paid | paid"
+    },
+    {
+      "title": "the order is paid exactly once",
+      "ok": true,
+      "detail": "status=paid paidRows=1"
     }
   ]
 }

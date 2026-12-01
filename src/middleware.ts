@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp } from "@/lib/csp";
+import { apiMutationAllowed, originMatchesHost } from "@/lib/api-guard";
 
 /**
  * Nonce based Content-Security-Policy (see src/lib/csp.ts). Next.js reads the
@@ -18,15 +19,21 @@ export function middleware(request: NextRequest) {
     const origin = request.headers.get("origin");
     const host = request.headers.get("host");
     const site = request.headers.get("sec-fetch-site");
-    let same = false;
-    try {
-      same = Boolean(origin && host && new URL(origin).host === host);
-    } catch {
-      same = false;
-    }
-    if (!same || (site && site !== "same-origin")) {
+    if (!originMatchesHost(origin, host, request.nextUrl.protocol) || (site && site !== "same-origin")) {
       return new NextResponse(null, { status: 403 });
     }
+  }
+  // Session-based mutating API routes get the same rule; webhooks and cron are exempt inside the guard.
+  if (request.nextUrl.pathname.startsWith("/api/") &&
+      !apiMutationAllowed({
+        method: request.method,
+        path: request.nextUrl.pathname,
+        origin: request.headers.get("origin"),
+        host: request.headers.get("host"),
+        site: request.headers.get("sec-fetch-site"),
+        proto: request.nextUrl.protocol,
+      })) {
+    return new NextResponse(null, { status: 403 });
   }
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV !== "production";

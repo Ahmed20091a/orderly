@@ -172,6 +172,32 @@ const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
   suite.check("replaying a superseded intention after payment is an order_mismatch", (await recB("t-bind-4", "po-101")) === "order_mismatch");
 }
 
+// ---- payment status guard (0073): gateway-held money cannot be marked paid by hand
+{
+  await actAs(c, { role: "owner" });
+  const shirtG = (await o.query("select id from public.products where seller_id=$1", [IDS.A])).rows[0].id;
+  await actAs(c, { role: "service_role" });
+  const linesG = JSON.stringify([{ product_id: shirtG, quantity: 1 }]);
+  const custG = JSON.stringify({ name: "منى", phone: "01077770010", address: "شارع 4", notes: "" });
+  const prG = JSON.stringify({ governorate: "القاهرة", shipping: 0, discount: 0, payment: "cash" });
+  const pubG = (await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null::uuid,$3::jsonb,null) p", [custG, linesG, prG])).rows[0].p;
+  const rowG = (await o.query("select id, total from public.orders where public_id=$1", [pubG])).rows[0];
+  const centsG = Math.round(Number(rowG.total) * 100);
+  const setPaidG = () => c.query("update public.orders set payment_status='paid' where id=$1", [rowG.id]).then(() => true).catch(() => false);
+  await actAs(c, { role: "authenticated", sub: IDS.A });
+  suite.check("a merchant still marks a cash order paid by hand", (await setPaidG()) === true);
+  await o.query("update public.orders set payment_status='unpaid' where id=$1", [rowG.id]);
+  await o.query("insert into public.order_payments (order_id, seller_id, gateway, provider_txn, amount_cents, outcome) values ($1,$2,'paymob','t-guard-1',$3,'amount_mismatch')", [rowG.id, IDS.A, centsG]);
+  const eG = await expectError(c, "update public.orders set payment_status='paid' where id=$1", [rowG.id]);
+  suite.check("with gateway money held, marking paid by hand is refused", /gateway_paid_only/.test(eG ?? ""), eG ?? "ALLOWED");
+  await o.query("update public.order_payments set outcome='failed' where provider_txn='t-guard-1'");
+  suite.check("a failed attempt does not block taking cash instead", (await setPaidG()) === true);
+  await o.query("delete from public.order_payments where provider_txn='t-guard-1'");
+  await o.query("update public.orders set payment_status='unpaid' where id=$1", [rowG.id]);
+  await actAs(c, { role: "service_role" });
+  suite.check("the gateway path itself can still mark paid", (await c.query("select public.record_gateway_payment($1,'paymob',left($2,32),'t-guard-9',$3,true) r", [IDS.A, pubG, centsG])).rows[0].r === "paid");
+}
+
 // ---- pack 4 review round
 {
   await actAs(c, { role: "owner" });

@@ -154,5 +154,27 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   await db.owner.end();
 }
 
+// ---- 6. two concurrent payment callbacks for the same order ----------------
+{
+  const db = await freshDb();
+  await seed(db.owner);
+  const ins = await db.owner.query(
+    "insert into public.orders (seller_id, customer_name, customer_phone, total, source) values ($1,'عميل','01011111111',100,'storefront') returning id, public_id",
+    [IDS.A]);
+  const pub = ins.rows[0].public_id;
+  const cents = 10000;
+  const conns = await withConns(db.url, 2, { role: "service_role" });
+  const pay = (k, t) => k.query("select public.record_gateway_payment($1,'paymob',left($2,32),$3,$4,true,'po-cc',null) r", [IDS.A, pub, t, cents]).then((x) => x.rows[0].r);
+  const [r1, r2] = await Promise.all([pay(conns[0], "t-race-1"), pay(conns[1], "t-race-2")]);
+  const paidCount = [r1, r2].filter((r) => r === "paid").length;
+  const otherOk = [r1, r2].every((r) => r === "paid" || r === "already_paid");
+  const rows = await db.owner.query("select payment_status from public.orders where id=$1", [ins.rows[0].id]);
+  const nPaid = Number((await db.owner.query("select count(*) n from public.order_payments where order_id=$1 and outcome='paid'", [ins.rows[0].id])).rows[0].n);
+  suite.check("two concurrent callbacks: exactly one pays, the other is already_paid", paidCount === 1 && otherOk, `${r1} | ${r2}`);
+  suite.check("the order is paid exactly once", rows.rows[0].payment_status === "paid" && nPaid === 1, `status=${rows.rows[0].payment_status} paidRows=${nPaid}`);
+  await closeAll(conns);
+  await db.owner.end();
+}
+
 await stopServer();
 suite.finish({ database: info.version });
