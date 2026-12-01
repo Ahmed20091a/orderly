@@ -125,11 +125,19 @@ export function WhatsappOrderDemo() {
     return () => window.clearTimeout(h);
   }, [anim, started, inView, docVisible, finished, getStepper]);
 
-  // 6b. phone: keep the newest message in view inside the capped conversation window
+  // 6b. phone: keep the newest visible message in view inside the capped conversation window
   useEffect(() => {
     const el = chatRef.current;
     if (!el || !anim || !started) return;
-    el.scrollTop = el.scrollHeight;
+    const items = el.querySelectorAll("li");
+    let last: HTMLElement | null = null;
+    items.forEach((li) => {
+      if (!li.classList.contains("wad-pending")) last = li as HTMLElement;
+    });
+    if (!last) return;
+    const box = el.getBoundingClientRect();
+    const target = (last as HTMLElement).getBoundingClientRect();
+    if (target.bottom > box.bottom - 8) el.scrollTop += target.bottom - box.bottom + 8;
   }, [step, anim, started]);
 
   // 7. unmount: no timers survive
