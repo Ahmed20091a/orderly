@@ -156,3 +156,17 @@ export async function noteHelpTicketAction(ticketId: string, body: string): Prom
   if (error) return { ok: false, error: translateHelpError(error.message) };
   return { ok: true, data: null };
 }
+
+/** Closes a finished conversation or renews a closed one. */
+export async function setHelpTicketStatusAction(ticketId: string, status: HelpTicketStatus): Promise<Result<null>> {
+  const ctx = await requireAdmin();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+
+  const id = uuidSchema.safeParse(ticketId);
+  if (!id.success) return { ok: false, error: "التذكرة غير موجودة" };
+  if (!STATUSES.includes(status)) return { ok: false, error: "حالة غير صالحة" };
+
+  const { error } = await ctx.user.rpc("help_admin_set_status", { p_ticket: id.data, p_status: status });
+  if (error) return { ok: false, error: translateHelpError(error.message) };
+  return { ok: true, data: null };
+}

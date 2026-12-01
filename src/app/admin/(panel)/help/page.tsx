@@ -284,7 +284,28 @@ export default function AdminHelpPage() {
                     {selected.topic} · <span dir="ltr">{selected.phone}</span>
                   </p>
                 </div>
-                <Badge tone={STATUS_TONE[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge tone={STATUS_TONE[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    loading={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      const next = selected.status === "closed" ? "answered" : "closed";
+                      const r = await api.adminSetHelpTicketStatus(selected.id, next);
+                      setBusy(false);
+                      if (!r.ok) {
+                        toast.push(r.error, "error");
+                        return;
+                      }
+                      toast.push(next === "closed" ? "المحادثة اتقفلت" : "المحادثة اتجددت", "success");
+                      await load(true);
+                    }}
+                  >
+                    {selected.status === "closed" ? "تجديد المحادثة" : "قفل المحادثة"}
+                  </Button>
+                </div>
               </div>
 
               <div ref={scrollRef} className="max-h-[46vh] flex-1 space-y-3 overflow-y-auto px-4 py-4">

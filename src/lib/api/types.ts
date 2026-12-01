@@ -1,5 +1,5 @@
 import type { Quote, StoreConfig } from "@/lib/pricing";
-import type { AdminOrderLookup, HelpTicketSummary, ReplacementReason } from "@/lib/types";
+import type { AdminOrderLookup, HelpTicketStatus, HelpTicketSummary, ReplacementReason } from "@/lib/types";
 import type { GatewayId, GatewayMode, GatewayState } from "@/lib/gateways/catalog";
 import type {
   AbandonedCheckout,
@@ -111,6 +111,7 @@ export interface Api {
   adminReplyHelpTicket(id: string, body: string, label: string, kind: "admin" | "assistant"): Promise<Result<null>>;
   adminNoteHelpTicket(id: string, body: string): Promise<Result<null>>;
   adminMarkHelpTicketRead(id: string): Promise<Result<null>>;
+  adminSetHelpTicketStatus(id: string, status: HelpTicketStatus): Promise<Result<null>>;
   claimAdmin(token: string): Promise<Result<null>>;
 }
 

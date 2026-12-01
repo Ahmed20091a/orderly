@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Bot, MessageCircle, RotateCcw, Send, X } from "lucide-react";
+import { Bot, Check, MessageCircle, MessagesSquare, Plus, Send, X } from "lucide-react";
 import { useApi } from "@/lib/api";
 import { IS_DEMO } from "@/lib/config";
 import { supportWhatsappLink } from "@/lib/support-link";
-import { HELP_TOPICS, cleanHelpName, cleanHelpPhone, type HelpTopic } from "@/lib/help";
+import { cleanHelpName, cleanHelpPhone, type HelpTopic } from "@/lib/help";
 import { cn } from "@/lib/utils";
 
 type ChatMsg = {
@@ -15,7 +15,8 @@ type ChatMsg = {
   label?: string | null;
   body: string;
   at: number;
-  chips?: boolean;
+  /** Option-node ids rendered as tappable choices under this message. */
+  chips?: string[];
   pending?: boolean;
 };
 
@@ -28,46 +29,132 @@ type ServerThread = {
   messages: ServerMessage[];
 };
 
-const TICKET_KEY = "orderly.help.v1";
-const CHAT_KEY = "orderly.help.chat.v1";
+/** Bot decision tree: every step stays in the thread as chat messages. */
+type TreeNode = { id: string; label: string; answer?: string; children?: TreeNode[]; contact?: boolean };
+
+const CONTACT_ID = "contact-support";
+const CONTACT_NODE: TreeNode = { id: CONTACT_ID, label: "كلّم فريق الدعم", contact: true };
+
+const TREE: TreeNode[] = [
+  {
+    id: "orders",
+    label: "الطلبات",
+    children: [
+      { id: "orders-new", label: "طلب جديد مش بيظهر", answer: "أي طلب جديد بيوصل للوحة الطلبات فورًا. لو وصلك إشعار ومش ظاهر، حدّث صفحة الطلبات وهيطلع." },
+      { id: "orders-status", label: "عايز أغيّر حالة طلب", answer: "من صفحة الطلب تقدر تغيّر حالته (جديد، مؤكد، قيد التحضير، اتشحن، اتسلّم)، والعميل بيشوف التحديث لحظيًا من رابط التتبع." },
+      { id: "orders-track", label: "رابط التتبع بتاع العميل", answer: "كل طلب ليه رابط تتبع بمعرّف عشوائي طويل. تلاقيه في صفحة الطلب، ابعته للعميل ويفتح من غير تسجيل ولا كلمة سر." },
+    ],
+  },
+  {
+    id: "store",
+    label: "المتجر والمنتجات",
+    children: [
+      { id: "store-activate", label: "تفعيل صفحة المتجر", answer: "من صفحة المتجر فعّل صفحتك المجانية، اختار اسم الرابط، وانسخه وابعته لعملائك." },
+      { id: "store-products", label: "إضافة منتجات", answer: "من صفحة المتجر تقدر تضيف منتجاتك بالاسم والسعر والصورة، وهتظهر على صفحة متجرك على طول." },
+      { id: "store-slug", label: "تغيير رابط المتجر", answer: "اسم الرابط بيتغيّر من صفحة المتجر. الرابط القديم بيبطّل، فابعت الرابط الجديد لعملائك بعد التغيير." },
+    ],
+  },
+  {
+    id: "pay",
+    label: "الدفع",
+    children: [
+      { id: "pay-methods", label: "طرق الدفع المتاحة", answer: "الدفع حاليًا يدوي: إنستاباي، فودافون كاش، أو كاش عند الاستلام، وبتسجّل حالة الدفع من صفحة الطلب." },
+      { id: "pay-status", label: "تسجيل حالة الدفع", answer: "من صفحة الطلب سجّل حالة الدفع (لم يدفع، مدفوع جزئي، مدفوع بالكامل) عشان حساباتك تفضل مظبوطة." },
+    ],
+  },
+  {
+    id: "account",
+    label: "مشكلة في الحساب",
+    children: [
+      { id: "account-password", label: "نسيت كلمة السر", answer: "من صفحة الدخول اضغط «نسيت كلمة السر» وهيوصلك رابط على بريدك تعيّن بيه كلمة سر جديدة." },
+      {
+        id: "account-login",
+        label: "مش قادر أدخل حسابي",
+        answer: "لو «نسيت كلمة السر» مش رادية أو المشكلة مستمرة، فريق الدعم هيساعدك يوصل لحسابك.",
+        children: [CONTACT_NODE],
+      },
+    ],
+  },
+  {
+    id: "other",
+    label: "مشكلتي مش موجودة هنا",
+    answer: "ماشي، ابعت مشكلتك لفريق الدعم وهيردو عليك هنا في المحادثة.",
+    children: [CONTACT_NODE],
+  },
+];
+
+const NODE_INDEX: Record<string, TreeNode> = {};
+(function index(nodes: TreeNode[]) {
+  for (const n of nodes) {
+    NODE_INDEX[n.id] = n;
+    if (n.children) index(n.children);
+  }
+})([...TREE, CONTACT_NODE]);
+
+const LIST_KEY = "orderly.help.list.v1";
+const ACTIVE_KEY = "orderly.help.v1";
+const CHAT_NEW_KEY = "orderly.help.chat.new";
+const chatKey = (ticketId: string | null) => (ticketId ? `orderly.help.chat.${ticketId}` : CHAT_NEW_KEY);
 const POLL_MS = 15_000;
 const TYPING_MS = 1000;
+const NUDGE_MS = 60_000;
 const DEFAULT_TOPIC: HelpTopic = "حاجة تانية";
 
-/** Short honest answers the bot posts inline when a quick option is tapped. */
-const TOPIC_ANSWERS: Record<HelpTopic, string> = {
-  "طلب جديد": "أي طلب جديد بيوصل للوحة الطلبات فورًا، ومن صفحة الطلبات تقدر تشوفه وتغيّر حالته.",
-  "حالة طلب": "كل طلب ليه حالة بتتغيّر من صفحة الطلب، والعميل بيشوفها لحظيًا من رابط التتبع بتاعه.",
-  "الشحن والتوصيل": "التوصيل بيتم من عندك أو عن طريق شركة الشحن اللي بتتعامل معاها، وحالة التوصيل بتتسجل من الطلب نفسه.",
-  "الدفع": "الدفع حاليًا يدوي: إنستاباي، فودافون كاش، أو كاش عند الاستلام، وبتسجّل حالة الدفع من صفحة الطلب.",
-  "رابط المتجر والمنتجات": "من صفحة المتجر تقدر تفعّل صفحة المتجر المجانية، تضيف منتجاتك، وتنسخ الرابط وتبعته لعملائك.",
-  "مشكلة في الحساب": "لو مش قادر تدخل حسابك، جرّب «نسيت كلمة السر» من صفحة الدخول. لو المشكلة مستمرة، فريق الدعم هيساعدك.",
-  "حاجة تانية": "اكتب سؤالك أو مشكلتك بالتفصيل هنا وفريق الدعم هيرد عليك.",
-};
-
-const FOLLOW_UP = "لو لسه محتاج مساعدة، اكتب رسالتك هنا وفريق الدعم هيرد عليك.";
 const GREETING = "أهلاً بيك في دعم Orderly 👋 اختار موضوع من دول ورد عليك فورًا، أو اكتب سؤالك على طول وفريق الدعم هيتابعه.";
+const NUDGE = "فريق الدعم هيرد عليك هنا.";
+const DONE_LINE = "تم الانتهاء";
 
 let seq = 0;
 const nextId = () => `m${Date.now()}-${seq++}`;
-const botMsg = (body: string, chips = false): ChatMsg => ({ id: nextId(), kind: "bot", body, at: Date.now(), chips });
+const botMsg = (body: string, chips?: string[]): ChatMsg => ({ id: nextId(), kind: "bot", body, at: Date.now(), chips });
 const userMsg = (body: string, pending = false): ChatMsg => ({ id: nextId(), kind: "user", body, at: Date.now(), pending });
 
-function readTicket(): Stored | null {
+function readList(): Stored[] {
   try {
-    const raw = localStorage.getItem(TICKET_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Stored;
-    if (typeof parsed.id === "string" && typeof parsed.claim === "string") return parsed;
+    const raw = localStorage.getItem(LIST_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Stored[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((t) => t && typeof t.id === "string" && typeof t.claim === "string");
+  } catch {
+    return [];
+  }
+}
+
+function writeList(list: Stored[]) {
+  try {
+    localStorage.setItem(LIST_KEY, JSON.stringify(list.slice(-20)));
+  } catch {
+    /* private mode: list just is not persisted */
+  }
+}
+
+function readActive(): Stored | null {
+  // The active pointer is the old single-ticket key so existing visitors keep their thread.
+  try {
+    const raw = localStorage.getItem(ACTIVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Stored;
+      if (typeof parsed.id === "string" && typeof parsed.claim === "string") return parsed;
+    }
   } catch {
     /* corrupted entry: treated as absent */
   }
   return null;
 }
 
-function readLocalChat(): ChatMsg[] {
+function writeActive(t: Stored | null) {
   try {
-    const raw = localStorage.getItem(CHAT_KEY);
+    if (t) localStorage.setItem(ACTIVE_KEY, JSON.stringify(t));
+    else localStorage.removeItem(ACTIVE_KEY);
+  } catch {
+    /* non-critical */
+  }
+}
+
+function readLocalChat(ticketId: string | null): ChatMsg[] {
+  try {
+    const raw = localStorage.getItem(chatKey(ticketId));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as ChatMsg[];
     if (!Array.isArray(parsed)) return [];
@@ -100,7 +187,10 @@ export function HelpWidget() {
   const api = useApi();
   const pathname = usePathname() ?? "";
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"chat" | "list">("chat");
   const [ticket, setTicket] = useState<Stored | null>(null);
+  const [ticketList, setTicketList] = useState<Stored[]>([]);
+  const [listThreads, setListThreads] = useState<Record<string, ServerThread>>({});
   const [local, setLocal] = useState<ChatMsg[]>([]);
   const [server, setServer] = useState<ServerThread | null>(null);
   const [draft, setDraft] = useState("");
@@ -111,6 +201,7 @@ export function HelpWidget() {
   const [waLink, setWaLink] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [nudged, setNudged] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -123,7 +214,15 @@ export function HelpWidget() {
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    setTicket(readTicket());
+    // Migrate the single-ticket storage into the conversations list.
+    const list = readList();
+    const active = readActive();
+    if (active && !list.some((t) => t.id === active.id)) {
+      list.push(active);
+      writeList(list);
+    }
+    setTicketList(list);
+    setTicket(active);
   }, []);
 
   // While the panel is closed, check once a minute for staff replies and badge the launcher.
@@ -159,26 +258,38 @@ export function HelpWidget() {
     };
   }, [api]);
 
-  // Persist the local (bot + setup) segment so the conversation survives reloads.
+  // Persist the local (bot + setup) segment of the active conversation so it survives reloads.
   useEffect(() => {
     try {
-      localStorage.setItem(CHAT_KEY, JSON.stringify(local.filter((m) => !m.pending).slice(-60)));
+      localStorage.setItem(chatKey(ticket?.id ?? null), JSON.stringify(local.filter((m) => !m.pending).slice(-60)));
     } catch {
       /* private mode: chat just is not persisted */
     }
-  }, [local]);
+  }, [local, ticket?.id]);
 
   const loadThread = useCallback(async (t: Stored, silent: boolean) => {
     try {
       const res = await fetch(`/api/help/${t.id}`, { cache: "no-store", headers: { "x-help-claim": t.claim } });
       const data = (await res.json()) as { ok?: boolean; ticket?: ServerThread };
       if (res.status === 404) {
-        localStorage.removeItem(TICKET_KEY);
-        localStorage.removeItem(CHAT_KEY);
-        setTicket(null);
-        setServer(null);
-        setClosed(false);
-        setLocal([botMsg(GREETING, true)]);
+        // Gone server-side: drop it everywhere.
+        setTicketList((list) => {
+          const next = list.filter((x) => x.id !== t.id);
+          writeList(next);
+          return next;
+        });
+        try {
+          localStorage.removeItem(chatKey(t.id));
+        } catch {
+          /* non-critical */
+        }
+        if (ticket?.id === t.id) {
+          writeActive(null);
+          setTicket(null);
+          setServer(null);
+          setClosed(false);
+          setLocal([botMsg(GREETING, TREE.map((n) => n.id))]);
+        }
         return;
       }
       if (!res.ok || !data.ticket) {
@@ -192,18 +303,44 @@ export function HelpWidget() {
     } catch {
       if (!silent) setLocal((l) => [...l, botMsg("حصلت مشكلة في الاتصال، جرب تاني.")]);
     }
-  }, []);
+  }, [ticket?.id]);
 
   // Poll while the panel is open and a ticket exists.
   useEffect(() => {
-    if (!open || !ticket) return;
+    if (!open || !ticket || view !== "chat") return;
     loadThread(ticket, true);
     const timer = setInterval(() => loadThread(ticket, true), POLL_MS);
     return () => clearInterval(timer);
-  }, [open, ticket, loadThread]);
+  }, [open, ticket, view, loadThread]);
 
   // When support first joins, the thread says who the visitor is talking to (stable per conversation).
   const staffLabel = (server?.messages ?? []).find((m) => m.author !== "merchant" && m.label)?.label ?? null;
+
+  // One quiet nudge if support has not replied within about a minute of the first visitor message.
+  useEffect(() => {
+    if (!open || !ticket || staffLabel || nudged) return;
+    if (!(server?.messages ?? []).some((m) => m.author === "merchant")) return;
+    let flagged = false;
+    try {
+      flagged = localStorage.getItem(`orderly.help.nudge.${ticket.id}`) === "1";
+    } catch {
+      /* non-critical */
+    }
+    if (flagged) {
+      setNudged(true);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setNudged(true);
+      try {
+        localStorage.setItem(`orderly.help.nudge.${ticket.id}`, "1");
+      } catch {
+        /* non-critical */
+      }
+      setLocal((l) => [...l, botMsg(NUDGE)]);
+    }, NUDGE_MS);
+    return () => clearTimeout(timer);
+  }, [open, ticket, staffLabel, nudged, server]);
 
   // Merged thread: local bot/setup messages + server conversation, oldest first.
   const messages: ChatMsg[] = [
@@ -232,10 +369,13 @@ export function HelpWidget() {
     }
   }
 
+  // The رد آلي label shows once, at the very top of the bot section, and goes away when support joins.
+  const firstBotId = staffLabel ? null : (messages.find((m) => m.kind === "bot")?.id ?? null);
+
   useEffect(() => {
     const box = scrollRef.current;
     if (box) box.scrollTop = box.scrollHeight;
-  }, [messages.length, typing, open]);
+  }, [messages.length, typing, open, view]);
 
   useEffect(() => () => {
     if (typingTimer.current) clearTimeout(typingTimer.current);
@@ -245,7 +385,7 @@ export function HelpWidget() {
     return null;
   }
 
-  function botReply(body: string, chips = false) {
+  function botReply(body: string, chips?: string[]) {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (still) {
       setLocal((l) => [...l, botMsg(body, chips)]);
@@ -259,8 +399,27 @@ export function HelpWidget() {
     }, TYPING_MS);
   }
 
+  function activate(t: Stored | null) {
+    writeActive(t);
+    setTicket(t);
+    setServer(null);
+    setClosed(false);
+    setAwaiting(null);
+    setNudged(false);
+    setDraft("");
+    setPendingName(t?.name ?? "");
+    let chat = readLocalChat(t?.id ?? null);
+    if (chat.length === 0 && !t) {
+      chat = [botMsg(GREETING, TREE.map((n) => n.id))];
+    }
+    setLocal(chat);
+    setView("chat");
+    if (t) loadThread(t, true);
+    requestAnimationFrame(() => composerRef.current?.focus());
+  }
+
   function openPanel() {
-    const t = readTicket();
+    const t = readActive();
     setTicket(t);
     setUnread(0);
     try {
@@ -268,32 +427,61 @@ export function HelpWidget() {
     } catch {
       /* non-critical */
     }
-    let chat = readLocalChat();
+    let chat = readLocalChat(t?.id ?? null);
     if (chat.length === 0 && !t) {
-      chat = [botMsg(GREETING, true)];
+      chat = [botMsg(GREETING, TREE.map((n) => n.id))];
     }
     if (t?.name) setPendingName(t.name);
     setLocal(chat);
+    setView("chat");
     setOpen(true);
     requestAnimationFrame(() => composerRef.current?.focus());
     if (t) loadThread(t, true);
   }
 
-  function resetConversation() {
-    localStorage.removeItem(TICKET_KEY);
-    localStorage.removeItem(CHAT_KEY);
-    setTicket(null);
-    setServer(null);
-    setClosed(false);
-    setAwaiting(null);
-    setPendingName("");
-    setDraft("");
-    setLocal([botMsg(GREETING, true)]);
+  async function openList() {
+    setView("list");
+    const list = readList();
+    setTicketList(list);
+    const entries = await Promise.all(
+      list.map(async (t) => {
+        try {
+          const res = await fetch(`/api/help/${t.id}`, { cache: "no-store", headers: { "x-help-claim": t.claim } });
+          const data = (await res.json()) as { ticket?: ServerThread };
+          return data.ticket ? ([t.id, data.ticket] as const) : null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    const map: Record<string, ServerThread> = {};
+    for (const e of entries) if (e) map[e[0]] = e[1];
+    setListThreads(map);
   }
 
-  function tapTopic(topic: HelpTopic) {
-    setLocal((l) => [...l, userMsg(topic)]);
-    botReply(`${TOPIC_ANSWERS[topic]}\n\n${FOLLOW_UP}`, true);
+  function startNew() {
+    activate(null);
+  }
+
+  function tapNode(node: TreeNode) {
+    setLocal((l) => [...l, userMsg(node.label)]);
+    if (node.contact) {
+      // The bot's own message offered support; hand the visitor to the intake questions.
+      const knownName = (pendingName || ticket?.name || "").trim();
+      if (knownName) {
+        setAwaiting("phone");
+        botReply("حاضر! قبل ما أوصلك بفريق الدعم: رقم تليفونك؟");
+      } else {
+        setAwaiting("name");
+        botReply("حاضر! قبل ما أوصلك بفريق الدعم: اسمك إيه؟");
+      }
+      return;
+    }
+    if (node.children) {
+      botReply("اختار المشكلة بالظبط:", node.children.map((c) => c.id));
+      return;
+    }
+    botReply(node.answer ?? "اكتب سؤالك هنا وفريق الدعم هيرد عليك.");
   }
 
   async function createTicket(name: string, phone: string, firstMessage: string) {
@@ -311,8 +499,18 @@ export function HelpWidget() {
         return;
       }
       const t: Stored = { id: data.id, claim: data.claim, name, phone };
-      localStorage.setItem(TICKET_KEY, JSON.stringify(t));
+      setTicketList((list) => {
+        const next = [...list.filter((x) => x.id !== t.id), t];
+        writeList(next);
+        return next;
+      });
+      writeActive(t);
+      // The new conversation gets its own local segment: carry over the pending user line.
+      const carried = local.filter((m) => m.pending);
       setTicket(t);
+      setServer(null);
+      setClosed(false);
+      setLocal([...carried]);
       botReply(`تمام يا ${name}! رسالتك بقت مع فريق الدعم وهيردو عليك هنا في المحادثة دي.`);
       await loadThread(t, true);
     } catch {
@@ -374,6 +572,13 @@ export function HelpWidget() {
       return;
     }
 
+    if (closed) {
+      // The conversation was closed: the next message starts a fresh one, same visitor.
+      setLocal((l) => [...l, userMsg(text, true)]);
+      await createTicket(ticket.name ?? pendingName ?? "زائر", ticket.phone ?? "", text);
+      return;
+    }
+
     setLocal((l) => [...l, userMsg(text, true)]);
     setBusy(true);
     try {
@@ -397,45 +602,39 @@ export function HelpWidget() {
     }
   }
 
-  const chipsRow = waLink ? (
-    <div className="flex flex-wrap gap-1.5">
-      {HELP_TOPICS.map((t) => (
-        <button
-          key={t}
-          type="button"
-          onClick={() => tapTopic(t)}
-          disabled={typing}
-          className="rounded-full border border-brand-300 bg-brand-50 px-3 py-1.5 text-[12px] font-semibold text-brand-700 transition hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {t}
-        </button>
-      ))}
-      <a
-        href={waLink}
-        target="_blank"
-        rel="noopener noreferrer"
-        title="بيفتح واتساب في صفحة جديدة بره الموقع"
-        className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-semibold text-ink transition hover:bg-slate-50"
-      >
-        <MessageCircle className="h-3.5 w-3.5" />
-        كلّمنا على واتساب (بيفتح واتساب)
-      </a>
-    </div>
-  ) : (
-    <div className="flex flex-wrap gap-1.5">
-      {HELP_TOPICS.map((t) => (
-        <button
-          key={t}
-          type="button"
-          onClick={() => tapTopic(t)}
-          disabled={typing}
-          className="rounded-full border border-brand-300 bg-brand-50 px-3 py-1.5 text-[12px] font-semibold text-brand-700 transition hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {t}
-        </button>
-      ))}
-    </div>
-  );
+  const waChip = waLink ? (
+    <a
+      href={waLink}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="بيفتح واتساب في صفحة جديدة بره الموقع"
+      className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-semibold text-ink transition hover:bg-slate-50"
+    >
+      <MessageCircle className="h-3.5 w-3.5" />
+      كلّمنا على واتساب (بيفتح واتساب)
+    </a>
+  ) : null;
+
+  function optionsRow(ids: string[]) {
+    const nodes = ids.map((id) => NODE_INDEX[id]).filter((n): n is TreeNode => Boolean(n));
+    if (nodes.length === 0 && !waChip) return null;
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {nodes.map((n) => (
+          <button
+            key={n.id}
+            type="button"
+            onClick={() => tapNode(n)}
+            disabled={typing}
+            className="rounded-full border border-brand-300 bg-brand-50 px-3 py-1.5 text-[12px] font-semibold text-brand-700 transition hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {n.label}
+          </button>
+        ))}
+        {waChip}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -446,19 +645,30 @@ export function HelpWidget() {
           className="fixed bottom-3 left-3 z-50 w-[min(80vw,320px)] sm:bottom-24 sm:left-5 sm:w-[380px]"
         >
           <div className="flex h-[min(85dvh,620px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_48px_-16px_rgba(15,23,42,.30),0_6px_18px_-8px_rgba(15,23,42,.16)] sm:h-[min(600px,80vh)]">
-            {/* Header */}
+            {/* Header: the support name replaces the title once support actually replies. */}
             <div className="flex items-center gap-2 border-b border-slate-100 bg-white px-4 py-3">
               <MessageCircle className="h-5 w-5 text-brand-600" />
-              <p className="flex-1 text-sm font-bold text-ink">دعم Orderly</p>
-              {ticket && (
+              <p className="flex-1 text-sm font-bold text-ink">{view === "list" ? "محادثاتك" : (staffLabel ?? "دعم Orderly")}</p>
+              {view === "chat" && ticketList.length > 0 && (
                 <button
                   type="button"
-                  onClick={resetConversation}
-                  aria-label="محادثة جديدة"
-                  title="محادثة جديدة"
+                  onClick={openList}
+                  aria-label="كل المحادثات"
+                  title="كل المحادثات"
                   className="rounded-lg p-1 text-ink-mute transition hover:bg-slate-100 hover:text-ink"
                 >
-                  <RotateCcw className="h-4.5 w-4.5" />
+                  <MessagesSquare className="h-4.5 w-4.5" />
+                </button>
+              )}
+              {view === "list" && (
+                <button
+                  type="button"
+                  onClick={() => setView("chat")}
+                  aria-label="رجوع للمحادثة"
+                  title="رجوع للمحادثة"
+                  className="rounded-lg p-1 text-ink-mute transition hover:bg-slate-100 hover:text-ink"
+                >
+                  <MessageCircle className="h-4.5 w-4.5" />
                 </button>
               )}
               <button
@@ -471,109 +681,167 @@ export function HelpWidget() {
               </button>
             </div>
 
-            {/* Conversation */}
-            <div ref={scrollRef} role="log" aria-live="polite" aria-label="رسائل المحادثة" className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
-              {messages.map((m, i) => {
-                const day = dayLabel(m.at);
-                const showDivider = i === 0 || dayLabel(messages[i - 1].at) !== day;
-                return (
-                <div key={m.id} className="contents">
-                {showDivider && (
-                  <div className="flex items-center gap-2 py-1" aria-hidden>
-                    <span className="h-px flex-1 bg-slate-200" />
-                    <span className="text-[10.5px] font-semibold text-ink-mute">{day}</span>
-                    <span className="h-px flex-1 bg-slate-200" />
-                  </div>
+            {view === "list" ? (
+              /* Conversations list, WhatsApp-style: old threads stay readable, closed ones marked. */
+              <div className="relative flex-1 overflow-y-auto overscroll-contain">
+                {ticketList.length === 0 ? (
+                  <p className="py-12 text-center text-[13px] text-ink-mute">مفيش محادثات سابقة</p>
+                ) : (
+                  ticketList
+                    .slice()
+                    .reverse()
+                    .map((t) => {
+                      const th = listThreads[t.id];
+                      const last = th?.messages[th.messages.length - 1];
+                      const supportName = th?.messages.find((m) => m.author !== "merchant" && m.label)?.label ?? "دعم Orderly";
+                      const isClosed = th?.status === "closed";
+                      const isCurrent = ticket?.id === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => activate(t)}
+                          className={cn(
+                            "flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-start transition hover:bg-slate-50",
+                            isCurrent && "bg-brand-50/60",
+                          )}
+                        >
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-black text-brand-700" aria-hidden>
+                            {supportName.slice(0, 1)}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="truncate text-[13.5px] font-bold text-ink">{supportName}</span>
+                              <span className="shrink-0 text-[10.5px] text-ink-mute">{last ? fmtTime(Date.parse(last.at)) : ""}</span>
+                            </span>
+                            <span className="mt-0.5 flex items-center justify-between gap-2">
+                              <span className="truncate text-[12px] text-ink-mute">{last ? last.body : "محادثة مع الدعم"}</span>
+                              {isClosed ? (
+                                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-600">{DONE_LINE}</span>
+                              ) : isCurrent ? (
+                                <Check className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-label="المحادثة الحالية" />
+                              ) : null}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })
                 )}
-                <div className={cn("flex", m.kind === "user" ? "justify-start" : "justify-end")}>
-                  <div className="max-w-[85%] space-y-1.5">
-                    <div
-                      className={cn(
-                        "rounded-2xl px-3.5 py-2.5 text-[13px] leading-6",
-                        m.kind === "user" && "rounded-br-md bg-brand-600 text-white",
-                        m.kind === "bot" && "rounded-bl-md bg-slate-100 text-ink",
-                        m.kind === "support" && "rounded-bl-md border border-brand-200 bg-brand-50 text-ink",
-                        m.pending && "opacity-70",
-                      )}
-                    >
-                      {m.kind === "bot" && (
-                        <p className="mb-0.5 flex items-center gap-1 text-[11px] font-bold text-ink-mute">
-                          <Bot className="h-3.5 w-3.5" />
-رد آلي
-                        </p>
-                      )}
-                      {m.kind === "support" && (
-                        <p className="mb-0.5 text-[11px] font-bold text-brand-700">{m.label ?? "فريق الدعم"}</p>
-                      )}
-                      <p className="whitespace-pre-wrap">{m.body}</p>
-                      <p className={cn("mt-1 text-[10.5px]", m.kind === "user" ? "text-white/70" : "text-ink-mute")}>
-                        {fmtTime(m.at)}
-                      </p>
-                    </div>
-                    {m.kind === "bot" && m.chips && chipsRow}
-                  </div>
-                </div>
-                </div>
-                );
-              })}
-
-              {typing && (
-                <div className="flex justify-end">
-                  <div className="rounded-2xl rounded-bl-md bg-slate-100 px-4 py-3" aria-label="المساعد بيكتب">
-                    <span className="flex gap-1" aria-hidden>
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-mute [animation-delay:-0.3s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-mute [animation-delay:-0.15s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-mute" />
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Composer: fixed at the panel bottom, outside the scroll area */}
-            {closed ? (
-              <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                {/* New conversation, like WhatsApp's green plus */}
                 <button
                   type="button"
-                  onClick={resetConversation}
-                  className="w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-brand-700"
+                  onClick={startNew}
+                  aria-label="محادثة جديدة"
+                  title="محادثة جديدة"
+                  className="absolute bottom-4 left-4 grid h-12 w-12 place-items-center rounded-full bg-[#157f3c] text-white shadow-lift transition hover:scale-[1.05] hover:bg-[#0f6a31]"
                 >
-                  افتح محادثة جديدة
+                  <Plus className="h-6 w-6" />
                 </button>
               </div>
             ) : (
-              <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                <div className="flex items-end gap-2">
-                  <textarea
-                    ref={composerRef}
-                    value={draft}
-                    onChange={(e) => {
-                      setDraft(e.target.value);
-                      growComposer();
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(min-width: 640px)").matches) {
-                        e.preventDefault();
-                        send();
-                      }
-                    }}
-                    maxLength={2000}
-                    rows={2}
-                    aria-label="اكتب رسالتك"
-                    placeholder={awaiting === "name" ? "اكتب اسمك..." : awaiting === "phone" ? "اكتب رقم تليفونك..." : "اكتب رسالتك..."}
-                    className="max-h-[140px] min-h-[56px] flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[16px] leading-6 text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
-                  />
-                  <button
-                    type="button"
-                    onClick={send}
-                    disabled={!draft.trim() || busy}
-                    aria-label="إرسال"
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <Send className="h-4.5 w-4.5 -scale-x-100" />
-                  </button>
+              <>
+                {/* Conversation */}
+                <div ref={scrollRef} role="log" aria-live="polite" aria-label="رسائل المحادثة" className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
+                  {messages.map((m, i) => {
+                    const day = dayLabel(m.at);
+                    const showDivider = i === 0 || dayLabel(messages[i - 1].at) !== day;
+                    return (
+                    <div key={m.id} className="contents">
+                    {showDivider && (
+                      <div className="flex items-center gap-2 py-1" aria-hidden>
+                        <span className="h-px flex-1 bg-slate-200" />
+                        <span className="text-[10.5px] font-semibold text-ink-mute">{day}</span>
+                        <span className="h-px flex-1 bg-slate-200" />
+                      </div>
+                    )}
+                    <div className={cn("flex", m.kind === "user" ? "justify-start" : "justify-end")}>
+                      <div className="max-w-[85%] space-y-1.5">
+                        <div
+                          className={cn(
+                            "rounded-2xl px-3.5 py-2.5 text-[13px] leading-6",
+                            m.kind === "user" && "rounded-br-md bg-brand-600 text-white",
+                            m.kind === "bot" && "rounded-bl-md bg-slate-100 text-ink",
+                            m.kind === "support" && "rounded-bl-md border border-brand-200 bg-brand-50 text-ink",
+                            m.pending && "opacity-70",
+                          )}
+                        >
+                          {m.kind === "bot" && m.id === firstBotId && (
+                            <p className="mb-0.5 flex items-center gap-1 text-[11px] font-bold text-ink-mute">
+                              <Bot className="h-3.5 w-3.5" />
+رد آلي
+                            </p>
+                          )}
+                          {m.kind === "support" && (
+                            <p className="mb-0.5 text-[11px] font-bold text-brand-700">{m.label ?? "فريق الدعم"}</p>
+                          )}
+                          <p className="whitespace-pre-wrap">{m.body}</p>
+                          <p className={cn("mt-1 text-[10.5px]", m.kind === "user" ? "text-white/70" : "text-ink-mute")}>
+                            {fmtTime(m.at)}
+                          </p>
+                        </div>
+                        {m.kind === "bot" && m.chips && optionsRow(m.chips)}
+                      </div>
+                    </div>
+                    </div>
+                    );
+                  })}
+
+                  {typing && (
+                    <div className="flex justify-end">
+                      <div className="rounded-2xl rounded-bl-md bg-slate-100 px-4 py-3" aria-label="المساعد بيكتب">
+                        <span className="flex gap-1" aria-hidden>
+                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-mute [animation-delay:-0.3s]" />
+                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-mute [animation-delay:-0.15s]" />
+                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-mute" />
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {closed && (
+                    <div className="flex items-center gap-2 py-1" aria-hidden>
+                      <span className="h-px flex-1 bg-slate-200" />
+                      <span className="text-[11px] font-bold text-ink-mute">{DONE_LINE}</span>
+                      <span className="h-px flex-1 bg-slate-200" />
+                    </div>
+                  )}
                 </div>
-              </div>
+
+                {/* Composer: fixed at the panel bottom, outside the scroll area. After a close,
+                    the next message starts a new conversation automatically. */}
+                <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  <div className="flex items-end gap-2">
+                    <textarea
+                      ref={composerRef}
+                      value={draft}
+                      onChange={(e) => {
+                        setDraft(e.target.value);
+                        growComposer();
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(min-width: 640px)").matches) {
+                          e.preventDefault();
+                          send();
+                        }
+                      }}
+                      maxLength={2000}
+                      rows={2}
+                      aria-label="اكتب رسالتك"
+                      placeholder={awaiting === "name" ? "اكتب اسمك..." : awaiting === "phone" ? "اكتب رقم تليفونك..." : closed ? "ابدأ محادثة جديدة..." : "اكتب رسالتك..."}
+                      className="max-h-[140px] min-h-[56px] flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[16px] leading-6 text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
+                    />
+                    <button
+                      type="button"
+                      onClick={send}
+                      disabled={!draft.trim() || busy}
+                      aria-label="إرسال"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <Send className="h-4.5 w-4.5 -scale-x-100" />
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
           </div>
         </div>

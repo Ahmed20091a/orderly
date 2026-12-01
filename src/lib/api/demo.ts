@@ -274,6 +274,10 @@ export const demoApi: Api = {
     return done(null);
   },
 
+  async adminSetHelpTicketStatus() {
+    return done(null);
+  },
+
   async adminReplyHelpTicket() {
     return fail("تذاكر الدعم بتشتغل في وضع Supabase فقط");
   },

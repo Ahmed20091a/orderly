@@ -264,6 +264,7 @@ export interface Database {
       help_admin_reply: { Args: { p_ticket: string; p_body: string; p_label?: string | null; p_author?: string | null }; Returns: Json };
       help_admin_note: { Args: { p_ticket: string; p_body: string }; Returns: Json };
       help_admin_mark_read: { Args: { p_ticket: string }; Returns: Json };
+      help_admin_set_status: { Args: { p_ticket: string; p_status: string }; Returns: Json };
       prepare_gateway_checkout: { Args: { p_public_id: string; p_gateway: string }; Returns: Json };
       daily_digest: { Args: Record<string, never>; Returns: Json };
       list_open_stores: { Args: { p_limit?: number }; Returns: Json };
