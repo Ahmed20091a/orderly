@@ -132,7 +132,7 @@ export function StoreReviews({ slug }: { slug: string }) {
               </button>
             ))}
           </div>
-          <Input aria-label="اسمك" placeholder="اسمك (اختياري)" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+          <Input aria-label="اسمك" placeholder="اسمك الأول (اختياري)" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
           <Textarea
             aria-label="رأيك"
             placeholder="قول رأيك في المتجر والمنتجات"
@@ -149,6 +149,7 @@ export function StoreReviews({ slug }: { slug: string }) {
           <Button type="submit" loading={sending}>
             ابعت رأيك
           </Button>
+          <p className="text-[11.5px] leading-5 text-ink-mute">رأيك هيظهر على صفحة المتجر للناس بالاسم اللي كتبته، وصاحب المتجر يقدر يشيله في أي وقت.</p>
         </form>
       )}
     </section>
