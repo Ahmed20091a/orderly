@@ -7,7 +7,7 @@
 
 alter table public.order_payments drop constraint if exists order_payments_outcome_check;
 alter table public.order_payments add constraint order_payments_outcome_check
-  check (outcome in ('paid', 'amount_mismatch', 'failed', 'order_closed', 'duplicate_paid', 'currency_mismatch'));
+  check (outcome in ('paid', 'amount_mismatch', 'failed', 'order_closed', 'duplicate_paid', 'order_mismatch', 'currency_mismatch'));
 
 create or replace function public.prepare_gateway_checkout(p_public_id text, p_gateway text)
 returns jsonb

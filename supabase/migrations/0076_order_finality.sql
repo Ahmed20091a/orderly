@@ -26,7 +26,7 @@ begin
   if old.payment_status in ('paid', 'refunded') then raise exception 'order_final'; end if;
   if exists (select 1 from public.order_payments p
               where p.order_id = old.id
-                and p.outcome in ('paid', 'amount_mismatch', 'duplicate_paid', 'order_closed')) then
+                and p.outcome in ('paid', 'amount_mismatch', 'duplicate_paid', 'order_closed', 'order_mismatch', 'currency_mismatch')) then
     raise exception 'order_final';
   end if;
   return old;
