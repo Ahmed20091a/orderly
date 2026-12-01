@@ -96,7 +96,7 @@ export function SiteNavbar() {
             <a
               key={link.href}
               href={link.href}
-              className="nav-link whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-ink-soft transition hover:bg-white hover:text-ink lg:px-3"
+              className="nav-link inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-ink-soft transition hover:bg-white hover:text-ink lg:px-3"
             >
               {link.label}
             </a>
@@ -139,7 +139,7 @@ export function SiteNavbar() {
 
         <button
           type="button"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-soft ring-1 ring-slate-200 transition hover:bg-white hover:text-ink md:hidden"
+          className="grid h-11 w-11 min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-ink-soft ring-1 ring-slate-200 transition hover:bg-white hover:text-ink md:hidden"
           onClick={() => setOpen((value) => !value)}
           aria-label="القائمة"
           aria-expanded={open}

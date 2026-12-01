@@ -16,24 +16,24 @@ export function SiteFooter() {
         </div>
         <div className="text-[13px]">
           <p className="mb-3 font-bold text-ink">المنصة</p>
-          <ul className="space-y-2 text-ink-mute">
+          <ul className="space-y-0 text-ink-mute">
             <li>
-              <Link className="hover:text-ink" href="/#features">
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/#features">
                 المميزات
               </Link>
             </li>
             <li>
-              <Link className="hover:text-ink" href="/#pricing">
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/#pricing">
                 الأسعار
               </Link>
             </li>
             <li>
-              <Link className="hover:text-ink" href="/stores">
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/stores">
                 المتاجر
               </Link>
             </li>
             <li>
-              <Link className="hover:text-ink" href="/join">
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/join">
                 إنشاء حساب
               </Link>
             </li>
@@ -41,29 +41,29 @@ export function SiteFooter() {
         </div>
         <div className="text-[13px]">
           <p className="mb-3 font-bold text-ink">الحساب</p>
-          <ul className="space-y-2 text-ink-mute">
+          <ul className="space-y-0 text-ink-mute">
             <li>
-              <Link className="hover:text-ink" href="/login">
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/login">
                 تسجيل الدخول
               </Link>
             </li>
             <li>
-              <Link className="hover:text-ink" href="/forgot-password">
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/forgot-password">
                 استرجاع كلمة السر
               </Link>
             </li>
             <li>
-              <Link className="hover:text-ink" href="/contact">
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/contact">
                 تواصل معانا
               </Link>
             </li>
             <li>
-              <Link className="hover:text-ink" href="/terms">
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/terms">
                 شروط الاستخدام
               </Link>
             </li>
             <li>
-              <Link className="hover:text-ink" href="/privacy">
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/privacy">
                 سياسة الخصوصية
               </Link>
             </li>
