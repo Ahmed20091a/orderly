@@ -165,10 +165,10 @@ export function WhatsappOrderDemo() {
   };
 
   return (
-    <section id="whatsapp-demo" aria-labelledby="wad-h" className="mx-auto w-full max-w-6xl px-4 pt-16 sm:px-6">
+    <section id="whatsapp-demo" aria-labelledby="wad-h" className="border-y border-slate-200/80 bg-white">
+      <div className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
       <div dir="rtl" lang="ar-EG" className={cn("wad wad-panel", paused && "wad-paused")}>
-        <div className="grid gap-8 lg:grid-cols-[.8fr_1.2fr] lg:items-start">
-          <div className="min-w-0">
+        <div className="me-auto max-w-2xl min-w-0">
             <p className="text-[12px] font-bold tracking-wide text-brand-700">من المحادثة للطلب</p>
             <h2 id="wad-h" className="mt-2 text-balance text-3xl font-extrabold leading-[1.3] text-ink">
               شوف محادثة واتساب وهي بتتحوّل لطلب منظم لحد التسليم
@@ -185,7 +185,7 @@ export function WhatsappOrderDemo() {
             </div>
           </div>
 
-          <div ref={stageRef} className="min-w-0">
+          <div ref={stageRef} className="mt-9 min-w-0">
             <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <p className="text-[12px] font-semibold text-ink-mute">
                 {reduced === true ? "الحركة متوقفة حسب إعدادك، والقصة معروضة كاملة." : anim ? "العرض بيشتغل مرة واحدة أول ما توصله." : ""}
