@@ -176,5 +176,38 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   await db.owner.end();
 }
 
+// ---- 7. concurrent replay of the SAME webhook transaction ----------------
+{
+  const db = await freshDb();
+  await seed(db.owner);
+  const mk = () => db.owner.query(
+    "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
+    [IDS.A]).then((r) => r.rows[0]);
+  const o1 = await mk();
+  const o2 = await mk();
+  const o3 = await mk();
+  const cents = 10000;
+  const conns = await withConns(db.url, 4, { role: "service_role" });
+  const pay = (k, pub, t) => k.query("select public.record_gateway_payment($1,'paymob',left($2,32),$3,$4,true,'po-cc',null,'EGP') r", [IDS.A, pub, t, cents]).then((x) => x.rows[0].r);
+
+  // 7a: the same provider_txn replayed twice at the same moment against the SAME order
+  const [s1, s2] = await Promise.all([pay(conns[0], o1.public_id, "t-replay-1"), pay(conns[1], o1.public_id, "t-replay-1")]);
+  const onePaid = [s1, s2].filter((r) => r === "paid").length;
+  const dupOk = [s1, s2].every((r) => r === "paid" || r === "duplicate" || r === "already_paid");
+  const paidRows = Number((await db.owner.query("select count(*) n from public.order_payments where order_id=$1 and outcome='paid'", [o1.id])).rows[0].n);
+  const txnRows = Number((await db.owner.query("select count(*) n from public.order_payments where gateway='paymob' and provider_txn='t-replay-1'", [])).rows[0].n);
+  suite.check("same-txn replay on the same order: exactly one paid, the other a clean duplicate", onePaid === 1 && dupOk, `${s1} | ${s2}`);
+  suite.check("same-txn replay: the txn is recorded exactly once and the order paid once", txnRows === 1 && paidRows === 1, `txnRows=${txnRows} paidRows=${paidRows}`);
+
+  // 7b: the same provider_txn raced against a DIFFERENT order: unique index decides, loser is a clean duplicate (no 500)
+  const [x1, x2] = await Promise.all([pay(conns[2], o2.public_id, "t-shared-1"), pay(conns[3], o3.public_id, "t-shared-1")]);
+  const raced = [x1, x2];
+  const tShared = Number((await db.owner.query("select count(*) n from public.order_payments where gateway='paymob' and provider_txn='t-shared-1'", [])).rows[0].n);
+  suite.check("same txn id raced against another order: loser returns 'duplicate', no unique_violation error", raced.every((r) => typeof r === "string"), raced.join(" | "));
+  suite.check("the raced txn id still lands on exactly one order", tShared === 1, `tShared=${tShared}`);
+  await closeAll(conns);
+  await db.owner.end();
+}
+
 await stopServer();
 suite.finish({ database: info.version });

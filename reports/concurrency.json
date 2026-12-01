@@ -1,6 +1,6 @@
 {
   "suite": "concurrency",
-  "total": 23,
+  "total": 27,
   "failed": 0,
   "database": "PostgreSQL 19.0, max_connections=100",
   "results": [
@@ -118,6 +118,26 @@
       "title": "the order is paid exactly once",
       "ok": true,
       "detail": "status=paid paidRows=1"
+    },
+    {
+      "title": "same-txn replay on the same order: exactly one paid, the other a clean duplicate",
+      "ok": true,
+      "detail": "paid | duplicate"
+    },
+    {
+      "title": "same-txn replay: the txn is recorded exactly once and the order paid once",
+      "ok": true,
+      "detail": "txnRows=1 paidRows=1"
+    },
+    {
+      "title": "same txn id raced against another order: loser returns 'duplicate', no unique_violation error",
+      "ok": true,
+      "detail": "paid | duplicate"
+    },
+    {
+      "title": "the raced txn id still lands on exactly one order",
+      "ok": true,
+      "detail": "tShared=1"
     }
   ]
 }
