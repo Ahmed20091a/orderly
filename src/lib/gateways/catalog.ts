@@ -34,9 +34,9 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
     docs: "https://developers.paymob.com/paymob-docs/intention-apis/create-intention",
     steps: [
       "اعمل حساب تاجر على Paymob وفعّل وضع التجربة (Test).",
-      "من لوحة Paymob انسخ المفتاح العام والمفتاح السري ورقم الربط (Integration ID) ومفتاح HMAC.",
+      "من لوحة Paymob انسخ المفتاح العام والمفتاح السري ورقم الربط (Integration ID) ومفتاح HMAC. رقم الربط لازم يكون تكامل أونلاين على نفس الحساب ونفس الوضع (تجربة أو لايف).",
       "الصقهم هنا واحفظ، وبعدين فعّل البوابة في المتجر.",
-      "في Paymob ضيف رابط الإشعارات (Webhook) بتاع متجرك عشان حالة الدفع تتحدث لوحدها.",
+      "مش محتاج تضيف رابط إشعارات في لوحة Paymob: التطبيق بيبعت رابط الإشعارات مع كل عملية دفع، وحالة الدفع بتتحدث لوحدها.",
     ],
     fields: [
       { key: "publicKey", label: "المفتاح العام (Public key)", hint: "من لوحة Paymob، قسم المطورين", pattern: /^[A-Za-z0-9_-]{10,200}$/, secret: false },

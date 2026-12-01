@@ -14,6 +14,13 @@ const ACTION_LABEL: Record<string, string> = {
   "seller.activated": "تفعيل حساب بائع",
   "settings.updated": "تحديث إعدادات المنصة",
   "order.replacement_created": "إنشاء طلب بديل مجاني",
+  "admin.bootstrap": "تهيئة أول حساب إدارة",
+  "audit.purged": "تنظيف سجل العمليات",
+  "help_ticket.deleted": "حذف محادثة دعم",
+  "help.staff_reply": "رد فريق الدعم",
+  "help.admin_reply": "رد الإدارة على محادثة دعم",
+  "help.admin_note": "ملاحظة داخلية على محادثة دعم",
+  "help.ticket_status": "تغيير حالة محادثة دعم",
 };
 
 export default function AdminAuditPage() {

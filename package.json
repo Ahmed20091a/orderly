@@ -30,12 +30,13 @@
     "test:round12": "node scripts/round12-check.mjs",
     "test:platform": "node scripts/platform-check.mjs",
     "test:reset-code": "node scripts/reset-code-check.mjs",
-    "test:db": "npm run test:acl-audit && npm run test:migration-order && npm run test:aal1-matrix && npm run test:rls && npm run test:admin && npm run test:concurrency && npm run test:privacy && npm run test:signup && npm run test:orders && npm run test:round3 && npm run test:round4 && npm run test:round5 && npm run test:one-profile && npm run test:google-marker && npm run test:google-link-trigger",
+    "test:db": "npm run test:acl-audit && npm run test:migration-order && npm run test:aal1-matrix && npm run test:help-audit && npm run test:rls && npm run test:admin && npm run test:concurrency && npm run test:privacy && npm run test:signup && npm run test:orders && npm run test:round3 && npm run test:round4 && npm run test:round5 && npm run test:one-profile && npm run test:google-marker && npm run test:google-link-trigger",
     "test:e2e": "node scripts/e2e.mjs",
     "test:acl-audit": "node scripts/acl-audit-check.mjs",
     "test:aal1-matrix": "node scripts/aal1-matrix-check.mjs",
     "test:migration-order": "node scripts/migration-order-check.mjs",
-    "audit:functions": "node scripts/function-audit.mjs"
+    "audit:functions": "node scripts/function-audit.mjs",
+    "test:help-audit": "node scripts/help-audit-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",

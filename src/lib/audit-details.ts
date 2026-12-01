@@ -9,6 +9,7 @@ import { FREE_PLAN_MAX, FREE_PLAN_MIN } from "./limits";
 type Rule = (value: unknown) => boolean;
 const isInt = (min: number, max: number): Rule => (v) => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 const isBool: Rule = (v) => typeof v === "boolean";
+const isStr = (min: number, max: number): Rule => (v) => typeof v === "string" && v.length >= min && v.length <= max;
 const oneOf = (...values: string[]): Rule => (v) => typeof v === "string" && values.includes(v);
 
 export const AUDIT_ALLOWLIST: Record<string, { targetTypes: string[]; keys: Record<string, Rule> }> = {
@@ -20,6 +21,11 @@ export const AUDIT_ALLOWLIST: Record<string, { targetTypes: string[]; keys: Reco
   },
   "seller.status_changed": { targetTypes: ["seller"], keys: { status: oneOf("active", "suspended") } },
   "audit.purged": { targetTypes: ["audit_log"], keys: { removed: isInt(0, Number.MAX_SAFE_INTEGER) } },
+  "help_ticket.deleted": { targetTypes: ["help_tickets"], keys: { name: isStr(0, 80), messages: isInt(0, 9999999999) } },
+  "help.staff_reply": { targetTypes: ["help_ticket"], keys: { label: isStr(2, 60) } },
+  "help.admin_reply": { targetTypes: ["help_ticket"], keys: { author: oneOf("admin", "assistant") } },
+  "help.admin_note": { targetTypes: ["help_ticket"], keys: { length: isInt(1, 2000) } },
+  "help.ticket_status": { targetTypes: ["help_ticket"], keys: { status: oneOf("waiting_support", "answered", "closed") } },
 };
 
 /** Returns only allowlisted keys with valid values, or null when the action is unknown or nothing valid is left. */
