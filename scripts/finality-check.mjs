@@ -160,5 +160,34 @@ suite.check("free text in that audit action is rejected", (e ?? "").includes("au
   suite.check("gateway callback on a refunded order: held (already_paid), stays refunded", out === "already_paid" && st === "refunded", JSON.stringify({ out, st }));
 }
 
+// round 7: reject on a paid or refunded order refuses; checkout entry points exclude refunded; service RPCs are not client-callable
+{
+  for (const st of ["paid", "refunded"]) {
+    const id = await mk(IDS.A, st, "pending");
+    await actAs(c, M);
+    const e = await expectError(c, "select public.review_order($1,'reject')", [id]);
+    suite.check(`${st}: reject refused`, (e ?? "").includes("paid_order_cannot_reject"), e ?? "ALLOWED");
+    const row = (await o.query("select status, review_status from public.orders where id=$1", [id])).rows[0];
+    suite.check(`${st}: order untouched after refused reject`, row.review_status === "pending" && row.status !== "cancelled", JSON.stringify(row));
+  }
+  const un = await mk(IDS.A, "unpaid", "pending");
+  await actAs(c, M);
+  await c.query("select public.review_order($1,'reject')", [un]);
+  suite.check("unpaid: reject still works", true);
+  const rf = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, source, review_status, total, payment_status, status) values ($1,'عميل','01011111111','storefront','accepted',100,'refunded','confirmed') returning public_id", [IDS.A])).rows[0];
+  let e = await expectError(o, "select public.prepare_gateway_checkout($1,'paymob')", [rf.public_id]);
+  suite.check("prepare_gateway_checkout refuses a refunded order", (e ?? "").includes("already_paid"), e ?? "ALLOWED");
+  const ri = (await o.query("select public.record_gateway_intention($1,'999') r", [rf.public_id])).rows[0].r;
+  suite.check("record_gateway_intention leaves a refunded order alone", ri === false, String(ri));
+  for (const role of ["authenticated", "anon"]) {
+    await actAs(c, { role, sub: IDS.A });
+    for (const q of ["select public.record_gateway_payment($1,'paymob','x','t',1,true,'1','2','EGP')", "select public.get_gateway_for_webhook($1,'paymob')", "select public.revoke_user_sessions($1)", "select public.daily_digest()"]) {
+      const err = await expectError(c, q, q.includes("daily_digest") ? [] : [IDS.A]);
+      suite.check(`${role}: ${q.slice(7, 40)} not executable`, (err ?? "").includes("permission denied"), err ?? "ALLOWED");
+    }
+  }
+  await actAs(c, M);
+}
+
 await stopServer(info);
 suite.finish();

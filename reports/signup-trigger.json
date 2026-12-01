@@ -7,7 +7,7 @@
     {
       "title": "normal signup creates exactly one seller with trimmed / cleaned profile fields",
       "ok": true,
-      "detail": "{\"id\":\"bbbbbbbb-0000-4000-8000-000000000001\",\"email\":\"ok@x.test\",\"store_name\":\"متجر النور\",\"owner_name\":\"أحمد\",\"phone\":\"+201001234567\",\"whatsapp\":\"+201001234567\",\"currency\":\"EGP\",\"status\":\"active\",\"created_at\":\"2026-12-01T06:32:56.653Z\",\"updated_at\":\"2026-12-01T06:32:56.653Z\",\"show_contact_on_tracking\":false,\"store_slug\":null,\"store_open\":false}"
+      "detail": "{\"id\":\"bbbbbbbb-0000-4000-8000-000000000001\",\"email\":\"ok@x.test\",\"store_name\":\"متجر النور\",\"owner_name\":\"أحمد\",\"phone\":\"+201001234567\",\"whatsapp\":\"+201001234567\",\"currency\":\"EGP\",\"status\":\"active\",\"created_at\":\"2026-12-01T06:51:28.908Z\",\"updated_at\":\"2026-12-01T06:51:28.908Z\",\"show_contact_on_tracking\":false,\"store_slug\":null,\"store_open\":false}"
     },
     {
       "title": "new seller is active, EGP, contact opt-in off",
@@ -32,7 +32,7 @@
     {
       "title": "non-string metadata falls back to defaults (no cast errors, no crash)",
       "ok": true,
-      "detail": "{\"id\":\"bbbbbbbb-0000-4000-8000-000000000004\",\"email\":\"weird@x.test\",\"store_name\":\"متجري\",\"owner_name\":\"\",\"phone\":\"\",\"whatsapp\":\"\",\"currency\":\"EGP\",\"status\":\"active\",\"created_at\":\"2026-12-01T06:32:56.660Z\",\"updated_at\":\"2026-12-01T06:32:56.660Z\",\"show_contact_on_tracking\":false,\"store_slug\":null,\"store_open\":false}"
+      "detail": "{\"id\":\"bbbbbbbb-0000-4000-8000-000000000004\",\"email\":\"weird@x.test\",\"store_name\":\"متجري\",\"owner_name\":\"\",\"phone\":\"\",\"whatsapp\":\"\",\"currency\":\"EGP\",\"status\":\"active\",\"created_at\":\"2026-12-01T06:51:28.915Z\",\"updated_at\":\"2026-12-01T06:51:28.915Z\",\"show_contact_on_tracking\":false,\"store_slug\":null,\"store_open\":false}"
     },
     {
       "title": "long values are truncated to column limits",
