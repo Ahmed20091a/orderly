@@ -59,6 +59,15 @@ export function AdminShell({ children, initialSession }: { children: React.React
     };
   }, [api, router, initialSession]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [menuOpen]);
+
   async function signOut() {
     await api.signOut();
     router.replace("/admin/login");
@@ -152,29 +161,74 @@ export function AdminShell({ children, initialSession }: { children: React.React
             </Link>
           </header>
 
+          {/* Phones: the nav slides in from the right as a fixed drawer over a dim backdrop,
+              so opening it never pushes the page content down. */}
           {menuOpen ? (
-            <div className="border-b border-slate-200/80 bg-white px-4 py-3 lg:hidden">
-              <nav className="flex flex-col gap-1">
-                {nav.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
+            <div className="fixed inset-0 z-40 lg:hidden">
+              <button
+                type="button"
+                aria-label="إغلاق القائمة"
+                onClick={() => setMenuOpen(false)}
+                className="absolute inset-0 bg-ink/55 backdrop-blur-[1px]"
+              />
+              <aside
+                role="dialog"
+                aria-label="قائمة الإدارة"
+                className="absolute inset-y-0 right-0 flex w-[min(82vw,300px)] flex-col bg-ink px-4 py-5 shadow-[-10px_0_36px_-14px_rgba(15,23,42,.55)]"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-brand-300">
+                    <ShieldCheck className="h-5 w-5" />
+                  </span>
+                  <div className="flex-1">
+                    <p className="text-[14px] font-extrabold text-white">Orderly Admin</p>
+                    <p className="text-[10.5px] text-white/60">لوحة إدارة المنصة</p>
+                  </div>
+                  <button
+                    type="button"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-ink-soft hover:bg-slate-50"
+                    aria-label="إغلاق"
+                    className="rounded-lg p-1.5 text-white/70 transition hover:bg-white/10 hover:text-white"
                   >
-                    <item.icon className="h-4 w-4" />
-                    {item.label}
-                  </Link>
-                ))}
-                <button
-                  type="button"
-                  onClick={signOut}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-rose-600 hover:bg-rose-50"
-                >
-                  <LogOut className="h-4 w-4" />
-                  خروج
-                </button>
-              </nav>
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <nav className="mt-6 flex flex-1 flex-col gap-1 overflow-y-auto">
+                  {nav.map((item) => {
+                    const active =
+                      item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMenuOpen(false)}
+                        className={cn(
+                          "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition",
+                          active ? "bg-white/10 text-white" : "text-white/60 hover:bg-white/5 hover:text-white",
+                        )}
+                      >
+                        <item.icon className="h-4 w-4" />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </nav>
+
+                <div className="space-y-2 border-t border-white/10 pt-4">
+                  <p className="truncate px-1 text-[11px] text-white/60" dir="ltr">
+                    {session?.email}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={signOut}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold text-white/60 transition hover:bg-white/5 hover:text-white"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    خروج
+                  </button>
+                </div>
+              </aside>
             </div>
           ) : null}
 

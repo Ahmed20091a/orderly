@@ -263,9 +263,9 @@ export function HelpWidget() {
         <div
           role="dialog"
           aria-label="دعم Orderly"
-          className="fixed bottom-3 left-3 z-50 w-[min(86vw,340px)] sm:bottom-24 sm:left-5 sm:w-[380px]"
+          className="fixed bottom-3 left-3 z-50 w-[min(80vw,320px)] sm:bottom-24 sm:left-5 sm:w-[380px]"
         >
-          <div className="flex max-h-[min(72dvh,560px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_48px_-16px_rgba(15,23,42,.30),0_6px_18px_-8px_rgba(15,23,42,.16)] sm:max-h-[70vh]">
+          <div className="flex h-[min(72dvh,540px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_48px_-16px_rgba(15,23,42,.30),0_6px_18px_-8px_rgba(15,23,42,.16)] sm:h-auto sm:max-h-[70vh]">
             {/* Header */}
             <div className="flex items-center gap-2 border-b border-slate-100 bg-white px-4 py-3">
               {backStep[step] ? (
@@ -510,10 +510,10 @@ export function HelpWidget() {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     maxLength={2000}
-                    rows={1}
+                    rows={3}
                     aria-label="اكتب رسالتك"
                     placeholder="اكتب رسالتك..."
-                    className="max-h-28 flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-6 text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
+                    className="max-h-40 min-h-[88px] flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-6 text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
                   />
                   <button
                     type="button"

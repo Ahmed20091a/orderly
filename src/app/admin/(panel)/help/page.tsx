@@ -23,7 +23,7 @@ const STATUS_TONE: Record<HelpTicketStatus, string> = {
 };
 
 const LABEL_KEY = "orderly.help.adminLabel";
-const POLL_MS = 20_000;
+const POLL_MS = 10_000;
 
 export default function AdminHelpPage() {
   const api = useApi();
