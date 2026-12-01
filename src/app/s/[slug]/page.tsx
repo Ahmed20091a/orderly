@@ -127,7 +127,7 @@ export default function StorePage() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setSubmitError("");
-    const payload = { ...form, lines, governorate, couponCode: appliedCode || undefined, paymentMethod: payment, idempotencyKey: orderKey.current };
+    const payload = { ...form, lines, governorate, couponCode: appliedCode || undefined, paymentMethod: activePayment, idempotencyKey: orderKey.current };
     const parsed = storeOrderSchema.safeParse(payload);
     const errs: Record<string, string> = parsed.success ? {} : fieldErrors(parsed.error);
     if (!governorate) errs.governorate = "اختار المحافظة";
@@ -147,7 +147,7 @@ export default function StorePage() {
       lines: parsed.data.lines,
       governorate,
       couponCode: appliedCode || undefined,
-      paymentMethod: payment,
+      paymentMethod: activePayment,
       website: parsed.data.website,
       idempotencyKey: orderKey.current,
     });
@@ -159,8 +159,8 @@ export default function StorePage() {
     const total = quote?.total ?? 0;
     let reference: string | undefined;
     let payNote: string | undefined;
-    if (payment === "paymob" || payment === "kashier" || payment === "fawry") {
-      const started = await api.startGatewayPayment(result.data.publicId, payment, {
+    if (activePayment === "paymob" || activePayment === "kashier" || activePayment === "fawry") {
+      const started = await api.startGatewayPayment(result.data.publicId, activePayment, {
         slug: params.slug,
         amount: total,
         customerName: parsed.data.customerName,
@@ -209,6 +209,9 @@ export default function StorePage() {
   }
 
   const config = store.config;
+  // the enabled methods decide what the customer can pick; a store with cash off never offers it
+  const activePayment: PayOption = config && config.payOptions.length > 0 && !config.payOptions.includes(payment) ? config.payOptions[0] : payment;
+  const transferDetail = activePayment === "instapay" || activePayment === "vodafone_cash" ? (config?.payDetails[activePayment] || config?.transferHandle || "") : "";
   const contactLink = store.contactWhatsapp
     ? supportWhatsappLink(store.contactWhatsapp, `أهلاً ${store.storeName}، عندي سؤال عن طلبي.`)
     : null;
@@ -384,31 +387,35 @@ export default function StorePage() {
           </div>
         </section>
 
-        {config && config.payOptions.length > 1 ? (
+        {config && (config.payOptions.length > 1 || transferDetail) ? (
           <section aria-labelledby="pay-title" className="surface p-4">
             <h2 id="pay-title" className="text-[14px] font-extrabold text-ink">
               طريقة الدفع
             </h2>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-labelledby="pay-title">
-              {config.payOptions.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={payment === option}
-                  onClick={() => setPayment(option)}
-                  className={cn(
-                    "rounded-xl px-3 py-2.5 text-[12.5px] font-bold ring-1 transition",
-                    payment === option ? "bg-brand-50 text-brand-800 ring-brand-500" : "text-ink-soft ring-slate-300 hover:bg-slate-50",
-                  )}
-                >
-                  {PAY_LABEL[option]}
-                </button>
-              ))}
-            </div>
-            {isTransferOption(payment) && config.transferHandle ? (
+            {config.payOptions.length > 1 ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-labelledby="pay-title">
+                {config.payOptions.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={activePayment === option}
+                    onClick={() => setPayment(option)}
+                    className={cn(
+                      "rounded-xl px-3 py-2.5 text-[12.5px] font-bold ring-1 transition",
+                      activePayment === option ? "bg-brand-50 text-brand-800 ring-brand-500" : "text-ink-soft ring-slate-300 hover:bg-slate-50",
+                    )}
+                  >
+                    {PAY_LABEL[option]}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-[12.5px] font-bold text-ink">{PAY_LABEL[activePayment]}</p>
+            )}
+            {transferDetail ? (
               <p className="mt-3 text-[12.5px] leading-6 text-ink-soft">
-                حوّل المبلغ على <span dir="ltr" className="font-bold text-ink">{config.transferHandle}</span> وابعت صورة التحويل للمتجر على واتساب بعد ما تبعت الطلب.
+                حوّل المبلغ على <span dir="ltr" className="font-bold text-ink">{transferDetail}</span> وابعت صورة التحويل للمتجر على واتساب بعد ما تبعت الطلب.
               </p>
             ) : null}
           </section>
@@ -498,5 +505,5 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: "goo
 
 function emptyConfig(store: PublicStore) {
   const c = store.config!;
-  return { defaultFee: c.defaultFee, fees: c.fees, freeAbove: c.freeAbove, qtyOffer: c.qtyOffer, coupons: [], payOptions: c.payOptions, transferHandle: c.transferHandle };
+  return { defaultFee: c.defaultFee, fees: c.fees, freeAbove: c.freeAbove, qtyOffer: c.qtyOffer, coupons: [], payOptions: c.payOptions, transferHandle: c.transferHandle, payDetails: c.payDetails };
 }

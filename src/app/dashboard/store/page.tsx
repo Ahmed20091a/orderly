@@ -13,6 +13,7 @@ import {
 import { FieldError, Input, Label } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { useApi } from "@/lib/api";
+import { arDigits } from "@/lib/pricing";
 import {
   fieldErrors,
   productSchema,
@@ -239,13 +240,11 @@ export default function StorePage() {
               </Label>
               <Input
                 id="pprice"
-                type="number"
-                min="0"
-                step="0.01"
+                type="text"
                 inputMode="decimal"
                 dir="ltr"
                 value={draft.price}
-                onChange={(e) => setDraft({ ...draft, price: e.target.value })}
+                onChange={(e) => setDraft({ ...draft, price: arDigits(e.target.value) })}
               />
               <FieldError>{productErrors.price}</FieldError>
             </div>
@@ -253,13 +252,11 @@ export default function StorePage() {
               <Label htmlFor="pcost">التكلفة</Label>
               <Input
                 id="pcost"
-                type="number"
-                min="0"
-                step="0.01"
+                type="text"
                 inputMode="decimal"
                 dir="ltr"
                 value={draft.cost}
-                onChange={(e) => setDraft({ ...draft, cost: e.target.value })}
+                onChange={(e) => setDraft({ ...draft, cost: arDigits(e.target.value) })}
               />
               <FieldError>{productErrors.cost}</FieldError>
             </div>

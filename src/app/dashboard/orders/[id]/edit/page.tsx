@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError, Input, Label, Select, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { useApi } from "@/lib/api";
+import { arDigits } from "@/lib/pricing";
 import { fieldErrors, orderInputSchema } from "@/lib/validation";
 import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL, formatMoney } from "@/lib/utils";
 import type { OrderFormInput } from "@/lib/validation";
@@ -228,21 +229,22 @@ export default function EditOrderPage() {
                   <Label htmlFor={`item-qty-${index}`}>الكمية</Label>
                   <Input
                     id={`item-qty-${index}`}
-                    type="number"
-                    min={1}
+                    type="text"
+                    inputMode="numeric"
+                    dir="ltr"
                     value={item.quantity}
-                    onChange={(event) => setItem(index, "quantity", event.target.value)}
+                    onChange={(event) => setItem(index, "quantity", arDigits(event.target.value))}
                   />
                 </div>
                 <div>
                   <Label htmlFor={`item-price-${index}`}>السعر</Label>
                   <Input
                     id={`item-price-${index}`}
-                    type="number"
-                    min={0}
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
+                    dir="ltr"
                     value={item.price}
-                    onChange={(event) => setItem(index, "price", event.target.value)}
+                    onChange={(event) => setItem(index, "price", arDigits(event.target.value))}
                   />
                 </div>
                 <div className="flex items-end">

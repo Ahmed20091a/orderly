@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError, Input, Label, Select, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { useApi } from "@/lib/api";
+import { arDigits } from "@/lib/pricing";
 import { orderInputSchema, type OrderFormInput } from "@/lib/validation";
 import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL, formatMoney } from "@/lib/utils";
 import Link from "next/link";
@@ -196,9 +197,10 @@ export default function NewOrderPage() {
                   <Label htmlFor={`items.${index}.quantity`}>الكمية</Label>
                   <Input
                     id={`items.${index}.quantity`}
-                    type="number"
-                    min={1}
-                    {...register(`items.${index}.quantity` as const, { valueAsNumber: true })}
+                    type="text"
+                    inputMode="numeric"
+                    dir="ltr"
+                    {...register(`items.${index}.quantity` as const, { setValueAs: (v) => Number(arDigits(String(v))) || 0 })}
                   />
                   <FieldError>{errors.items?.[index]?.quantity?.message}</FieldError>
                 </div>
@@ -206,10 +208,10 @@ export default function NewOrderPage() {
                   <Label htmlFor={`items.${index}.price`}>السعر</Label>
                   <Input
                     id={`items.${index}.price`}
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    {...register(`items.${index}.price` as const, { valueAsNumber: true })}
+                    type="text"
+                    inputMode="decimal"
+                    dir="ltr"
+                    {...register(`items.${index}.price` as const, { setValueAs: (v) => Number(arDigits(String(v))) || 0 })}
                   />
                   <FieldError>{errors.items?.[index]?.price?.message}</FieldError>
                 </div>

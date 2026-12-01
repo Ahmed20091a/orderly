@@ -14,7 +14,7 @@ import { beginEmailSignup } from "@/lib/signup-code";
 import { notifyOwnerSignup } from "@/lib/owner-notify";
 import { deleteAuthUser, serviceRpc, supabaseServer } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
-import { computeQuote, couponExpiryInstant, sanitizeConfig, toPublicConfig, type StoreConfig, type Quote } from "@/lib/pricing";
+import { computeQuote, couponExpiryInstant, sanitizeConfig, toPublicConfig, validatePayRules, type StoreConfig, type Quote } from "@/lib/pricing";
 import type { AbandonedCheckout, CustomerOrder, Product, PublicStore, Result, Session, StoreSettings } from "@/lib/types";
 import { canonicalEmail } from "@/lib/email-canon";
 
@@ -373,6 +373,9 @@ export async function saveStoreConfigAction(input: StoreConfig): Promise<Result<
   const gw = await supabase.from("seller_gateways" as never).select("gateway").eq("seller_id", user.id).eq("enabled", true);
   const live = new Set(((gw.data ?? []) as unknown as { gateway: string }[]).map((r) => r.gateway));
   clean.payOptions = clean.payOptions.filter((o) => o === "cash" || o === "instapay" || o === "vodafone_cash" || live.has(o));
+  // at least one method must stay on, and a transfer method needs its own valid details; the client cannot bypass this
+  const bad = validatePayRules(clean);
+  if (bad) return { ok: false, error: bad };
   // update first, insert only when the seller has no row yet. An upsert would also try to write seller_id, which the column grants forbid.
   const updated = await supabase.from("store_configs").update({ config: clean as unknown as Json }).eq("seller_id", user.id).select("seller_id");
   if (updated.error) return { ok: false, error: translateStoreError(updated.error.message) };

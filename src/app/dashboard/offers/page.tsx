@@ -8,9 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Label, Select } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { useApi } from "@/lib/api";
-import { DEFAULT_STORE_CONFIG, GOVERNORATES, normalizeCode, type Coupon, type PayOption, type StoreConfig } from "@/lib/pricing";
-
-const arDigits = (value: string) => value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+import { arDigits, cleanTransferDetail, DEFAULT_STORE_CONFIG, GOVERNORATES, normalizeCode, validatePayRules, type Coupon, type PayOption, type StoreConfig } from "@/lib/pricing";
 
 const PAY: { key: PayOption; label: string }[] = [
   { key: "cash", label: "الدفع عند الاستلام" },
@@ -88,13 +86,13 @@ export default function OffersPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="deffee">السعر الأساسي</Label>
-              <Input id="deffee" type="number" min="0" dir="ltr" value={config.defaultFee} onChange={(e) => setConfig({ ...config, defaultFee: Number(e.target.value) })} />
+              <Input id="deffee" type="text" inputMode="decimal" dir="ltr" value={config.defaultFee} onChange={(e) => setConfig({ ...config, defaultFee: Number(arDigits(e.target.value)) || 0 })} />
             </div>
             <div>
               <Label htmlFor="freeabove" hint="اكتب 0 لإلغائه">
                 توصيل مجاني لو الطلب وصل
               </Label>
-              <Input id="freeabove" type="number" min="0" dir="ltr" value={config.freeAbove} onChange={(e) => setConfig({ ...config, freeAbove: Number(e.target.value) })} />
+              <Input id="freeabove" type="text" inputMode="decimal" dir="ltr" value={config.freeAbove} onChange={(e) => setConfig({ ...config, freeAbove: Number(arDigits(e.target.value)) || 0 })} />
             </div>
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -111,7 +109,7 @@ export default function OffersPage() {
             </div>
             <div className="w-28">
               <Label htmlFor="fval">السعر</Label>
-              <Input id="fval" type="number" min="0" dir="ltr" value={feeValue} onChange={(e) => setFeeValue(e.target.value)} />
+              <Input id="fval" type="text" inputMode="decimal" dir="ltr" value={feeValue} onChange={(e) => setFeeValue(arDigits(e.target.value))} />
             </div>
             <Button
               type="button"
@@ -163,11 +161,11 @@ export default function OffersPage() {
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="qmin">عدد القطع</Label>
-            <Input id="qmin" type="number" min="0" dir="ltr" value={config.qtyOffer.minQty} onChange={(e) => setConfig({ ...config, qtyOffer: { ...config.qtyOffer, minQty: Number(arDigits(e.target.value)) } })} />
+            <Input id="qmin" type="text" inputMode="numeric" dir="ltr" value={config.qtyOffer.minQty} onChange={(e) => setConfig({ ...config, qtyOffer: { ...config.qtyOffer, minQty: Number(arDigits(e.target.value)) || 0 } })} />
           </div>
           <div>
             <Label htmlFor="qpct">نسبة الخصم %</Label>
-            <Input id="qpct" type="number" min="0" max="50" dir="ltr" value={config.qtyOffer.percent} onChange={(e) => setConfig({ ...config, qtyOffer: { ...config.qtyOffer, percent: Number(arDigits(e.target.value)) } })} />
+            <Input id="qpct" type="text" inputMode="numeric" dir="ltr" value={config.qtyOffer.percent} onChange={(e) => setConfig({ ...config, qtyOffer: { ...config.qtyOffer, percent: Number(arDigits(e.target.value)) || 0 } })} />
           </div>
         </CardContent>
       </Card>
@@ -176,37 +174,63 @@ export default function OffersPage() {
         <CardHeader>
           <div>
             <CardTitle>طرق الدفع</CardTitle>
-            <CardDescription>الدفع عند الاستلام شغال دايمًا. التحويل بيتأكد يدويًا من عندك. البوابات الإلكترونية من صفحة بوابات الدفع.</CardDescription>
+            <CardDescription>اختار الطرق اللي تظهر لعملائك — لازم طريقة واحدة على الأقل تفضل شغالة. التحويل بيتأكد يدويًا من عندك. البوابات الإلكترونية من صفحة بوابات الدفع.</CardDescription>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          {PAY.map((opt) => (
-            <label key={opt.key} className="flex items-center gap-2 text-[13px] font-semibold text-ink">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-brand-600"
-                disabled={opt.key === "cash"}
-                checked={config.payOptions.includes(opt.key)}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    payOptions: e.target.checked ? [...config.payOptions, opt.key] : config.payOptions.filter((o) => o !== opt.key),
-                  })
-                }
-              />
-              {opt.label}
-            </label>
-          ))}
-          <div>
-            <Label htmlFor="handle" hint="رقم أو عنوان إنستاباي / المحفظة اللي العميل يحوّل عليه">
-              بيانات التحويل
-            </Label>
-            <Input id="handle" dir="ltr" maxLength={40} value={config.transferHandle} onChange={(e) => setConfig({ ...config, transferHandle: e.target.value })} />
-          </div>
+          {PAY.map((opt) => {
+            const on = config.payOptions.includes(opt.key);
+            return (
+              <div key={opt.key}>
+                <label className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-brand-600"
+                    checked={on}
+                    onChange={(e) => {
+                      if (!e.target.checked && config.payOptions.filter((o) => o !== opt.key).length === 0) {
+                        toast.push("لازم طريقة دفع واحدة على الأقل تفضل شغالة", "error");
+                        return;
+                      }
+                      setConfig({
+                        ...config,
+                        payOptions: e.target.checked ? [...config.payOptions, opt.key] : config.payOptions.filter((o) => o !== opt.key),
+                      });
+                    }}
+                  />
+                  {opt.label}
+                </label>
+                {on && opt.key === "instapay" ? (
+                  <div className="mt-2 ms-6">
+                    <Label htmlFor="instapayHandle" hint="العنوان أو اللينك اللي العميل يحوّل عليه">
+                      عنوان إنستاباي
+                    </Label>
+                    <Input id="instapayHandle" dir="ltr" maxLength={120} value={config.payDetails.instapay} onChange={(e) => setConfig({ ...config, payDetails: { ...config.payDetails, instapay: e.target.value } })} />
+                  </div>
+                ) : null}
+                {on && opt.key === "vodafone_cash" ? (
+                  <div className="mt-2 ms-6">
+                    <Label htmlFor="vodafoneNumber" hint="رقم المحفظة اللي العميل يحوّل عليها (11 رقم يبدأ بـ 01)">
+                      رقم فودافون كاش
+                    </Label>
+                    <Input id="vodafoneNumber" dir="ltr" inputMode="numeric" maxLength={11} value={config.payDetails.vodafone_cash} onChange={(e) => setConfig({ ...config, payDetails: { ...config.payDetails, vodafone_cash: arDigits(e.target.value) } })} />
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
         </CardContent>
       </Card>
 
-      <Button type="button" loading={saving} onClick={() => save(config)}>
+      <Button
+        type="button"
+        loading={saving}
+        onClick={() => {
+          const bad = validatePayRules({ ...config, payDetails: { instapay: cleanTransferDetail(config.payDetails.instapay, "instapay"), vodafone_cash: cleanTransferDetail(config.payDetails.vodafone_cash, "vodafone_cash") } });
+          if (bad) return toast.push(bad, "error");
+          void save(config);
+        }}
+      >
         حفظ الإعدادات
       </Button>
 
@@ -234,19 +258,19 @@ export default function OffersPage() {
               <Label htmlFor="cval" hint={coupon.kind === "percent" ? "نسبة من قيمة الطلب، بحد أقصى 90" : "مبلغ ثابت بالجنيه"}>
                 {coupon.kind === "percent" ? "النسبة %" : "المبلغ"}
               </Label>
-              <Input id="cval" type="number" min="0" dir="ltr" value={coupon.value} onChange={(e) => setCoupon({ ...coupon, value: e.target.value })} />
+              <Input id="cval" type="text" inputMode="decimal" dir="ltr" value={coupon.value} onChange={(e) => setCoupon({ ...coupon, value: arDigits(e.target.value) })} />
             </div>
             <div>
               <Label htmlFor="cmin">أقل طلب</Label>
-              <Input id="cmin" type="number" min="0" dir="ltr" value={coupon.minSubtotal} onChange={(e) => setCoupon({ ...coupon, minSubtotal: e.target.value })} />
+              <Input id="cmin" type="text" inputMode="decimal" dir="ltr" value={coupon.minSubtotal} onChange={(e) => setCoupon({ ...coupon, minSubtotal: arDigits(e.target.value) })} />
             </div>
             <div>
               <Label htmlFor="cmax">عدد الاستخدامات</Label>
-              <Input id="cmax" type="number" min="0" dir="ltr" placeholder="بلا حد" value={coupon.maxUses} onChange={(e) => setCoupon({ ...coupon, maxUses: e.target.value })} />
+              <Input id="cmax" type="text" inputMode="numeric" dir="ltr" placeholder="بلا حد" value={coupon.maxUses} onChange={(e) => setCoupon({ ...coupon, maxUses: arDigits(e.target.value) })} />
             </div>
             <div>
               <Label htmlFor="cper">مرات لكل عميل</Label>
-              <Input id="cper" type="number" min="0" dir="ltr" placeholder="بلا حد" value={coupon.perPhone} onChange={(e) => setCoupon({ ...coupon, perPhone: e.target.value })} />
+              <Input id="cper" type="text" inputMode="numeric" dir="ltr" placeholder="بلا حد" value={coupon.perPhone} onChange={(e) => setCoupon({ ...coupon, perPhone: arDigits(e.target.value) })} />
             </div>
             <div>
               <Label htmlFor="cexp">آخر يوم</Label>

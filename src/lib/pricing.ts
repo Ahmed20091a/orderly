@@ -10,6 +10,33 @@ export const GOVERNORATES = [
 export type PayOption = "cash" | "instapay" | "vodafone_cash" | GatewayId;
 export const isTransferOption = (o: PayOption) => o === "instapay" || o === "vodafone_cash";
 
+/** Arabic-Indic digits to ASCII, so fields accept both keyboards. */
+export const arDigits = (value: string) => value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+
+/** Per-method transfer details the merchant fills in. Each method keeps its own value. */
+export interface PayDetails {
+  instapay: string;
+  vodafone_cash: string;
+}
+
+/** Vodafone Cash is a mobile wallet: Egyptian mobile, 11 digits starting 01. */
+export const VODAFONE_RE = /^01[0125]\d{8}$/;
+/** InstaPay accepts a handle (name@instapay) or an instapay.link URL: safe chars only, no spaces, length-capped. */
+export const INSTAPAY_RE = /^[A-Za-z0-9@._~:/&=+\-?]{3,120}$/;
+
+export function cleanTransferDetail(value: unknown, kind: "instapay" | "vodafone_cash"): string {
+  const text = arDigits(String(value ?? "")).replace(/[<>"'`\u0000-\u001f]/g, "").trim().slice(0, 120);
+  return kind === "vodafone_cash" ? text.replace(/\D/g, "").slice(0, 11) : text;
+}
+
+/** Server-side rules for payment methods. Returns an Arabic error or null. */
+export function validatePayRules(config: StoreConfig): string | null {
+  if (config.payOptions.length === 0) return "لازم طريقة دفع واحدة على الأقل تفضل شغالة";
+  if (config.payOptions.includes("instapay") && !INSTAPAY_RE.test(config.payDetails.instapay)) return "اكتب عنوان أو لينك إنستاباي صحيح قبل ما تفعّله";
+  if (config.payOptions.includes("vodafone_cash") && !VODAFONE_RE.test(config.payDetails.vodafone_cash)) return "اكتب رقم محفظة فودافون كاش صحيح (11 رقم يبدأ بـ 01)";
+  return null;
+}
+
 export interface Coupon {
   code: string;
   kind: "percent" | "fixed";
@@ -45,6 +72,7 @@ export interface StoreConfig {
   coupons: Coupon[];
   payOptions: PayOption[];
   transferHandle: string;
+  payDetails: PayDetails;
 }
 
 export const DEFAULT_STORE_CONFIG: StoreConfig = {
@@ -55,6 +83,7 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
   coupons: [],
   payOptions: ["cash"],
   transferHandle: "",
+  payDetails: { instapay: "", vodafone_cash: "" },
 };
 
 export interface PublicStoreConfig {
@@ -64,6 +93,7 @@ export interface PublicStoreConfig {
   qtyOffer: { minQty: number; percent: number };
   payOptions: PayOption[];
   transferHandle: string;
+  payDetails: PayDetails;
   hasCoupons: boolean;
 }
 
@@ -121,8 +151,14 @@ export function sanitizeConfig(input: Partial<StoreConfig> | undefined | null): 
       expiresAt,
     });
   }
-  const opts = new Set<PayOption>(["cash"]);
-  for (const o of src.payOptions ?? []) if (o === "instapay" || o === "vodafone_cash" || (GATEWAY_IDS as readonly string[]).includes(o)) opts.add(o);
+  // cash is on by default for new stores via DEFAULT_STORE_CONFIG, but the merchant can switch any method off as long as one stays on (validatePayRules enforces that)
+  const opts = new Set<PayOption>();
+  for (const o of src.payOptions ?? base.payOptions) if (o === "cash" || o === "instapay" || o === "vodafone_cash" || (GATEWAY_IDS as readonly string[]).includes(o)) opts.add(o);
+  const legacyHandle = String(src.transferHandle ?? "").trim().slice(0, 40);
+  const payDetails: PayDetails = {
+    instapay: cleanTransferDetail(src.payDetails?.instapay ?? (opts.has("instapay") ? legacyHandle : ""), "instapay"),
+    vodafone_cash: cleanTransferDetail(src.payDetails?.vodafone_cash ?? (opts.has("vodafone_cash") ? legacyHandle : ""), "vodafone_cash"),
+  };
   const minQty = Math.min(50, Math.max(0, Math.trunc(Number(src.qtyOffer?.minQty) || 0)));
   const percent = Math.min(50, Math.max(0, Math.trunc(Number(src.qtyOffer?.percent) || 0)));
   return {
@@ -132,7 +168,8 @@ export function sanitizeConfig(input: Partial<StoreConfig> | undefined | null): 
     qtyOffer: minQty >= 2 && percent >= 1 ? { minQty, percent } : { minQty: 0, percent: 0 },
     coupons,
     payOptions: [...opts],
-    transferHandle: String(src.transferHandle ?? "").trim().slice(0, 40),
+    transferHandle: legacyHandle,
+    payDetails,
   };
 }
 
@@ -144,6 +181,10 @@ export function toPublicConfig(config: StoreConfig): PublicStoreConfig {
     qtyOffer: config.qtyOffer,
     payOptions: config.payOptions,
     transferHandle: config.payOptions.some(isTransferOption) ? config.transferHandle : "",
+    payDetails: {
+      instapay: config.payOptions.includes("instapay") ? config.payDetails.instapay : "",
+      vodafone_cash: config.payOptions.includes("vodafone_cash") ? config.payDetails.vodafone_cash : "",
+    },
     hasCoupons: config.coupons.some((x) => x.active),
   };
 }
