@@ -61,8 +61,10 @@ for (const table of ["orders", "sellers", "order_items", "admins", "audit_log"])
   e = await expectError(c, `select * from public.${table}`);
   suite.check(`anon cannot read ${table}`, e !== null, e ?? "");
 }
-r = await c.query("select key from public.platform_settings");
-suite.check("anon can read platform_settings (public by design)", r.rows.length >= 1);
+e = await expectError(c, "select key from public.platform_settings");
+suite.check("anon can no longer read the platform_settings base table (0075)", e !== null, e ?? "ALLOWED");
+r = await c.query("select key, value from public.platform_settings_public");
+suite.check("anon reads the whitelist view instead (public by design)", r.rows.length >= 1 && Object.keys(r.rows[0].value).sort().join(",") === "freePlanMonthlyOrders,maintenanceMode,platformName,supportWhatsapp", JSON.stringify(r.rows));
 
 // real service_role: privileges
 await actAs(c, { role: "service_role" });

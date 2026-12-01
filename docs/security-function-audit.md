@@ -168,3 +168,23 @@ Every function is listed with its signature, whether it is `SECURITY DEFINER`, i
 | --- | --- | --- | --- | --- |
 | `audit_log_purge(p_older_than interval)` | yes | pinned | owner only | none |
 | `is_admin()` | yes | pinned | owner only | auth.uid() |
+
+
+## Paymob webhook trust (2026-12-01)
+
+The HMAC secret is per seller, never shared. The callback URL itself carries the seller id
+(`/api/webhooks/paymob/<seller id>`); the handler loads that seller's own sealed Paymob row with
+`get_gateway_for_webhook` and verifies the signature with that seller's HMAC secret only. A
+callback signed by any other account fails. After the signature, the integration id must be on
+the seller's own allowlist, the Paymob order id must match the intention stored at pay time
+(0072), and the amount is read from the locked order row, never from the payload.
+
+## Row-level security map
+
+40 policies cover 12 tables directly. Another 17 tables (audit_log, rate_limits, signup_codes,
+admin_email_codes, admin_email_code_log, admin_security, admins, google_nonces,
+google_rotation_marker, help_messages, help_tickets, password_reset_codes, platform_connections,
+platform_events, platform_pull, push_subscriptions, coupon_uses) are RLS-enabled with no policy
+and no grants to anon or authenticated: intentionally deny-all, reached only through the service
+role or security-definer functions. platform_settings is read through the whitelist view
+platform_settings_public (0074/0075).

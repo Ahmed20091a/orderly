@@ -63,7 +63,7 @@ export async function updateSellerAction(patch: {
 export async function getPlatformSettingsAction(): Promise<PlatformSettings> {
   const supabase = await supabaseServer();
   const { data } = await supabase
-    .from("platform_settings")
+    .from("platform_settings_public")
     .select("value")
     .eq("key", "platform")
     .maybeSingle();

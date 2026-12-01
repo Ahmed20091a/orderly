@@ -29,7 +29,7 @@ check("every public table has row level security", norls.length === 0, norls.map
 // 4. direct table grants of signed-in users: exact allowlist
 const ALLOWED_TABLE = {
   customers: "SELECT", leads: "DELETE,SELECT", order_items: "DELETE,INSERT,SELECT,UPDATE", order_payments: "SELECT", orders: "DELETE,SELECT",
-  platform_requests: "SELECT", platform_settings: "SELECT", products: "DELETE,SELECT", seller_gateways: "DELETE", seller_sources: "SELECT", sellers: "SELECT", store_configs: "SELECT",
+  platform_requests: "SELECT", products: "DELETE,SELECT", seller_gateways: "DELETE", seller_sources: "SELECT", sellers: "SELECT", store_configs: "SELECT",
 };
 const tg = await rows(`select table_name, string_agg(privilege_type, ',' order by privilege_type) p from information_schema.role_table_grants where table_schema='public' and grantee='authenticated' group by 1`);
 const tgBad = tg.filter((r) => ALLOWED_TABLE[r.table_name] !== r.p).map((r) => `${r.table_name}:${r.p}`);

@@ -144,6 +144,12 @@ export interface Database {
         Update: { value?: Json; updated_at?: string };
         Relationships: [];
       };
+      platform_settings_public: {
+        Row: { key: string; value: Json };
+        Insert: { key: string; value: Json };
+        Update: { value?: Json };
+        Relationships: [];
+      };
       audit_log: {
         Row: {
           id: number;

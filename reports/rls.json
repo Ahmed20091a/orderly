@@ -1,6 +1,6 @@
 {
   "suite": "rls",
-  "total": 36,
+  "total": 37,
   "failed": 0,
   "database": "PostgreSQL 19.0, max_connections=100",
   "results": [
@@ -105,9 +105,14 @@
       "detail": "permission denied for table audit_log"
     },
     {
-      "title": "anon can read platform_settings (public by design)",
+      "title": "anon can no longer read the platform_settings base table (0075)",
       "ok": true,
-      "detail": ""
+      "detail": "permission denied for table platform_settings"
+    },
+    {
+      "title": "anon reads the whitelist view instead (public by design)",
+      "ok": true,
+      "detail": "[{\"key\":\"platform\",\"value\":{\"platformName\":\"Orderly\",\"maintenanceMode\":false,\"supportWhatsapp\":\"\",\"freePlanMonthlyOrders\":50}}]"
     },
     {
       "title": "service_role (real role switch) sees every order",
