@@ -131,7 +131,7 @@ export default function LandingPage() {
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link href={role ? roleHref(role) : "/join"}>
                   <Button size="lg">
-                    {role ? roleLabel(role) : "ابدأ مجانًا"}
+                    {role ? roleLabel(role) : "إنشاء حساب مجاني"}
                     <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover/btn:-translate-x-1" />
                   </Button>
                 </Link>
@@ -398,7 +398,7 @@ export default function LandingPage() {
                 </li>
               </ul>
               <Link href={role ? roleHref(role) : "/join"} className="mt-6 block">
-                <Button className="w-full">{role ? roleLabel(role) : "ابدأ مجانًا"}</Button>
+                <Button className="w-full">{role ? roleLabel(role) : "إنشاء حساب مجاني"}</Button>
               </Link>
             </Reveal>
 

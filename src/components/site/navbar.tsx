@@ -127,11 +127,11 @@ export function SiteNavbar() {
             <>
               <Link href="/login">
                 <Button size="sm" variant="ghost">
-                  دخول
+                  تسجيل الدخول
                 </Button>
               </Link>
               <Link href="/join">
-                <Button size="sm">ابدأ مجانًا</Button>
+                <Button size="sm">إنشاء حساب مجاني</Button>
               </Link>
             </>
           )}

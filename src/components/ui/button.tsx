@@ -19,10 +19,10 @@ const buttonVariants = cva(
         subtle: "bg-brand-50 text-brand-700 hover:bg-brand-100",
       },
       size: {
-        sm: "h-9 px-3.5 text-[13px]",
+        sm: "h-11 min-h-11 px-3.5 text-[13px]",
         md: "h-11 px-5 text-sm",
         lg: "h-12 px-6 text-[15px]",
-        icon: "h-10 w-10",
+        icon: "h-11 w-11 min-h-11 min-w-11",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

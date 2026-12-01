@@ -91,11 +91,21 @@ const NODE_INDEX: Record<string, TreeNode> = {};
   }
 })([...TREE, CONTACT_NODE]);
 
+// Visitor chat state lives in sessionStorage: it survives a reload but never leaks across tabs.
+// The name/phone hint and the support name stay in localStorage (basic state only).
+const store = (): Storage | null => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
 const LIST_KEY = "orderly.help.list.v1";
 const ACTIVE_KEY = "orderly.help.v1";
 const CHAT_NEW_KEY = "orderly.help.chat.new";
 const chatKey = (ticketId: string | null) => (ticketId ? `orderly.help.chat.${ticketId}` : CHAT_NEW_KEY);
 const POLL_MS = 15_000;
+const POLL_IDLE_MS = 60_000;
 const TYPING_MS = 1000;
 // Intake steps reply a little slower so the two-step form feels like a person reading it.
 const INTAKE_TYPING_MS = 2000;
@@ -129,7 +139,13 @@ const optionsMsg = (): ChatMsg => botMsg("اختار موضوع من دول:", T
 
 function readList(): Stored[] {
   try {
-    const raw = localStorage.getItem(LIST_KEY);
+    const st = store();
+    let raw = st?.getItem(LIST_KEY) ?? null;
+    if (!raw) {
+      // one-time move of a thread an older build saved in localStorage
+      raw = localStorage.getItem(LIST_KEY);
+      if (raw) st?.setItem(LIST_KEY, raw);
+    }
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Stored[];
     if (!Array.isArray(parsed)) return [];
@@ -193,7 +209,7 @@ function writeSupportName(ticketId: string, name: string) {
 
 function writeList(list: Stored[]) {
   try {
-    localStorage.setItem(LIST_KEY, JSON.stringify(list.slice(-20)));
+    store()?.setItem(LIST_KEY, JSON.stringify(list.slice(-20)));
   } catch {
     /* private mode: list just is not persisted */
   }
@@ -202,7 +218,11 @@ function writeList(list: Stored[]) {
 function readActive(): Stored | null {
   // The active pointer is the old single-ticket key so existing visitors keep their thread.
   try {
-    const raw = localStorage.getItem(ACTIVE_KEY);
+    let raw = store()?.getItem(ACTIVE_KEY) ?? null;
+    if (!raw) {
+      raw = localStorage.getItem(ACTIVE_KEY);
+      if (raw) store()?.setItem(ACTIVE_KEY, raw);
+    }
     if (raw) {
       const parsed = JSON.parse(raw) as Stored;
       if (typeof parsed.id === "string" && typeof parsed.claim === "string") return parsed;
@@ -215,8 +235,8 @@ function readActive(): Stored | null {
 
 function writeActive(t: Stored | null) {
   try {
-    if (t) localStorage.setItem(ACTIVE_KEY, JSON.stringify(t));
-    else localStorage.removeItem(ACTIVE_KEY);
+    if (t) store()?.setItem(ACTIVE_KEY, JSON.stringify(t));
+    else store()?.removeItem(ACTIVE_KEY);
   } catch {
     /* non-critical */
   }
@@ -224,7 +244,7 @@ function writeActive(t: Stored | null) {
 
 function readLocalChat(ticketId: string | null): ChatMsg[] {
   try {
-    const raw = localStorage.getItem(chatKey(ticketId));
+    const raw = store()?.getItem(chatKey(ticketId)) ?? null;
     if (!raw) return [];
     const parsed = JSON.parse(raw) as ChatMsg[];
     if (!Array.isArray(parsed)) return [];
@@ -289,6 +309,7 @@ export function HelpWidget() {
   const optionsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [intakeShown, setIntakeShown] = useState(false);
   const [askTick, setAskTick] = useState(0);
+  const activityRef = useRef(0);
   const intakeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -297,11 +318,12 @@ export function HelpWidget() {
     try {
       const last = Number(localStorage.getItem(LASTSEEN_KEY) ?? 0);
       if (last > 0 && Date.now() - last > AWAY_MS) {
+        const st = store();
+        st?.removeItem(LIST_KEY);
+        st?.removeItem(ACTIVE_KEY);
+        if (st) Object.keys(st).filter((k) => k.startsWith("orderly.help.chat.")).forEach((k) => st.removeItem(k));
         localStorage.removeItem(LIST_KEY);
         localStorage.removeItem(ACTIVE_KEY);
-        Object.keys(localStorage)
-          .filter((k) => k.startsWith("orderly.help.chat."))
-          .forEach((k) => localStorage.removeItem(k));
         localStorage.removeItem(SUPPORT_NAME_KEY);
       }
       localStorage.setItem(LASTSEEN_KEY, String(Date.now()));
@@ -323,6 +345,7 @@ export function HelpWidget() {
   // a tab idle for five minutes loses its visitor-side conversations even while still open.
   useEffect(() => {
     const stamp = () => {
+      activityRef.current = Date.now();
       try {
         localStorage.setItem(LASTSEEN_KEY, String(Date.now()));
       } catch {
@@ -332,6 +355,7 @@ export function HelpWidget() {
     let lastStamp = 0;
     const onActivity = () => {
       const now = Date.now();
+      activityRef.current = now;
       if (now - lastStamp < 10_000) return;
       lastStamp = now;
       stamp();
@@ -345,11 +369,12 @@ export function HelpWidget() {
       }
       if (last === 0 || Date.now() - last <= AWAY_MS) return;
       try {
+        const st = store();
+        st?.removeItem(LIST_KEY);
+        st?.removeItem(ACTIVE_KEY);
+        if (st) Object.keys(st).filter((k) => k.startsWith("orderly.help.chat.")).forEach((k) => st.removeItem(k));
         localStorage.removeItem(LIST_KEY);
         localStorage.removeItem(ACTIVE_KEY);
-        Object.keys(localStorage)
-          .filter((k) => k.startsWith("orderly.help.chat."))
-          .forEach((k) => localStorage.removeItem(k));
         localStorage.removeItem(SUPPORT_NAME_KEY);
       } catch {
         /* private mode */
@@ -412,7 +437,7 @@ export function HelpWidget() {
     // restored, and writing [] would clobber it.
     if (local.length === 0) return;
     try {
-      localStorage.setItem(chatKey(ticket?.id ?? null), JSON.stringify(local.filter((m) => !m.pending).slice(-60)));
+      store()?.setItem(chatKey(ticket?.id ?? null), JSON.stringify(local.filter((m) => !m.pending).slice(-60)));
     } catch {
       /* private mode: chat just is not persisted */
     }
@@ -453,7 +478,7 @@ export function HelpWidget() {
           return next;
         });
         try {
-          localStorage.removeItem(chatKey(t.id));
+          store()?.removeItem(chatKey(t.id));
         } catch {
           /* non-critical */
         }
@@ -481,12 +506,35 @@ export function HelpWidget() {
     }
   }, [ticket?.id, startFresh]);
 
-  // Poll while the panel is open and a ticket exists.
+  // Poll while the panel is open and a ticket exists. A hidden tab does not poll at all, and an
+  // idle conversation slows down: 15 seconds while the person is active, a minute after two quiet
+  // minutes. Coming back to the tab refreshes immediately.
   useEffect(() => {
     if (!open || !ticket || view !== "chat") return;
     loadThread(ticket, true);
-    const timer = setInterval(() => loadThread(ticket, true), POLL_MS);
-    return () => clearInterval(timer);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      if (stopped) return;
+      const idle = Date.now() - activityRef.current > 2 * 60_000;
+      const wait = idle ? POLL_IDLE_MS : POLL_MS;
+      timer = setTimeout(() => {
+        if (!stopped && !document.hidden) void loadThread(ticket, true);
+        schedule();
+      }, wait);
+    };
+    schedule();
+    const onVisible = () => {
+      if (document.hidden) return;
+      activityRef.current = Date.now();
+      void loadThread(ticket, true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [open, ticket, view, loadThread]);
 
   // When support first joins, the thread says who the visitor is talking to (stable per conversation).
@@ -747,7 +795,7 @@ export function HelpWidget() {
       writeActive(t);
       // The intake segment moved into the ticket's own thread: a later "new chat" must start empty.
       try {
-        localStorage.removeItem(CHAT_NEW_KEY);
+        store()?.removeItem(CHAT_NEW_KEY);
       } catch {
         /* non-critical */
       }
@@ -1136,7 +1184,7 @@ export function HelpWidget() {
                           autoComplete={awaiting === "name" ? "name" : "tel"}
                           aria-label={awaiting === "name" ? "اسمك" : "رقم تليفونك المسجل"}
                           placeholder={awaiting === "name" ? "اكتب اسمك هنا" : "اكتب رقم تليفونك المسجل هنا"}
-                          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-[16px] text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
+                          className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-[16px] text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
                         />
                         <button
                           type="submit"
