@@ -18,6 +18,7 @@ import {
   TrendingUp,
   CreditCard,
   ListChecks,
+  Package,
 } from "lucide-react";
 import { Logo } from "@/components/site/navbar";
 import { ThemeToggle } from "@/components/site/theme-toggle";
@@ -31,10 +32,11 @@ import type { Session } from "@/lib/types";
 const nav = [
   { href: "/dashboard", label: "نظرة عامة", icon: LayoutDashboard },
   { href: "/dashboard/orders", label: "الطلبات", icon: ClipboardList },
+  { href: "/dashboard/store#products", label: "المنتجات", icon: Package },
     { href: "/dashboard/store", label: "المتجر والمنتجات", icon: Store },
   { href: "/dashboard/offers", label: "الشحن والعروض", icon: Tag },
   { href: "/dashboard/setup", label: "إعداد المتجر", icon: ListChecks },
-  { href: "/dashboard/connections", label: "ربط المتجر", icon: Link2 },
+  { href: "/dashboard/connections", label: "واتساب والربط", icon: Link2 },
   { href: "/dashboard/gateways", label: "بوابات الدفع", icon: CreditCard },
   { href: "/dashboard/leads", label: "سلات متروكة", icon: ShoppingCart },
   { href: "/dashboard/profit", label: "الأرباح والتقارير", icon: TrendingUp },

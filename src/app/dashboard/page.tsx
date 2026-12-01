@@ -4,12 +4,12 @@ import { buildDashboardStats } from "@/lib/reports";
 import { Meter } from "@/components/ui/meter";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ClipboardList, Plus, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
+import { ArrowLeft, ClipboardList, CreditCard, ExternalLink, FileText, Link2, MessageCircle, Package, Plus, Settings, ShoppingBag, ShoppingCart, Tag, TrendingUp, Wallet } from "lucide-react";
 import { SetupRedirect } from "@/components/dashboard/setup-redirect";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { OrdersTable } from "@/components/dashboard/orders-table";
 import { useApi } from "@/lib/api";
-import { formatMoney, formatNumber } from "@/lib/utils";
+import { cn, formatMoney, formatNumber } from "@/lib/utils";
 import type { Order, Seller } from "@/lib/types";
 
 export default function DashboardPage() {
@@ -17,16 +17,18 @@ export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [seller, setSeller] = useState<Seller | null>(null);
   const [limit, setLimit] = useState(50);
+  const [storeSlug, setStoreSlug] = useState<string>("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.listOrders(), api.getSeller(), api.getPlatformSettings()]).then(
-      ([ordersResult, sellerResult, settings]) => {
+    Promise.all([api.listOrders(), api.getSeller(), api.getPlatformSettings(), api.getStoreSettings()]).then(
+      ([ordersResult, sellerResult, settings, storeResult]) => {
         if (!active) return;
         if (ordersResult.ok) setOrders(ordersResult.data);
         if (sellerResult.ok) setSeller(sellerResult.data);
         setLimit(settings.freePlanMonthlyOrders);
+        if (storeResult.ok) setStoreSlug(storeResult.data.slug ?? "");
         setLoading(false);
       },
     );
@@ -43,6 +45,20 @@ export default function DashboardPage() {
   }, [orders]);
 
   const currency = seller?.currency ?? "EGP";
+  const shortcuts = [
+    { href: "/dashboard/orders/new", label: "طلب جديد", hint: "سجّل طلب يدوي من المحادثة أو التليفون", icon: Plus, primary: true },
+    { href: "/dashboard/orders", label: "الطلبات", hint: "كل الطلبات وحالاتها", icon: ClipboardList, badge: loading ? undefined : formatNumber(stats.total) },
+    { href: "/dashboard/store#products", label: "المنتجات", hint: "أضف منتج، سعر، صورة ومخزون", icon: Package },
+    { href: "/dashboard/setup", label: "رابط المتجر والمشاركة", hint: "انسخ الرابط أو ابعته للعملاء", icon: Link2 },
+    { href: storeSlug ? `/s/${storeSlug}` : "/dashboard/store", label: "معاينة صفحة المتجر", hint: "شوف متجرك زي ما العميل بيشوفه", icon: ExternalLink, external: Boolean(storeSlug) },
+    { href: "/dashboard/offers", label: "الشحن والعروض", hint: "سعر التوصيل لكل محافظة والخصومات", icon: Tag },
+    { href: "/dashboard/connections", label: "واتساب والربط", hint: "استقبال الطلبات من واتساب والمتاجر", icon: MessageCircle },
+    { href: "/dashboard/gateways", label: "بوابات الدفع", hint: "فعّل الدفع الإلكتروني أو خليه عند الاستلام", icon: CreditCard },
+    { href: "/dashboard/leads", label: "سلات متروكة", hint: "عملاء بدأوا طلب ومكملوش", icon: ShoppingCart },
+    { href: "/dashboard/profit", label: "الأرباح والتقارير", hint: "الربح الصافي وتكلفة الشحن", icon: TrendingUp },
+    { href: "/dashboard/orders", label: "الفواتير", hint: "اطبع أو حمّل فاتورة أي طلب", icon: FileText },
+    { href: "/dashboard/settings", label: "الإعدادات والمساعدة", hint: "بيانات المتجر، الدعم، ومساعدة Orderly", icon: Settings },
+  ];
   const usage = Math.min(100, Math.round((stats.month / Math.max(limit, 1)) * 100));
 
   return (
@@ -94,6 +110,54 @@ export default function DashboardPage() {
           hint="مدفوع أو تم تسليمه"
         />
       </div>
+
+      <section aria-labelledby="shortcuts-h" className="space-y-3">
+        <div>
+          <h2 id="shortcuts-h" className="text-[15px] font-bold text-ink">كل حاجة في متجرك</h2>
+          <p className="mt-1 text-[12.5px] text-ink-mute">اختصارات لكل ميزة، بدل ما تدور عليها في القوايم.</p>
+        </div>
+        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          {shortcuts.map((item) => {
+            const Icon = item.icon;
+            const inner = (
+              <>
+                <span
+                  className={cn(
+                    "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
+                    item.primary ? "bg-white/20 text-white" : "bg-brand-50 text-brand-700",
+                  )}
+                >
+                  <Icon className="h-[18px] w-[18px]" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2">
+                    <span className={cn("text-[13.5px] font-extrabold", item.primary ? "text-white" : "text-ink")}>{item.label}</span>
+                    {item.badge ? (
+                      <span className="rounded-full bg-sand-100 px-2 py-0.5 text-[10.5px] font-bold text-ink-soft">{item.badge}</span>
+                    ) : null}
+                  </span>
+                  <span className={cn("mt-1 block text-[11.5px] leading-5", item.primary ? "text-brand-100" : "text-ink-mute")}>{item.hint}</span>
+                </span>
+              </>
+            );
+            const cls = cn(
+              "flex items-start gap-3 rounded-2xl border p-3.5 transition",
+              item.primary
+                ? "border-brand-700 bg-brand-600 hover:bg-brand-700"
+                : "border-slate-200/80 bg-white hover:border-brand-200 hover:bg-brand-50/40",
+            );
+            return item.external ? (
+              <a key={item.label} href={item.href} target="_blank" rel="noopener noreferrer" className={cls}>
+                {inner}
+              </a>
+            ) : (
+              <Link key={item.label} href={item.href} className={cls}>
+                {inner}
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-3">

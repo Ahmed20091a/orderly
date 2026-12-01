@@ -206,6 +206,7 @@ export default function StorePage() {
         </CardContent>
       </Card>
 
+      <span id="products" className="block scroll-mt-24" aria-hidden />
       <Card>
         <CardHeader>
           <div>
