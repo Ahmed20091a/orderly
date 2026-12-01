@@ -121,7 +121,18 @@ export async function startServer() {
   if (process.env.DATABASE_URL) {
     validateExternalDatabaseUrl(process.env.DATABASE_URL);
     adminUrl = process.env.DATABASE_URL;
-    return { url: adminUrl, version: "external (validated loopback)" };
+    // the disposable external server needs the same API roles the embedded one gets
+    const client = new pg.Client({ connectionString: adminUrl });
+    await client.connect();
+    const version = (await client.query("show server_version")).rows[0].server_version;
+    await client.query(`
+      do $$ begin
+        if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+        if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+        if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+      end $$;`);
+    await client.end();
+    return { url: adminUrl, version: `external PostgreSQL ${version} (validated loopback)` };
   }
   const { default: EmbeddedPostgres } = await import("embedded-postgres");
   const dir = mkdtempSync(join(tmpdir(), "orderly-pg-"));
