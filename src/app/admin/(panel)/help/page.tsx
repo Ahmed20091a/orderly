@@ -461,11 +461,11 @@ export default function AdminHelpPage() {
               </div>
 
               <div className="space-y-3 border-t border-slate-100 p-4">
-                {!selected.messages.some((m) => m.author !== "merchant" && m.author !== "note") && (
-                  <Button variant="subtle" size="sm" onClick={sendWelcome} loading={busy}>
-                    ابعت رسالة الترحيب
-                  </Button>
-                )}
+                {/* Owner decision 2026-12-01: the welcome button is a permanent fixture
+                    above the reply-as selector, not only on unanswered conversations. */}
+                <Button variant="subtle" size="sm" onClick={sendWelcome} loading={busy}>
+                  ابعت رسالة الترحيب
+                </Button>
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="w-32 shrink-0">
                     <label htmlFor="help-kind" className="mb-1 block text-[11.5px] font-bold text-ink-mute">بترسل كـ</label>
