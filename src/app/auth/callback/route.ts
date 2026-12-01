@@ -70,16 +70,20 @@ export async function GET(req: NextRequest) {
 
   // the address was confirmed by this Google login, so a password set earlier on this account came from whoever opened it first.
   // Marker first: if the server dies or a step fails, a later login or the daily job finishes it.
+  // Both the marker write and the final clear must CONFIRM their state, and the rotation is claimed
+  // atomically so the cron worker never rotates the same account at the same time.
   const rotateNow = async (): Promise<boolean> => {
     const marked = await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: true });
-    const rotated = marked.error ? null : await updateAuthUser(user.id, { password: randomBytes(32).toString("hex") }).catch(() => null);
+    if (marked.error || marked.data !== true) return false;
+    const claimed = await serviceRpc("claim_google_rotation", { p_user: user.id });
+    const rotated = claimed.error || claimed.data !== true ? null : await updateAuthUser(user.id, { password: randomBytes(32).toString("hex") }).catch(() => null);
     if (!rotated?.ok) return false;
     // the old password may have been used to open sessions on this account: end every session
     const revoked = await serviceRpc("revoke_user_sessions", { p_user: user.id });
     if (revoked.error) return false;
-    // a marker that cannot be cleared is not "done": report failure so the flow fails closed and retries on the next login
+    // a marker that cannot be confirmed cleared is not "done": fail closed and retry on the next login
     const cleared = await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: false });
-    if (cleared.error) return false;
+    if (cleared.error || cleared.data !== true) return false;
     return true;
   };
   const rotationFailed = async () => {

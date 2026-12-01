@@ -26,12 +26,19 @@ export async function GET(request: Request) {
   // finish password rotations that a Google link left unfinished; one failing user never stops the others
   for (const row of (stuck.data ?? []).slice(0, 50)) {
     rotations.attempted++;
+    // claim atomically: a concurrent OAuth callback rotation or another worker skips this row
+    const claimed = await serviceRpc("claim_google_rotation", { p_user: row.user_id });
+    if (claimed.error || claimed.data !== true) continue;
     const done = await updateAuthUser(row.user_id, { password: randomBytes(32).toString("hex") }).catch(() => null);
     const revoked = done?.ok ? await serviceRpc("revoke_user_sessions", { p_user: row.user_id }) : null;
-    if (done?.ok && revoked && !revoked.error) {
-      await serviceRpc("set_google_rotation", { p_user: row.user_id, p_pending: false });
-      rotations.ok++;
-    } else rotations.failed++;
+    if (!done?.ok || !revoked || revoked.error) {
+      rotations.failed++;
+      continue;
+    }
+    // success counts only after the marker is CONFIRMED cleared; otherwise it stays retryable and counts as failed
+    const cleared = await serviceRpc("set_google_rotation", { p_user: row.user_id, p_pending: false });
+    if (!cleared.error && cleared.data === true) rotations.ok++;
+    else rotations.failed++;
   }
   if (stuck.error) rotations.failed++;
   const to = process.env.OWNER_NOTIFY_EMAIL;

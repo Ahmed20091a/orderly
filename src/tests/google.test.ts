@@ -134,7 +134,7 @@ describe("google callback ownership guard (source)", () => {
   it("treats an unclearable marker and a failed unlink as failures, not success", () => {
     // supabase-js resolves with { error }; .catch would never fire
     expect(src).toContain("const cleared = await serviceRpc");
-    expect(src).toContain("if (cleared.error) return false;");
+    expect(src).toContain("if (cleared.error || cleared.data !== true) return false;");
     const unlinkAt = src.indexOf("const unlinked = await supabase.auth.unlinkIdentity");
     const guardAt = src.indexOf("if (unlinked.error)");
     expect(unlinkAt).toBeGreaterThan(0);

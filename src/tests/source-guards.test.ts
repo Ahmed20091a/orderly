@@ -25,7 +25,7 @@ describe("service role review (every use is enumerated)", () => {
 
   it("the service role can only call the listed RPCs", () => {
     const text = read("src/lib/supabase/server.ts");
-    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer", "account_exists_by_email", "confirmed_user_by_email", "issue_reset_code", "check_reset_code", "revoke_user_sessions", "google_account_state", "complete_google_profile", "purge_platform_requests", "get_platform_connection", "ingest_platform_order", "save_platform_connection", "purge_platform_events", "save_platform_pull", "get_platform_pull", "finish_platform_pull", "advance_platform_pull_cursor", "list_due_platform_pulls", "set_google_rotation", "google_rotation_pending", "list_pending_google_rotations", "help_open_ticket", "help_ticket_thread", "help_add_message", "help_close_ticket", "google_new_nonce", "google_use_nonce"]');
+    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer", "account_exists_by_email", "confirmed_user_by_email", "issue_reset_code", "check_reset_code", "revoke_user_sessions", "google_account_state", "complete_google_profile", "purge_platform_requests", "get_platform_connection", "ingest_platform_order", "save_platform_connection", "purge_platform_events", "save_platform_pull", "get_platform_pull", "finish_platform_pull", "advance_platform_pull_cursor", "list_due_platform_pulls", "set_google_rotation", "google_rotation_pending", "list_pending_google_rotations", "help_open_ticket", "help_ticket_thread", "help_add_message", "help_close_ticket", "google_new_nonce", "google_use_nonce", "claim_google_rotation"]');
     const callers = appFiles.filter((f) => /serviceRpc\(/.test(read(f)) && f !== "src/lib/supabase/server.ts");
     const names = callers.flatMap((f) => [...read(f).matchAll(/serviceRpc\(\s*"([a-z_]+)"/g)].map((m) => `${f}:${m[1]}`));
     expect(names.sort()).toEqual([
@@ -44,6 +44,7 @@ describe("service role review (every use is enumerated)", () => {
       "src/app/actions/store.ts:list_open_products",
       "src/app/actions/store.ts:list_open_stores",
       "src/app/actions/store.ts:submit_store_order",
+      "src/app/api/cron/daily/route.ts:claim_google_rotation",
       "src/app/api/cron/daily/route.ts:daily_digest",
       "src/app/api/cron/daily/route.ts:list_due_platform_pulls",
       "src/app/api/cron/daily/route.ts:list_pending_google_rotations",
@@ -60,6 +61,7 @@ describe("service role review (every use is enumerated)", () => {
       "src/app/api/webhooks/orders/[platform]/[token]/route.ts:ingest_platform_order",
       "src/app/api/webhooks/paymob/[seller]/route.ts:get_gateway_for_webhook",
       "src/app/api/webhooks/paymob/[seller]/route.ts:record_gateway_payment",
+      "src/app/auth/callback/route.ts:claim_google_rotation",
       "src/app/auth/callback/route.ts:google_account_state",
       "src/app/auth/callback/route.ts:google_rotation_pending",
       "src/app/auth/callback/route.ts:google_use_nonce",
