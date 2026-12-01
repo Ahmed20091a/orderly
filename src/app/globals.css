@@ -481,6 +481,9 @@ html.reduce-motion .wad *, html.reduce-motion .wad *::before, html.reduce-motion
 /* phone: keep the conversation and the order card close together and both in reach */
 @media (max-width: 767px) {
   .wad-chat-scroll { max-height: 16rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .wad-chat .wad-pending { display: none; }
+  .wad-cardwrap.wad-pending .wad-card { display: none; }
+  .wad-cardwrap.wad-pending .wad-slot { min-height: 7rem; }
   .wad-chat-scroll .wad-bubble { font-size: 12.5px; line-height: 1.55; }
   .wad-card { padding: 0.75rem 0.85rem; }
   .wad-lines { margin-top: 0.6rem; }
