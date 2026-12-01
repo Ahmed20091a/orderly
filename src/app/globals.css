@@ -496,3 +496,8 @@ html.reduce-motion .wad *, html.reduce-motion .wad *::before, html.reduce-motion
   .wad-step:not(:last-child)::before, .wad-step:not(:last-child)::after { top: 1.15rem; inset-inline-start: 0.5rem; }
   .wad-card > p:last-child { margin-top: 0.6rem; font-size: 11.5px; line-height: 1.6; }
 }
+
+/* narrowest phones: trim the conversation window so the order card still fits beside it on screen */
+@media (max-width: 380px) {
+  .wad-chat-scroll { max-height: 14.5rem; }
+}
