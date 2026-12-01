@@ -26,6 +26,7 @@ import { SiteFooter } from "@/components/site/footer";
 import { Marketplace } from "@/components/site/marketplace";
 import { Reveal } from "@/components/site/reveal";
 import { LiveDashboardMock } from "@/components/site/live-mock";
+import { HeroRobot } from "@/components/site/hero-robot";
 import { TrackingMock } from "@/components/site/tracking-mock";
 import { WhatsappOrderDemo } from "@/components/site/whatsapp-order-demo";
 import { Button } from "@/components/ui/button";
@@ -165,6 +166,10 @@ export default function LandingPage() {
                 الدفع اتسجل
               </span>
               <LiveDashboardMock />
+              <div className="pointer-events-none absolute -bottom-10 end-2 z-10 w-32 sm:w-44 lg:w-56" aria-hidden>
+                <div className="absolute inset-0 -m-8 glow-light" />
+                <HeroRobot className="relative h-auto w-full drop-shadow-xl" />
+              </div>
             </div>
           </div>
         </section>
