@@ -209,6 +209,14 @@ export default function OffersPage() {
                     <Input id="instapayHandle" dir="ltr" maxLength={120} value={config.payDetails.instapay} onChange={(e) => setConfig({ ...config, payDetails: { ...config.payDetails, instapay: e.target.value } })} />
                   </div>
                 ) : null}
+                {on && opt.key === "cash" ? (
+                  <div className="mt-2 ms-6">
+                    <Label htmlFor="cashNote" hint="ملاحظة اختيارية تظهر للعميل مع الدفع عند الاستلام">
+                      ملاحظة الكاش
+                    </Label>
+                    <Input id="cashNote" maxLength={120} value={config.payDetails.cash} onChange={(e) => setConfig({ ...config, payDetails: { ...config.payDetails, cash: e.target.value } })} />
+                  </div>
+                ) : null}
                 {on && opt.key === "vodafone_cash" ? (
                   <div className="mt-2 ms-6">
                     <Label htmlFor="vodafoneNumber" hint="رقم المحفظة اللي العميل يحوّل عليها (11 رقم يبدأ بـ 01)">
@@ -227,7 +235,7 @@ export default function OffersPage() {
         type="button"
         loading={saving}
         onClick={() => {
-          const bad = validatePayRules({ ...config, payDetails: { instapay: cleanTransferDetail(config.payDetails.instapay, "instapay"), vodafone_cash: cleanTransferDetail(config.payDetails.vodafone_cash, "vodafone_cash") } });
+          const bad = validatePayRules({ ...config, payDetails: { ...config.payDetails, instapay: cleanTransferDetail(config.payDetails.instapay, "instapay"), vodafone_cash: cleanTransferDetail(config.payDetails.vodafone_cash, "vodafone_cash") } });
           if (bad) return toast.push(bad, "error");
           void save(config);
         }}

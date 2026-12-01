@@ -387,7 +387,7 @@ export default function StorePage() {
           </div>
         </section>
 
-        {config && (config.payOptions.length > 1 || transferDetail) ? (
+        {config && (config.payOptions.length > 1 || transferDetail || cashNote) ? (
           <section aria-labelledby="pay-title" className="surface p-4">
             <h2 id="pay-title" className="text-[14px] font-extrabold text-ink">
               طريقة الدفع
@@ -418,6 +418,7 @@ export default function StorePage() {
                 حوّل المبلغ على <span dir="ltr" className="font-bold text-ink">{transferDetail}</span> وابعت صورة التحويل للمتجر على واتساب بعد ما تبعت الطلب.
               </p>
             ) : null}
+            {cashNote ? <p className="mt-3 text-[12.5px] leading-6 text-ink-soft">{cashNote}</p> : null}
           </section>
         ) : null}
 

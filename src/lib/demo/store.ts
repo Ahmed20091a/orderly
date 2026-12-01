@@ -303,7 +303,7 @@ function seed(): DemoState {
           coupons: [{ code: "WELCOME10", kind: "percent", value: 10, minSubtotal: 300, active: true, maxUses: 0, perPhone: 0, expiresAt: "" }],
           payOptions: ["cash", "instapay"],
           transferHandle: "noor@instapay",
-          payDetails: { instapay: "noor@instapay", vodafone_cash: "" },
+          payDetails: { instapay: "noor@instapay", vodafone_cash: "", cash: "" },
         },
         status: "active",
         createdAt: daysAgo(40),

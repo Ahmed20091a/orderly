@@ -17,10 +17,14 @@ export const arDigits = (value: string) => value.replace(/[٠-٩]/g, (d) => Stri
 export interface PayDetails {
   instapay: string;
   vodafone_cash: string;
+  /** optional note shown with cash on delivery (e.g. where or how to pay) */
+  cash: string;
 }
 
 /** Vodafone Cash is a mobile wallet: Egyptian mobile, 11 digits starting 01. */
 export const VODAFONE_RE = /^01[0125]\d{8}$/;
+/** Cash note is free text: strip unsafe chars and cap length. */
+export const cleanCashNote = (value: unknown) => String(value ?? "").replace(/[<>"'`\u0000-\u001f]/g, "").trim().slice(0, 120);
 /** InstaPay accepts a handle (name@instapay) or an instapay.link URL: safe chars only, no spaces, length-capped. */
 export const INSTAPAY_RE = /^[A-Za-z0-9@._~:/&=+\-?]{3,120}$/;
 
@@ -83,7 +87,7 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
   coupons: [],
   payOptions: ["cash"],
   transferHandle: "",
-  payDetails: { instapay: "", vodafone_cash: "" },
+  payDetails: { instapay: "", vodafone_cash: "", cash: "" },
 };
 
 export interface PublicStoreConfig {
@@ -158,6 +162,7 @@ export function sanitizeConfig(input: Partial<StoreConfig> | undefined | null): 
   const payDetails: PayDetails = {
     instapay: cleanTransferDetail(src.payDetails?.instapay ?? (opts.has("instapay") ? legacyHandle : ""), "instapay"),
     vodafone_cash: cleanTransferDetail(src.payDetails?.vodafone_cash ?? (opts.has("vodafone_cash") ? legacyHandle : ""), "vodafone_cash"),
+    cash: cleanCashNote(src.payDetails?.cash),
   };
   const minQty = Math.min(50, Math.max(0, Math.trunc(Number(src.qtyOffer?.minQty) || 0)));
   const percent = Math.min(50, Math.max(0, Math.trunc(Number(src.qtyOffer?.percent) || 0)));
@@ -184,6 +189,7 @@ export function toPublicConfig(config: StoreConfig): PublicStoreConfig {
     payDetails: {
       instapay: config.payOptions.includes("instapay") ? config.payDetails.instapay : "",
       vodafone_cash: config.payOptions.includes("vodafone_cash") ? config.payDetails.vodafone_cash : "",
+      cash: config.payOptions.includes("cash") ? config.payDetails.cash : "",
     },
     hasCoupons: config.coupons.some((x) => x.active),
   };

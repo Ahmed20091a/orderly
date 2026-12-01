@@ -10,7 +10,7 @@ describe("payment method rules", () => {
   });
 
   it("does not force cash on when the merchant switches it off, as long as one method stays", () => {
-    const c = sanitizeConfig({ payOptions: ["instapay"], payDetails: { instapay: "noor@instapay", vodafone_cash: "" } });
+    const c = sanitizeConfig({ payOptions: ["instapay"], payDetails: { instapay: "noor@instapay", vodafone_cash: "", cash: "" } });
     expect(c.payOptions).toEqual(["instapay"]);
     expect(validatePayRules(c)).toBeNull();
   });
@@ -23,9 +23,9 @@ describe("payment method rules", () => {
   it("rejects enabling a transfer method with empty or invalid details", () => {
     const noDetail: StoreConfig = { ...base, payOptions: ["cash", "instapay"] };
     expect(validatePayRules(noDetail)).toContain("إنستاباي");
-    const badVodafone: StoreConfig = { ...base, payOptions: ["cash", "vodafone_cash"], payDetails: { instapay: "", vodafone_cash: "123" } };
+    const badVodafone: StoreConfig = { ...base, payOptions: ["cash", "vodafone_cash"], payDetails: { instapay: "", vodafone_cash: "123", cash: "" } };
     expect(validatePayRules(badVodafone)).toContain("فودافون");
-    const ok: StoreConfig = { ...base, payOptions: ["vodafone_cash"], payDetails: { instapay: "", vodafone_cash: "01012345678" } };
+    const ok: StoreConfig = { ...base, payOptions: ["vodafone_cash"], payDetails: { instapay: "", vodafone_cash: "01012345678", cash: "" } };
     expect(validatePayRules(ok)).toBeNull();
   });
 
