@@ -168,6 +168,8 @@ html.dark .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, 0.18); 
 html.dark .hover\:bg-brand-50:hover { background-color: rgba(18, 184, 134, 0.2); }
 html.dark .hover\:bg-slate-100:hover { background-color: #1f323b; }
 html.dark .bg-brand-100 { background-color: rgba(18, 184, 134, 0.22); }
+html.dark .from-brand-50 { --tw-gradient-from: rgba(18, 184, 134, 0.14) var(--tw-gradient-from-position); --tw-gradient-to: rgba(18, 184, 134, 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+html.dark .to-white { --tw-gradient-to: #111c22 var(--tw-gradient-to-position); }
 html.dark .text-sky-700 { color: #7dd3fc; }
 html.dark .text-indigo-700 { color: #a5b4fc; }
 html.dark .text-amber-700,
