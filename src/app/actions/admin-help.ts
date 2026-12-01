@@ -1,0 +1,143 @@
+"use server";
+
+import { supabaseServer } from "@/lib/supabase/server";
+import { enforceRateLimit, tooMany } from "@/lib/rate-limit";
+import { uuidSchema } from "@/lib/validation";
+import { cleanHelpBody } from "@/lib/help";
+import type { HelpAuthor, HelpTicketMessage, HelpTicketStatus, HelpTicketSummary, Result } from "@/lib/types";
+
+/**
+ * Help desk admin actions.
+ *
+ * Same access model as admin.ts: the server check below is only the first layer.
+ * Every RPC here calls assert_admin_aal2() inside the database, so a missing or
+ * wrong check here cannot open the door. Nothing in this file uses the service role.
+ * The requireAdmin copy stays local (like admin.ts) because a "use server" module
+ * can only export async actions with serializable inputs and outputs.
+ */
+type AdminContext = {
+  user: Awaited<ReturnType<typeof supabaseServer>>;
+  actorId: string;
+};
+
+async function requireAdmin(): Promise<{ error: string; code?: string } | AdminContext> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "يجب تسجيل الدخول" };
+
+  const { data: access } = await supabase.rpc("admin_access");
+  const state = (access ?? {}) as { admin?: boolean; aal?: string };
+  if (!state.admin) return { error: "غير مصرح لك بالدخول للوحة الإدارة" };
+
+  if (state.aal !== "aal2") {
+    const { data: factors } = await supabase.auth.mfa.listFactors();
+    const verified = (factors?.totp ?? []).filter((factor) => factor.status === "verified");
+    if (verified.length === 0) {
+      return { error: "لازم تفعّل التحقق بخطوتين لحساب الإدارة قبل أي عملية إدارية", code: "mfa_enroll" };
+    }
+    return { error: "أكمل خطوة التحقق بخطوتين قبل أي عملية إدارية", code: "mfa_required" };
+  }
+
+  const limited = await enforceRateLimit("admin-action", user.id, 120, 60 * 1000);
+  if (!limited.ok) return tooMany(limited);
+
+  return { user: supabase, actorId: user.id };
+}
+
+function translateHelpError(message: string) {
+  if (message.includes("mfa_required")) return "أكمل خطوة التحقق بخطوتين قبل أي عملية إدارية";
+  if (message.includes("forbidden")) return "غير مصرح لك بالعملية دي";
+  if (message.includes("not_authenticated")) return "يجب تسجيل الدخول";
+  if (message.includes("not_found")) return "التذكرة غير موجودة";
+  if (message.includes("invalid_body")) return "الرسالة غير صالحة";
+  return "تعذر تنفيذ العملية، جرب تاني";
+}
+
+type RpcMessage = { author?: unknown; label?: unknown; body?: unknown; at?: unknown };
+type RpcTicket = {
+  id?: unknown;
+  name?: unknown;
+  phone?: unknown;
+  topic?: unknown;
+  status?: unknown;
+  last_message_at?: unknown;
+  unread?: unknown;
+  messages?: unknown;
+};
+
+const AUTHORS: HelpAuthor[] = ["merchant", "admin", "note"];
+const STATUSES: HelpTicketStatus[] = ["waiting_support", "answered", "closed"];
+
+function mapMessage(raw: RpcMessage): HelpTicketMessage | null {
+  if (typeof raw.body !== "string" || typeof raw.at !== "string") return null;
+  const author = AUTHORS.find((a) => a === raw.author);
+  if (!author) return null;
+  return {
+    author,
+    label: typeof raw.label === "string" && raw.label ? raw.label : null,
+    body: raw.body,
+    at: raw.at,
+  };
+}
+
+function mapTicket(raw: RpcTicket): HelpTicketSummary | null {
+  if (typeof raw.id !== "string") return null;
+  const status = STATUSES.find((s) => s === raw.status) ?? "waiting_support";
+  const messages = Array.isArray(raw.messages)
+    ? raw.messages.map((m) => mapMessage((m ?? {}) as RpcMessage)).filter((m): m is HelpTicketMessage => m !== null)
+    : [];
+  return {
+    id: raw.id,
+    name: typeof raw.name === "string" ? raw.name : "",
+    phone: typeof raw.phone === "string" ? raw.phone : "",
+    topic: typeof raw.topic === "string" ? raw.topic : "",
+    status,
+    lastMessageAt: typeof raw.last_message_at === "string" ? raw.last_message_at : "",
+    unread: typeof raw.unread === "number" ? raw.unread : 0,
+    messages,
+  };
+}
+
+export async function listHelpTicketsAction(): Promise<Result<HelpTicketSummary[]>> {
+  const ctx = await requireAdmin();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+
+  const { data, error } = await ctx.user.rpc("help_list_tickets", { p_limit: 50 });
+  if (error) return { ok: false, error: translateHelpError(error.message) };
+  const rows = Array.isArray(data) ? (data as RpcTicket[]) : [];
+  return { ok: true, data: rows.map(mapTicket).filter((t): t is HelpTicketSummary => t !== null) };
+}
+
+/** Replies to a merchant. The label is who answered (shown to the merchant with the reply). */
+export async function replyHelpTicketAction(ticketId: string, body: string, label: string): Promise<Result<null>> {
+  const ctx = await requireAdmin();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+
+  const id = uuidSchema.safeParse(ticketId);
+  const message = cleanHelpBody(body);
+  const cleanLabel = label.replace(/[\r\n\t]+/g, " ").trim().slice(0, 60);
+  if (!id.success) return { ok: false, error: "التذكرة غير موجودة" };
+  if (!message) return { ok: false, error: "اكتب الرد الأول" };
+  if (!cleanLabel) return { ok: false, error: "اكتب اسمك عشان يظهر مع الرد" };
+
+  const { error } = await ctx.user.rpc("help_admin_reply", { p_ticket: id.data, p_body: message, p_label: cleanLabel });
+  if (error) return { ok: false, error: translateHelpError(error.message) };
+  return { ok: true, data: null };
+}
+
+/** Internal note: saved on the ticket, never shown to the merchant. */
+export async function noteHelpTicketAction(ticketId: string, body: string): Promise<Result<null>> {
+  const ctx = await requireAdmin();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+
+  const id = uuidSchema.safeParse(ticketId);
+  const note = cleanHelpBody(body);
+  if (!id.success) return { ok: false, error: "التذكرة غير موجودة" };
+  if (!note) return { ok: false, error: "اكتب الملاحظة الأول" };
+
+  const { error } = await ctx.user.rpc("help_admin_note", { p_ticket: id.data, p_body: note });
+  if (error) return { ok: false, error: translateHelpError(error.message) };
+  return { ok: true, data: null };
+}

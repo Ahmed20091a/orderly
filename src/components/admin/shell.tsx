@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Menu,
   RefreshCw,
@@ -24,6 +25,7 @@ const nav = [
   { href: "/admin", label: "نظرة عامة", icon: LayoutDashboard },
   { href: "/admin/sellers", label: "البائعون", icon: Store },
   { href: "/admin/replacements", label: "طلبات بديلة", icon: RefreshCw },
+  { href: "/admin/help", label: "تذاكر الدعم", icon: LifeBuoy },
   { href: "/admin/settings", label: "إعدادات المنصة", icon: Settings },
   { href: "/admin/audit", label: "سجل العمليات", icon: Activity },
 ];

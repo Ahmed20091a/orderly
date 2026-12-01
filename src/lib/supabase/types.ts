@@ -254,6 +254,15 @@ export interface Database {
       anonymize_customer: { Args: { p_user: string }; Returns: number };
       get_quote_data: { Args: { p_slug: string }; Returns: Json | null };
       capture_lead: { Args: { p_slug: string; p_name: string; p_phone: string; p_lines: Json }; Returns: undefined };
+      help_open_ticket: {
+        Args: { p_name: string; p_phone: string; p_topic: string; p_body: string; p_user?: string | null; p_seller?: string | null };
+        Returns: Json | null;
+      };
+      help_ticket_thread: { Args: { p_ticket: string; p_claim: string }; Returns: Json | null };
+      help_add_message: { Args: { p_ticket: string; p_claim: string; p_body: string }; Returns: Json | null };
+      help_list_tickets: { Args: { p_limit?: number }; Returns: Json };
+      help_admin_reply: { Args: { p_ticket: string; p_body: string; p_label?: string | null }; Returns: Json };
+      help_admin_note: { Args: { p_ticket: string; p_body: string }; Returns: Json };
       prepare_gateway_checkout: { Args: { p_public_id: string; p_gateway: string }; Returns: Json };
       daily_digest: { Args: Record<string, never>; Returns: Json };
       list_open_stores: { Args: { p_limit?: number }; Returns: Json };

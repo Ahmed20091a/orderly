@@ -26,6 +26,35 @@ export async function notifyOwnerSignup(storeName: string | null): Promise<void>
   await sendMail(to, mail.subject, mail.text, process.env, mail.html);
 }
 
+/** Tells the owner a merchant opened a help ticket. No message text or phone number is logged anywhere. */
+export async function notifyOwnerHelpTicket(topic: string, message: string): Promise<void> {
+  const to = process.env.OWNER_NOTIFY_EMAIL;
+  if (!to || !mailerConfigured()) return;
+  const hourly = await enforceRateLimit("help-notify", "all", 30, 60 * 60 * 1000);
+  if (!hourly.ok) return;
+  const mail = noticeMail("تذكرة دعم جديدة على Orderly", [
+    ["الموضوع", topic.slice(0, 60)],
+    ["الرسالة", message.replace(/[\r\n]+/g, " ").slice(0, 300)],
+    ["الوقت", cairoTime()],
+    ["المكان", "لوحة الإدارة ← تذاكر الدعم"],
+  ]);
+  await sendMail(to, mail.subject, mail.text, process.env, mail.html);
+}
+
+/** New message on an existing help ticket. Shares the help-notify hourly cap with new-ticket mail. */
+export async function notifyOwnerHelpMessage(message: string): Promise<void> {
+  const to = process.env.OWNER_NOTIFY_EMAIL;
+  if (!to || !mailerConfigured()) return;
+  const hourly = await enforceRateLimit("help-notify", "all", 30, 60 * 60 * 1000);
+  if (!hourly.ok) return;
+  const mail = noticeMail("رسالة جديدة في تذكرة دعم على Orderly", [
+    ["الرسالة", message.replace(/[\r\n]+/g, " ").slice(0, 300)],
+    ["الوقت", cairoTime()],
+    ["المكان", "لوحة الإدارة ← تذاكر الدعم"],
+  ]);
+  await sendMail(to, mail.subject, mail.text, process.env, mail.html);
+}
+
 type Digest = {
   new_sellers: number; new_customers: number; orders: number; orders_value: number;
   payments_paid: number; payment_problems: number; total_sellers: number; total_orders: number;

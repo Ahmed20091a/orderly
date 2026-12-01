@@ -225,6 +225,19 @@ export const demoApi: Api = {
     return "error" in r ? fail(r.error) : done(r);
   },
 
+  async adminListHelpTickets() {
+    if (!demoStore.isAdmin()) return fail("غير مصرح لك بالدخول للوحة الإدارة");
+    return done([]);
+  },
+
+  async adminReplyHelpTicket() {
+    return fail("تذاكر الدعم بتشتغل في وضع Supabase فقط");
+  },
+
+  async adminNoteHelpTicket() {
+    return fail("تذاكر الدعم بتشتغل في وضع Supabase فقط");
+  },
+
   async adminAuditLog() {
     if (!demoStore.isAdmin()) return fail("غير مصرح لك بالدخول للوحة الإدارة");
     return done(demoStore.auditLog());

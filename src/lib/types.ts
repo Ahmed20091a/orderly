@@ -231,3 +231,24 @@ export type OrderInput = {
   deliveryStatus: DeliveryStatus;
   items: { name: string; quantity: number; price: number }[];
 };
+
+export type HelpTicketStatus = "waiting_support" | "answered" | "closed";
+export type HelpAuthor = "merchant" | "admin" | "note";
+
+export interface HelpTicketMessage {
+  author: HelpAuthor;
+  label: string | null;
+  body: string;
+  at: string;
+}
+
+export interface HelpTicketSummary {
+  id: string;
+  name: string;
+  phone: string;
+  topic: string;
+  status: HelpTicketStatus;
+  lastMessageAt: string;
+  unread: number;
+  messages: HelpTicketMessage[];
+}
