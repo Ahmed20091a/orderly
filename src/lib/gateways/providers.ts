@@ -24,23 +24,42 @@ export function fawrySignature(a: { merchantCode: string; merchantRefNum: string
     .digest("hex");
 }
 
+/** Paymob wants the phone in international format; Egyptian local numbers (01...) become +20... */
+export function egyptianPhone(raw: string): string {
+  const kept = raw.replace(/[^0-9+]/g, "");
+  if (kept.startsWith("+")) return kept;
+  const digits = kept.replace(/\D/g, "");
+  if (digits.startsWith("0020")) return `+${digits.slice(2)}`;
+  if (digits.startsWith("20")) return `+${digits}`;
+  if (digits.startsWith("0")) return `+20${digits.slice(1)}`;
+  return `+20${digits}`;
+}
+
 export function paymobRequest(r: PayRequest) {
   const [first, ...rest] = r.customer.name.trim().split(/\s+/);
+  const amountCents = Math.round(r.amount * 100);
   return {
     url: "https://accept.paymob.com/v1/intention/",
     init: {
       method: "POST",
       headers: { Authorization: `Token ${r.secrets.secretKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        amount: Math.round(r.amount * 100),
+        amount: amountCents,
         currency: "EGP",
         payment_methods: r.fields.integrationId.split(",").map(Number),
-        items: [{ name: `Order ${r.orderRef.slice(0, 32)}`, amount: Math.round(r.amount * 100), description: "Order", quantity: 1 }],
+        items: [{ name: `Order ${r.orderRef.slice(0, 32)}`, amount: amountCents, description: "Order", quantity: 1 }],
         billing_data: {
           first_name: first || "Customer",
           last_name: rest.join(" ") || "NA",
-          phone_number: r.customer.phone,
+          phone_number: egyptianPhone(r.customer.phone),
           email: "customer@orderly.invalid",
+          street: "NA",
+          building: "NA",
+          floor: "NA",
+          apartment: "NA",
+          city: "NA",
+          state: "NA",
+          country: "EGY",
         },
         special_reference: r.orderRef.slice(0, 32),
         redirection_url: r.returnUrl,
@@ -120,7 +139,7 @@ export async function createPayment(r: PayRequest, fetcher: Fetcher = fetch as F
   if (r.gateway === "paymob") {
     const secret = typeof body.client_secret === "string" ? body.client_secret : "";
     if (!secret) return failure();
-    const url = new URL("https://eg.checkout.paymob.com/");
+    const url = new URL("https://accept.paymob.com/unifiedcheckout/");
     url.searchParams.set("publicKey", r.fields.publicKey);
     url.searchParams.set("clientSecret", secret);
     return { ok: true, url: url.toString() };

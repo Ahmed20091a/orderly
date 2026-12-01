@@ -22,7 +22,8 @@ export async function POST(req: Request) {
   const secrets = unseal(body.gateway, data.sealed);
   if (!secrets) return json({ error: "الدفع الإلكتروني غير متاح للطلب ده" }, 400);
 
-  const origin = new URL(req.headers.get("origin") as string).origin;
+  // Payment URLs always point at the canonical site, never a mirror the customer happened to use.
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "") || new URL(req.headers.get("origin") as string).origin;
   const result = await createPayment({
     gateway: body.gateway,
     mode: data.mode,
