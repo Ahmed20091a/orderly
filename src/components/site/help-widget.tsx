@@ -6,7 +6,7 @@ import { ArrowRight, Bot, Check, MessageCircle, Plus, Send, X } from "lucide-rea
 import { useApi } from "@/lib/api";
 import { IS_DEMO } from "@/lib/config";
 import { supportWhatsappLink } from "@/lib/support-link";
-import { cleanHelpName, cleanHelpPhone, type HelpTopic } from "@/lib/help";
+import { cleanHelpName, cleanHelpPhone, isDoneSignal, type HelpTopic } from "@/lib/help";
 import { cn } from "@/lib/utils";
 
 type ChatMsg = {
@@ -152,6 +152,7 @@ const CHAT_NEW_KEY = "orderly.help.chat.new";
 const chatKey = (ticketId: string | null) => (ticketId ? `orderly.help.chat.${ticketId}` : CHAT_NEW_KEY);
 const POLL_MS = 15_000;
 const POLL_IDLE_MS = 60_000;
+const IDLE_CLOSE_MS = 60_000;
 const TYPING_MS = 1000;
 // Intake steps reply a little slower so the two-step form feels like a person reading it.
 const INTAKE_TYPING_MS = 2000;
@@ -367,8 +368,8 @@ export function HelpWidget() {
     setTicket(active);
   }, []);
 
-  // Activity tracking only feeds the poll slowdown (active tab polls faster). Conversations
-  // are never wiped for idleness: the visitor keeps them until they end one themselves.
+  // Activity tracking feeds the poll slowdown (active tab polls faster) and the idle
+  // auto-close below.
   useEffect(() => {
     activityRef.current = Date.now();
     const onActivity = () => {
@@ -810,6 +811,8 @@ export function HelpWidget() {
     }
   }
 
+  const endChatRef = useRef<() => void>(() => {});
+
   async function endChat() {
     if (!ticket || closed || busy) return;
     setBusy(true);
@@ -908,6 +911,9 @@ export function HelpWidget() {
 
     setLocal((l) => [...l, userMsg(text, true)]);
     setBusy(true);
+    // A short "تمام خلاص" style message is the customer saying goodbye: deliver it first,
+    // then close the conversation (owner ask 2026-12-01).
+    const doneAfter = isDoneSignal(text);
     try {
       const res = await fetch(`/api/help/${ticket.id}`, {
         method: "POST",
@@ -926,8 +932,29 @@ export function HelpWidget() {
       botReply("حصلت مشكلة في الاتصال، جرب تاني.");
     } finally {
       setBusy(false);
+      if (doneAfter) setTimeout(() => endChatRef.current(), 300);
     }
   }
+
+  // A quiet conversation ends itself: after a minute without any visitor activity the
+  // conversation closes with the closing line, but only once support has actually replied
+  // and the visitor is not waiting on an answer (owner ask 2026-12-01).
+  endChatRef.current = () => {
+    void endChat();
+  };
+  useEffect(() => {
+    if (!ticket || closed) return;
+    const iv = setInterval(() => {
+      if (Date.now() - activityRef.current < IDLE_CLOSE_MS) return;
+      const msgs = server?.messages ?? [];
+      const newest = msgs[msgs.length - 1];
+      const staffReplied = msgs.some((m) => m.author === "admin" || m.author === "assistant");
+      const waitingOnStaff = local.some((m) => m.pending) || newest?.author === "merchant" || !staffReplied;
+      if (waitingOnStaff) return;
+      endChatRef.current();
+    }, 10_000);
+    return () => clearInterval(iv);
+  }, [ticket, closed, server, local]);
 
   function optionsRow(ids: string[]) {
     const nodes = ids.map((id) => NODE_INDEX[id]).filter((n): n is TreeNode => Boolean(n));
