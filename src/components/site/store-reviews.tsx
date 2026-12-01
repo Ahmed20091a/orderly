@@ -59,7 +59,6 @@ export function StoreReviews({ slug }: { slug: string }) {
       return;
     }
     const review: StoreReview = {
-      id: r.data.id,
       created_at: new Date().toISOString(),
       body: text,
       rating: stars || null,
@@ -92,8 +91,8 @@ export function StoreReviews({ slug }: { slug: string }) {
 
       {loaded && reviews.length > 0 ? (
         <ul className="mt-3 space-y-3">
-          {reviews.map((r) => (
-            <li key={r.id} className="border-t border-slate-100 pt-3 first:border-t-0 first:pt-0">
+          {reviews.map((r, i) => (
+            <li key={`${r.created_at}:${i}`} className="border-t border-slate-100 pt-3 first:border-t-0 first:pt-0">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[13px] font-bold text-ink">{r.name || "عميل المتجر"}</p>
                 <div className="flex items-center gap-2">

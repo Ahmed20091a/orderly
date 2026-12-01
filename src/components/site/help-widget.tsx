@@ -23,7 +23,7 @@ type ChatMsg = {
 
 type Stored = { id: string; claim: string; name?: string; phone?: string };
 
-type ServerMessage = { author: "merchant" | "admin" | "assistant" | "system"; label: string | null; body: string; at: string };
+type ServerMessage = { id: string; author: "merchant" | "admin" | "assistant" | "system"; label: string | null; body: string; at: string };
 type ServerThread = {
   id: string;
   status: "waiting_support" | "answered" | "closed";
@@ -462,7 +462,8 @@ export function HelpWidget() {
   useEffect(() => {
     const incoming = (server?.messages ?? []).filter((m) => m.author !== "merchant");
     const latest = incoming[incoming.length - 1];
-    const latestKey = latest ? `${latest.at}:${latest.body.length}` : "";
+    // Dedupe by the immutable server message id; a (time, length) pair can collide.
+    const latestKey = latest ? String(latest.id) : "";
     if (!lastHeardRef.current) {
       lastHeardRef.current = latestKey;
       return;

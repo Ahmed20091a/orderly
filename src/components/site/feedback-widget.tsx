@@ -26,6 +26,7 @@ export function FeedbackWidget() {
   const [body, setBody] = useState("");
   const [rating, setRating] = useState(0);
   const [sentId, setSentId] = useState<string | null>(null);
+  const [sentToken, setSentToken] = useState<string | null>(null);
   const [error, setError] = useState("");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -47,6 +48,7 @@ export function FeedbackWidget() {
       setBody("");
       setRating(0);
       setSentId(null);
+      setSentToken(null);
       setError("");
     }, 250);
   }
@@ -67,6 +69,7 @@ export function FeedbackWidget() {
         return;
       }
       id = r.data.id;
+      setSentToken(r.data.token);
     }
     setSentId(id);
     // No rating picked while typing: ask for one as an optional follow-up step.
@@ -81,8 +84,8 @@ export function FeedbackWidget() {
   async function rate(n: number) {
     setRating(n);
     setStage("sending");
-    if (!IS_DEMO && sentId) {
-      const r = await rateFeedbackAction(sentId, n);
+    if (!IS_DEMO && sentId && sentToken) {
+      const r = await rateFeedbackAction(sentId, sentToken, n);
       if (!r.ok) {
         setStage("rate");
         setError(r.error);
