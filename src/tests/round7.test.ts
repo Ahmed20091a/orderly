@@ -73,7 +73,7 @@ describe("gateway requests", () => {
   });
   it("returns the redirect or reference from each gateway and never trusts a foreign host", async () => {
     const p = await createPayment(base({}), reply(201, { client_secret: "cs_123" }));
-    expect(p.ok && p.url).toContain("https://accept.paymob.com/unifiedcheckout/?publicKey=egy_pk_test_abcdefgh&clientSecret=cs_123");
+    expect(p.ok && p.url).toContain("https://eg.checkout.paymob.com/?publicKey=egy_pk_test_abcdefgh&clientSecret=cs_123");
     const k = await createPayment(base({ gateway: "kashier" }), reply(200, { sessionUrl: "https://payments.kashier.io/session/x" }));
     expect(k.ok && k.url).toBe("https://payments.kashier.io/session/x");
     const evil = await createPayment(base({ gateway: "kashier" }), reply(200, { sessionUrl: "https://evil.example/pay" }));

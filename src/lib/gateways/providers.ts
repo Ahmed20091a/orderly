@@ -139,7 +139,7 @@ export async function createPayment(r: PayRequest, fetcher: Fetcher = fetch as F
   if (r.gateway === "paymob") {
     const secret = typeof body.client_secret === "string" ? body.client_secret : "";
     if (!secret) return failure();
-    const url = new URL("https://accept.paymob.com/unifiedcheckout/");
+    const url = new URL("https://eg.checkout.paymob.com/");
     url.searchParams.set("publicKey", r.fields.publicKey);
     url.searchParams.set("clientSecret", secret);
     return { ok: true, url: url.toString() };
