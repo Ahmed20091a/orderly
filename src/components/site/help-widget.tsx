@@ -280,7 +280,8 @@ export function HelpWidget() {
     setTicket(active);
   }, []);
 
-  // Keep the last-seen stamp fresh while the visitor is on the site.
+  // The stamp tracks real activity (clicks, typing, scroll, widget use), not heartbeats:
+  // a tab idle for five minutes loses its visitor-side conversations even while still open.
   useEffect(() => {
     const stamp = () => {
       try {
@@ -289,17 +290,46 @@ export function HelpWidget() {
         /* private mode */
       }
     };
-    const onHide = () => {
-      if (document.visibilityState === "hidden") stamp();
+    let lastStamp = 0;
+    const onActivity = () => {
+      const now = Date.now();
+      if (now - lastStamp < 10_000) return;
+      lastStamp = now;
+      stamp();
+    };
+    const expireIfIdle = () => {
+      let last = 0;
+      try {
+        last = Number(localStorage.getItem(LASTSEEN_KEY) ?? 0);
+      } catch {
+        return;
+      }
+      if (last === 0 || Date.now() - last <= AWAY_MS) return;
+      try {
+        localStorage.removeItem(LIST_KEY);
+        localStorage.removeItem(ACTIVE_KEY);
+        Object.keys(localStorage)
+          .filter((k) => k.startsWith("orderly.help.chat."))
+          .forEach((k) => localStorage.removeItem(k));
+      } catch {
+        /* private mode */
+      }
+      setTicketList([]);
+      setTicket(null);
+      setServer(null);
+      setLocal([]);
+      setUnread(0);
+      setOpen(false);
     };
     stamp();
-    const timer = setInterval(stamp, 30_000);
+    const events = ["click", "keydown", "scroll", "pointerdown", "touchstart"] as const;
+    events.forEach((e) => window.addEventListener(e, onActivity, { passive: true }));
     window.addEventListener("pagehide", stamp);
-    document.addEventListener("visibilitychange", onHide);
+    const timer = setInterval(expireIfIdle, 30_000);
     return () => {
-      clearInterval(timer);
+      events.forEach((e) => window.removeEventListener(e, onActivity));
       window.removeEventListener("pagehide", stamp);
-      document.removeEventListener("visibilitychange", onHide);
+      clearInterval(timer);
     };
   }, []);
 
