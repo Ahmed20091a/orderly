@@ -288,6 +288,7 @@ export function HelpWidget() {
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const optionsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [intakeShown, setIntakeShown] = useState(false);
+  const [askTick, setAskTick] = useState(0);
   const intakeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -427,8 +428,18 @@ export function HelpWidget() {
     setIntakeDraft(id?.name ?? "");
     setIntake(true);
     setAwaiting("name");
-    return [botMsg(ASK_NAME)];
+    // The first question also arrives with typing dots first; the box shows after it.
+    setAskTick((n) => n + 1);
+    return [];
   }, []);
+
+  const botReplyRef = useRef<typeof botReply | null>(null);
+  useEffect(() => {
+    botReplyRef.current = botReply;
+  });
+  useEffect(() => {
+    if (askTick > 0) botReplyRef.current?.(ASK_NAME, undefined, INTAKE_TYPING_MS);
+  }, [askTick]);
 
   const loadThread = useCallback(async (t: Stored, silent: boolean) => {
     try {
