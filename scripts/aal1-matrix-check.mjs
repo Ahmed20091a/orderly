@@ -33,7 +33,9 @@ const CALLS = (ticket, tag) => ({
   admin_get_settings: ["select public.admin_get_settings()", []],
   admin_list_sellers: ["select public.admin_list_sellers()", []],
   admin_save_push_subscription: ["select public.admin_save_push_subscription($1,$2,$3)", [`https://fcm.googleapis.com/${tag}`, "B".repeat(40), "a".repeat(12)]],
+  admin_review_payment_exception: ["select public.admin_review_payment_exception($1, 'kept')", ["00000000-0000-4000-8000-000000000000"]],
   admin_set_seller_status: ["select public.admin_set_seller_status($1, 'suspended')", [IDS.B]],
+  admin_payment_exceptions: ["select public.admin_payment_exceptions()", []],
   admin_stats: ["select public.admin_stats()", []],
   admin_update_settings: ["select public.admin_update_settings($1::jsonb)", [JSON.stringify({ freePlanMonthlyOrders: 51 })]],
   help_admin_delete: ["select public.help_admin_delete($1)", [ticket.delete]],
@@ -76,7 +78,7 @@ let tk = await tickets();
 let blocked = [];
 for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s1"))) {
   const err = await expectError(c, sql, params);
-  if (err) blocked.push(`${name}: ${err}`);
+  if (err && !(name === "admin_review_payment_exception" && err.includes("not_found"))) blocked.push(`${name}: ${err}`);
 }
 suite.check("switch off: an aal1 admin with a verified email code can use the admin surface", blocked.length === 0, blocked.join(" | "));
 
@@ -116,7 +118,7 @@ tk = await tickets();
 let lockedOut = [];
 for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s4"))) {
   const err = await expectError(c, sql, params);
-  if (err) lockedOut.push(`${name}: ${err}`);
+  if (err && !(name === "admin_review_payment_exception" && err.includes("not_found"))) lockedOut.push(`${name}: ${err}`);
 }
 suite.check("switch on: a second admin without an authenticator still works with the emailed code", lockedOut.length === 0, lockedOut.join(" | "));
 

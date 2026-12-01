@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as fs from "node:fs";
 import { paymobHmac, paymobHmacValid, readPaymobTransaction } from "@/lib/gateways/paymob-webhook";
 
 const tx = {
@@ -42,5 +43,28 @@ describe("paymob webhook", () => {
   });
   it("rejects a missing or malformed order reference", () => {
     expect(readPaymobTransaction({ ...tx, order: { id: 1, merchant_order_id: "abc" } })).toBeNull();
+  });
+});
+
+describe("paymob callback mapping", () => {
+  it("reads the Paymob order id and compares the integration id as text", () => {
+    const r = readPaymobTransaction(tx)!;
+    expect(r.paymobOrderId).toBe("555");
+    // the intention sends payment_methods as JSON numbers; the callback carries a number too, the seller field is text
+    expect(typeof tx.integration_id).toBe("number");
+    expect(r.integrationId).toBe("1234");
+    expect("1234,5678".split(",").includes(r.integrationId)).toBe(true);
+  });
+  it("refuses a callback with no Paymob order id", () => {
+    expect(readPaymobTransaction({ ...tx, order: { merchant_order_id: "0123456789abcdef0123456789abcdef" } })).toBeNull();
+  });
+  it("success=true alone is not enough", () => {
+    for (const bad of [{ pending: true }, { error_occured: true }, { is_voided: true }, { is_refunded: true }, { currency: "USD" }]) {
+      expect(readPaymobTransaction({ ...tx, ...bad })!.success).toBe(false);
+    }
+  });
+  it("the redirect handler never changes order state", () => {
+    const track = fs.readdirSync("src/app/track", { recursive: true }).map(String).filter((f) => /\.(ts|tsx)$/.test(f));
+    for (const f of track) expect(fs.readFileSync(`src/app/track/${f}`, "utf8")).not.toMatch(/record_gateway_payment|payment_status\s*[:=]/);
   });
 });

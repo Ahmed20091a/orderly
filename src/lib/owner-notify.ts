@@ -87,3 +87,25 @@ export function digestText(d: Digest): string {
     "أخطاء التشغيل التفصيلية موجودة في Vercel، قسم Logs.",
   ].join("\n");
 }
+
+const EXCEPTION_LABEL: Record<string, string> = {
+  already_paid: "دفع مكرر لطلب مدفوع (العميل اتحاسب مرتين)",
+  amount_mismatch: "مبلغ مدفوع مختلف عن إجمالي الطلب (الفلوس معلقة والطلب غير مدفوع)",
+  order_closed: "دفع وصل لطلب مرفوض أو ملغي",
+  order_mismatch: "الدفع بيشير لطلب Paymob مختلف عن اللي اتسجل قبل كده",
+};
+
+/** Tells the owner a payment needs reconciliation. Only the kind and the amount are sent: no names, phones or order contents. */
+export async function notifyOwnerPaymentException(kind: string, amountCents: number): Promise<void> {
+  const to = process.env.OWNER_NOTIFY_EMAIL;
+  if (!to || !mailerConfigured()) return;
+  const hourly = await enforceRateLimit("payment-exception-notify", "all", 30, 60 * 60 * 1000);
+  if (!hourly.ok) return;
+  const mail = noticeMail("دفع محتاج مراجعة على Orderly", [
+    ["الحالة", EXCEPTION_LABEL[kind] ?? kind],
+    ["المبلغ (جنيه)", (amountCents / 100).toFixed(2)],
+    ["الوقت", cairoTime()],
+    ["المكان", "لوحة الإدارة ← مراجعة المدفوعات"],
+  ]);
+  await sendMail(to, mail.subject, mail.text, process.env, mail.html);
+}

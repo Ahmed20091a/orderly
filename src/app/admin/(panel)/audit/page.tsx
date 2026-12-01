@@ -20,6 +20,7 @@ const ACTION_LABEL: Record<string, string> = {
   "help.staff_reply": "رد فريق الدعم",
   "help.admin_reply": "رد الإدارة على محادثة دعم",
   "help.admin_note": "ملاحظة داخلية على محادثة دعم",
+  "payment.exception_reviewed": "مراجعة دفع محتاج تسوية",
   "help.ticket_status": "تغيير حالة محادثة دعم",
 };
 

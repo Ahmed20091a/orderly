@@ -191,6 +191,29 @@ suite.check("same transaction replayed is a duplicate, no second row", (await re
 suite.check("a late failed callback never downgrades a paid order", (await rec("t-late-fail", cents, false)) === "failed" && (await pay()) === "paid");
 suite.check("a second successful payment with another transaction id is kept as its own record, never a second 'paid'", (await rec("t-second", cents, true)) === "already_paid" && Number((await o.query("select count(*) n from public.order_payments where order_id=$1 and outcome='paid'", [gid])).rows[0].n) === 1 && Number((await o.query("select count(*) n from public.order_payments where provider_txn='t-second' and outcome='duplicate_paid'")).rows[0].n) === 1 && (await pay()) === "paid");
 suite.check("the same second payment replayed is a duplicate, no new row", (await rec("t-second", cents, true)) === "duplicate");
+// payment exceptions: Paymob order id mapping, review state, reconciliation list
+{
+  const idm = await pend(302);
+  const rm = (await o.query("select left(public_id,32) r, total from public.orders where id=$1", [idm])).rows[0];
+  const cm = Math.round(Number(rm.total) * 100);
+  const recm = (txn, amt, po) => q1("select public.record_gateway_payment($1,'paymob',$2,$3,$4,true,$5,'1234') r", [IDS.A, rm.r, txn, amt, po]).then((x) => x.r);
+  suite.check("a short payment stores the Paymob order id and is an open exception", (await recm("t-m1", cm - 5, "9001")) === "amount_mismatch" && (await o.query("select review_state, paymob_order_id, integration_id from public.order_payments where provider_txn='t-m1'")).rows[0].review_state === "open");
+  suite.check("a later callback naming a different Paymob order is order_mismatch, never paid", (await recm("t-m2", cm, "9002")) === "order_mismatch" && (await o.query("select payment_status from public.orders where id=$1", [idm])).rows[0].payment_status === "unpaid");
+  suite.check("the same Paymob order with the right amount still pays", (await recm("t-m3", cm, "9001")) === "paid");
+  const open = Number((await o.query("select count(*) n from public.order_payments where review_state='open'")).rows[0].n);
+  suite.check("duplicate_paid, amount_mismatch and order_mismatch rows are all open exceptions", open >= 3, "open=" + open);
+  const rid = (await o.query("select id from public.order_payments where provider_txn='t-m2'")).rows[0].id;
+  await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaa11" });
+  e = await expectError(c, "select public.admin_review_payment_exception($1,'refunded')", [rid]);
+  suite.check("an aal1 admin cannot review a payment exception", (e ?? "").includes("mfa_required"), e ?? "allowed");
+  await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaa11" });
+  const list = (await c.query("select public.admin_payment_exceptions() l")).rows[0].l;
+  suite.check("the aal2 admin sees the exceptions with expected and paid amounts", list.length >= 3 && list.every((x) => x.expected_cents !== undefined && x.amount_cents !== undefined), "n=" + list.length);
+  e = await expectError(c, "select public.admin_review_payment_exception($1,'refunded')", [rid]);
+  const au = (await o.query("select details from public.audit_log where action='payment.exception_reviewed' and target_id=$1", [rid])).rows;
+  suite.check("the review is recorded: state only, no amounts", e === null && au.length === 1 && JSON.stringify(au[0].details) === '{"state": "refunded"}' || (e === null && au.length === 1 && au[0].details.state === "refunded" && Object.keys(au[0].details).length === 1), (e ?? "") + JSON.stringify(au));
+  await asSvc();
+}
 // concurrent replay of the same transaction from 8 connections: exactly one paid row
 {
   const id2 = await pend(301);

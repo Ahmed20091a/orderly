@@ -25,6 +25,7 @@ export const AUDIT_ALLOWLIST: Record<string, { targetTypes: string[]; keys: Reco
   "help.staff_reply": { targetTypes: ["help_ticket"], keys: { label: isStr(2, 60) } },
   "help.admin_reply": { targetTypes: ["help_ticket"], keys: { author: oneOf("admin", "assistant") } },
   "help.admin_note": { targetTypes: ["help_ticket"], keys: { length: isInt(1, 2000) } },
+  "payment.exception_reviewed": { targetTypes: ["order_payment"], keys: { state: oneOf("refund_requested", "refunded", "kept") } },
   "help.ticket_status": { targetTypes: ["help_ticket"], keys: { status: oneOf("waiting_support", "answered", "closed") } },
 };
 

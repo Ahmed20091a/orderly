@@ -2,7 +2,12 @@ import { paymobHmacValid, readPaymobTransaction } from "@/lib/gateways/paymob-we
 import { unseal } from "@/lib/gateways/seal";
 import { serviceRpc } from "@/lib/supabase/server";
 
+import { notifyOwnerPaymentException } from "@/lib/owner-notify";
+
 export const runtime = "nodejs";
+
+// outcomes that leave money held, doubled or attached to the wrong order: the owner is told at once
+const ALERT = new Set(["already_paid", "amount_mismatch", "order_closed", "order_mismatch"]);
 
 const reply = (status: number, body: Record<string, unknown> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -42,7 +47,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ seller: string
     p_txn: tx.txn,
     p_amount_cents: tx.amountCents,
     p_success: tx.success,
+    p_paymob_order: tx.paymobOrderId,
+    p_integration: tx.integrationId,
   });
   if (result.error) return reply(500);
+  if (typeof result.data === "string" && ALERT.has(result.data)) await notifyOwnerPaymentException(result.data, tx.amountCents);
   return reply(200, { result: result.data });
 }

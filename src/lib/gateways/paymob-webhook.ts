@@ -50,6 +50,8 @@ export interface PaymobResult {
   txn: string;
   amountCents: number;
   integrationId: string;
+  /** Paymob's own order id (obj.order.id); the intention reference above must map to the same one every time. */
+  paymobOrderId: string;
 }
 
 /** Reads the fields the app needs, after the signature has been checked. */
@@ -58,7 +60,8 @@ export function readPaymobTransaction(obj: Record<string, unknown>): PaymobResul
   const ref = typeof order.merchant_order_id === "string" ? order.merchant_order_id : "";
   const amount = Number(obj.amount_cents);
   const txn = pick(obj, "id");
-  if (!/^[0-9a-f]{32}$/.test(ref) || !txn || !Number.isInteger(amount) || amount < 0) return null;
+  const paymobOrderId = pick(obj, "order.id");
+  if (!/^[0-9a-f]{32}$/.test(ref) || !txn || !/^\d{1,20}$/.test(paymobOrderId) || !Number.isInteger(amount) || amount < 0) return null;
   const clean = obj.success === true && obj.pending === false && obj.error_occured === false && obj.is_refunded !== true && obj.is_voided !== true && obj.currency === "EGP";
-  return { success: clean, refPrefix: ref, txn, amountCents: amount, integrationId: pick(obj, "integration_id") };
+  return { success: clean, refPrefix: ref, txn, amountCents: amount, integrationId: pick(obj, "integration_id"), paymobOrderId };
 }
