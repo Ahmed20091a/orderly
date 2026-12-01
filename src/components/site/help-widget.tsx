@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Bot, Check, MessageCircle, MessagesSquare, Plus, Send, X } from "lucide-react";
+import { ArrowRight, Bot, Check, MessageCircle, Plus, Send, X } from "lucide-react";
 import { useApi } from "@/lib/api";
 import { IS_DEMO } from "@/lib/config";
 import { supportWhatsappLink } from "@/lib/support-link";
@@ -634,19 +634,20 @@ export function HelpWidget() {
           <div className="flex h-[min(85dvh,620px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_48px_-16px_rgba(15,23,42,.30),0_6px_18px_-8px_rgba(15,23,42,.16)] sm:h-[min(600px,80vh)]">
             {/* Header: the support name replaces the title once support actually replies. */}
             <div className="flex items-center gap-2 border-b border-slate-100 bg-white px-4 py-3">
-              <MessageCircle className="h-5 w-5 text-brand-600" />
-              <p className="flex-1 text-sm font-bold text-ink">{view === "list" ? "محادثاتك" : (staffLabel ?? "دعم Orderly")}</p>
-              {view === "chat" && ticketList.length > 0 && (
+              {view === "chat" && ticketList.length > 0 ? (
                 <button
                   type="button"
                   onClick={openList}
-                  aria-label="كل المحادثات"
-                  title="كل المحادثات"
+                  aria-label="رجوع لكل المحادثات"
+                  title="رجوع لكل المحادثات"
                   className="rounded-lg p-1 text-ink-mute transition hover:bg-slate-100 hover:text-ink"
                 >
-                  <MessagesSquare className="h-4.5 w-4.5" />
+                  <ArrowRight className="h-5 w-5" />
                 </button>
+              ) : (
+                <MessageCircle className="h-5 w-5 text-brand-600" />
               )}
+              <p className="flex-1 text-sm font-bold text-ink">{view === "list" ? "محادثاتك" : (staffLabel ?? "دعم Orderly")}</p>
               {view === "list" && (
                 <button
                   type="button"
