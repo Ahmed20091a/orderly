@@ -229,6 +229,8 @@ export function HelpWidget() {
   const [intake, setIntake] = useState(false);
   const [pendingName, setPendingName] = useState("");
   const [pendingPhone, setPendingPhone] = useState("");
+  // Support name shown in the header from the moment of handoff, before the first staff reply.
+  const [handoffName, setHandoffName] = useState<string | null>(null);
   const [waLink, setWaLink] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -441,6 +443,7 @@ export function HelpWidget() {
     setIntake(false);
     setNudged(false);
     setDraft("");
+    setHandoffName(null);
     setPendingName(t?.name ?? "");
     setPendingPhone(t?.phone ?? "");
     let chat = readLocalChat(t?.id ?? null);
@@ -567,7 +570,8 @@ export function HelpWidget() {
       setServer(null);
       setClosed(false);
       setLocal([...carried]);
-      setLocal((l) => [...l, sysMsg(`تم نقلك لـ ${DEFAULT_SUPPORT_NAME} من الدعم`)]);
+      setLocal((l) => [...l, sysMsg(`تم تحويل لـ ${DEFAULT_SUPPORT_NAME} من الدعم`)]);
+      setHandoffName(DEFAULT_SUPPORT_NAME);
       await loadThread(t, true);
     } catch {
       setLocal((l) => l.filter((m) => !m.pending));
@@ -747,7 +751,7 @@ export function HelpWidget() {
               ) : (
                 <MessageCircle className="h-5 w-5 text-brand-600" />
               )}
-              <p className="flex-1 text-sm font-bold text-ink">{view === "list" ? "محادثاتك" : (staffLabel ?? "دعم Orderly")}</p>
+              <p className="flex-1 text-sm font-bold text-ink">{view === "list" ? "محادثاتك" : (staffLabel ?? handoffName ?? "دعم Orderly")}</p>
               {view === "chat" && ticket && !closed && (
                 <button
                   type="button"
@@ -800,22 +804,22 @@ export function HelpWidget() {
                           type="button"
                           onClick={() => activate(t)}
                           className={cn(
-                            "flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-start transition hover:bg-slate-50",
-                            isCurrent && "bg-brand-50/60",
+                            "flex w-full items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 text-start transition hover:bg-slate-50",
+                            isCurrent && "bg-brand-50",
                           )}
                         >
-                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-black text-brand-700" aria-hidden>
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-black text-white" aria-hidden>
                             {supportName.slice(0, 1)}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center justify-between gap-2">
-                              <span className="truncate text-[13.5px] font-bold text-ink">{supportName}</span>
-                              <span className="shrink-0 text-[10.5px] text-ink-mute">{last ? fmtTime(Date.parse(last.at)) : ""}</span>
+                              <span className="truncate text-[13.5px] font-bold text-slate-900">{supportName}</span>
+                              <span className="shrink-0 text-[10.5px] font-semibold text-slate-500">{last ? fmtTime(Date.parse(last.at)) : ""}</span>
                             </span>
                             <span className="mt-0.5 flex items-center justify-between gap-2">
-                              <span className="truncate text-[12px] text-ink-mute">{last ? last.body : "محادثة مع الدعم"}</span>
+                              <span className="truncate text-[12px] font-medium text-slate-600">{last ? last.body : "محادثة مع الدعم"}</span>
                               {isClosed ? (
-                                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-600">{DONE_LINE}</span>
+                                <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">{DONE_LINE}</span>
                               ) : isCurrent ? (
                                 <Check className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-label="المحادثة الحالية" />
                               ) : null}
