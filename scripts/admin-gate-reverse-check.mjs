@@ -28,13 +28,35 @@ const EXEMPTIONS = [
   ["admin_verify_email_code", "forbidden", "the email-MFA path itself (must run at aal1); guards with not_authenticated + forbidden"],
 ];
 
-// SECURITY DEFINER functions intentionally callable by anon/authenticated. Today there are
-// none: every public flow (storefront checkout, feedback widget, help widget, admin MFA
-// path) reaches the database through the service role after its own validation, so every
-// definer function is aal2-gated, a trigger, or service-only. If a future migration grants
-// EXECUTE to anon or authenticated, the function MUST be listed here with its justification
-// or CI fails. Entry shape: [function name, why low-privilege callers may reach it].
-const JUSTIFIED_PUBLIC = [];
+// SECURITY DEFINER functions intentionally callable by anon/authenticated. These are the
+// app's own session RPCs: the browser calls them as the signed-in user, and each one scopes
+// itself to the caller inside the function body. Entry shape: [name, guard, why] where guard
+// is a token that MUST appear in the function body (its compensating control), or null for a
+// read-only predicate over non-user data. A function callable by anon/authenticated that is
+// not listed here, or whose guard token disappears, fails CI.
+const JUSTIFIED_PUBLIC = [
+  // admin MFA path at aal1 / pre-aal2 (authenticated admin before the second factor)
+  ["assert_admin_aal2", null, "the aal2 assertion itself; calling it without aal2 only raises"],
+  ["admin_access", "is_admin", "read-only status for the MFA page; answers only whether the caller is an admin"],
+  ["admin_totp_required", "auth.uid()", "read-only MFA-page helper scoped to the caller's own session"],
+  ["admin_email_verified", "admin_session_id", "read-only check bound to the caller's own login session"],
+  ["admin_issue_email_code", "not_authenticated", "the email-MFA path itself (must run at aal1); guards with not_authenticated + forbidden"],
+  ["admin_verify_email_code", "forbidden", "the email-MFA path itself (must run at aal1); guards with not_authenticated + forbidden"],
+  // customer self-service (authenticated customer, own rows only)
+  ["customer_orders", "auth.uid()", "returns only the caller's own orders (auth.uid() scoped)"],
+  // merchant self-service (authenticated merchant, own rows only)
+  ["set_store", "auth.uid()", "the merchant's own signup/store row"],
+  ["review_order", "auth.uid()", "merchant reviews only their own store's orders"],
+  ["save_source_step", "auth.uid()", "saves the caller's own onboarding step"],
+  ["request_platform", "auth.uid()", "requests a platform connection for the caller's own store"],
+  ["list_platform_connections", "auth.uid()", "lists only the caller's own platform connections"],
+  ["list_platform_pull", "auth.uid()", "lists only the caller's own pull-sync state"],
+  ["remove_platform_connection", "auth.uid()", "removes only the caller's own platform connection"],
+  // read-only predicates over the caller's own row or global config (no other user's data)
+  ["seller_is_active", "auth.uid()", "boolean on the caller's own seller row"],
+  ["seller_is_suspended", "auth.uid()", "boolean on the caller's own seller row"],
+  ["free_plan_limit", null, "read-only plan-config number, no user data"],
+];
 
 const all = await db.owner.query(`
   select p.proname, p.prosrc, p.proacl, p.prorettype::regtype::text as rettype
@@ -43,9 +65,15 @@ const all = await db.owner.query(`
    order by 1`);
 
 // Who may call this function? proacl = NULL means default PUBLIC execute (everyone).
+// node-pg returns aclitem[] as a raw string ("{g=X/o,g2=X/o}"); accept both shapes.
+function aclItems(acl) {
+  if (acl === null) return null;
+  if (Array.isArray(acl)) return acl;
+  return String(acl).replace(/^\{|\}$/g, "").split(",").filter(Boolean);
+}
 function callableByLowRoles(acl) {
   if (acl === null) return true;
-  for (const item of acl) {
+  for (const item of aclItems(acl)) {
     // aclitem text: grantee=privs/grantor; empty grantee means PUBLIC
     const grantee = item.slice(0, item.indexOf("="));
     const privs = item.slice(item.indexOf("=") + 1, item.indexOf("/"));
@@ -64,13 +92,21 @@ for (const r of all.rows) {
 
 suite.check(`inventory covers every SECURITY DEFINER function (${all.rows.length} total: ${buckets.gated.length} aal2-gated, ${buckets.trigger.length} triggers, ${buckets.service.length} service-only, ${buckets.publicFacing.length} public-facing)`, true);
 
-const justified = new Map(JUSTIFIED_PUBLIC);
+const justified = new Map(JUSTIFIED_PUBLIC.map(([name, guard, why]) => [name, { guard, why }]));
 const unjustified = buckets.publicFacing.filter((name) => !justified.has(name));
 suite.check(
   "every public-facing SECURITY DEFINER function is explicitly justified in this check",
   unjustified.length === 0,
   unjustified.join(", ") || `${buckets.publicFacing.length} justified`,
 );
+
+for (const [name, { guard, why }] of justified) {
+  if (!buckets.publicFacing.includes(name)) continue;
+  const row = all.rows.find((r) => r.proname === name);
+  if (guard) {
+    suite.check(`public-facing ${name} keeps its compensating guard (${guard})`, row !== undefined && row.prosrc.includes(guard), why);
+  }
+}
 
 const staleJust = [...justified.keys()].filter((name) => !buckets.publicFacing.includes(name));
 suite.check("no stale public-facing justifications (each still exists and is still public-facing)", staleJust.length === 0, staleJust.join(", ") || "none stale");
