@@ -152,5 +152,13 @@ await actAs(c, { role: "owner" });
 e = await expectError(o, "insert into public.audit_log (action,target_type,target_id,details) values ('google.rotation_failed','user',$1,'{\"reason\":\"free text\"}')", [IDS.A]);
 suite.check("free text in that audit action is rejected", (e ?? "").includes("audit_details_rejected"), e ?? "ALLOWED");
 
+// definer gateway path: a refunded order cannot be flipped back to paid by a late callback
+{
+  const r = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, source, review_status, total, payment_status) values ($1,'عميل','01011111111','storefront','accepted',100,'refunded') returning id, public_id", [IDS.A])).rows[0];
+  const out = (await o.query("select public.record_gateway_payment($1,'paymob',left($2,32),'tx-ref',10000,true,'777','int1','EGP') r", [IDS.A, r.public_id])).rows[0].r;
+  const st = (await o.query("select payment_status from public.orders where id=$1", [r.id])).rows[0].payment_status;
+  suite.check("gateway callback on a refunded order: held (already_paid), stays refunded", out === "already_paid" && st === "refunded", JSON.stringify({ out, st }));
+}
+
 await stopServer(info);
 suite.finish();
