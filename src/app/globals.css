@@ -502,4 +502,5 @@ html.dark .feedback-launcher,
 html.dark .feedback-send { background-color: #fbbf24; color: #0f1c24; }
 html.dark .feedback-send:hover { background-color: #f59e0b; }
 html.dark .feedback-send .lucide,
-html.dark .feedback-launcher .lucide { color: #0f1c24; }
+html.dark .feedback-launcher .lucide,
+html.dark .bg-amber-400 .text-\[\#0f1c24\] { color: #0f1c24; }

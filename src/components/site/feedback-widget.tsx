@@ -84,7 +84,7 @@ export function FeedbackWidget() {
               <div className="flex-1 overflow-y-auto p-4">
                 <div className="mb-2 flex items-center gap-2">
                   <span className="grid h-7 w-7 place-items-center rounded-xl bg-amber-400">
-                    <Lightbulb className="h-4 w-4" style={{ color: "#0f1c24" }} aria-hidden />
+                    <Lightbulb className="h-4 w-4 text-[#0f1c24]" aria-hidden />
                   </span>
                   <span className="text-[11px] font-bold text-[#566770]">فريق دعم Orderly</span>
                 </div>
