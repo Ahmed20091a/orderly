@@ -27,9 +27,6 @@ export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   if (!intent || !code) return back("/login?google=expired");
   const page = pageFor(intent.type, intent.mode);
-  // The intent nonce is single-use server-side: consume it before anything else, atomically.
-  const used = await serviceRpc("google_use_nonce", { p_nonce: intent.n });
-  if (used.error || used.data !== true) return back(`${page}?google=expired`, true);
   const limited = await enforceClientLimit("google-callback", 30, 15 * 60 * 1000);
   if (!limited.ok) return back(`${page}?google=busy`);
 
@@ -37,6 +34,14 @@ export async function GET(req: NextRequest) {
   const exchanged = await supabase.auth.exchangeCodeForSession(code);
   if (exchanged.error || !exchanged.data.user) return back(`${page}?google=failed`, true);
   const user = exchanged.data.user;
+  // The intent nonce is single-use and bound to the account that completed the flow: it is
+  // consumed after the exchange and stamped with this user, so one intent cannot be replayed by
+  // a second account.
+  const used = await serviceRpc("google_use_nonce", { p_nonce: intent.n, p_user: user.id });
+  if (used.error || used.data !== true) {
+    await supabase.auth.signOut();
+    return back(`${page}?google=expired`, true);
+  }
   const identity = (user.identities ?? []).find((i) => i.provider === "google");
   const refuse = async (reason: string) => {
     await supabase.auth.signOut();
