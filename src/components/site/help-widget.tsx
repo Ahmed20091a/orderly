@@ -602,36 +602,23 @@ export function HelpWidget() {
     }
   }
 
-  const waChip = waLink ? (
-    <a
-      href={waLink}
-      target="_blank"
-      rel="noopener noreferrer"
-      title="بيفتح واتساب في صفحة جديدة بره الموقع"
-      className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-semibold text-ink transition hover:bg-slate-50"
-    >
-      <MessageCircle className="h-3.5 w-3.5" />
-      كلّمنا على واتساب (بيفتح واتساب)
-    </a>
-  ) : null;
-
   function optionsRow(ids: string[]) {
     const nodes = ids.map((id) => NODE_INDEX[id]).filter((n): n is TreeNode => Boolean(n));
-    if (nodes.length === 0 && !waChip) return null;
+    if (nodes.length === 0) return null;
+    // Options stack strictly one per row, aligned in a single column.
     return (
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-col items-stretch gap-1.5">
         {nodes.map((n) => (
           <button
             key={n.id}
             type="button"
             onClick={() => tapNode(n)}
             disabled={typing}
-            className="rounded-full border border-brand-300 bg-brand-50 px-3 py-1.5 text-[12px] font-semibold text-brand-700 transition hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-full border border-brand-300 bg-brand-50 px-3 py-1.5 text-center text-[12px] font-semibold text-brand-700 transition hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {n.label}
           </button>
         ))}
-        {waChip}
       </div>
     );
   }
@@ -727,7 +714,7 @@ export function HelpWidget() {
                       );
                     })
                 )}
-                {/* New conversation, like WhatsApp's green plus */}
+                {/* New conversation, like WhatsApp's green plus — WhatsApp shortcut at the opposite corner */}
                 <button
                   type="button"
                   onClick={startNew}
@@ -737,6 +724,20 @@ export function HelpWidget() {
                 >
                   <Plus className="h-6 w-6" />
                 </button>
+                {waLink && (
+                  <a
+                    href={waLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="كلّمنا على واتساب (بيفتح واتساب)"
+                    title="كلّمنا على واتساب (بيفتح واتساب)"
+                    className="absolute bottom-4 right-4 grid h-12 w-12 place-items-center rounded-full border border-slate-200 bg-white text-[#157f3c] shadow-lift transition hover:scale-[1.05] hover:bg-slate-50"
+                  >
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6" aria-hidden>
+                      <path d="M12.04 2a9.9 9.9 0 0 0-8.4 15.2L2 22l4.9-1.6A9.9 9.9 0 1 0 12.04 2Zm0 1.8a8.1 8.1 0 1 1-4.1 15.1l-.3-.2-2.9 1 1-2.9-.2-.3a8.1 8.1 0 0 1 6.5-12.7Zm-3 3.7c-.2 0-.5 0-.7.3-.2.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.8 4.4 3.9 2.2.9 2.6.7 3.1.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3l-2-1c-.3-.1-.5-.2-.7.1l-1 1.2c-.2.2-.4.3-.7.1a8.6 8.6 0 0 1-2.6-1.6 9.7 9.7 0 0 1-1.8-2.2c-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.9-2.1c-.2-.5-.4-.5-.7-.5h-.6Z"/>
+                    </svg>
+                  </a>
+                )}
               </div>
             ) : (
               <>
