@@ -1,0 +1,133 @@
+/** AAL1 matrix: with the authenticator switch on, every admin surface refuses an aal1 session.
+ *
+ * The switch (admin_security.require_totp) only bites for an admin who has a verified authenticator, so this
+ * suite enrols one, turns the switch on, and walks the whole admin surface read from the database itself:
+ *   - the aal2-gated set must be exactly the set this suite exercises (a new admin RPC without the gate fails),
+ *   - an aal1 session is refused with mfa_required even when its emailed code was verified,
+ *   - an aal2 session gets through, so the gate is what refused aal1,
+ *   - a second admin with no authenticator keeps working (the switch cannot lock out an unenrolled admin).
+ */
+import { startServer, stopServer, freshDb, connect, actAs, expectError, createSuite, IDS } from "./lib/pg-harness.mjs";
+import { seed } from "./lib/seed.mjs";
+
+const suite = createSuite("aal1-matrix");
+const info = await startServer();
+const db = await freshDb();
+const o = db.owner;
+await seed(o);
+const c = await connect(db.url);
+
+const S_ADMIN = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaa1";
+const S_ADMIN2 = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaa2";
+const ADMIN2 = "cccccccc-3333-4333-8333-cccccccccccc";
+await o.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, 'admin2@shop.test', '{\"store_name\":\"إدارة ٢\"}')", [ADMIN2]);
+await o.query("insert into public.admins (user_id, note) values ($1, 'second')", [ADMIN2]);
+
+const newTicket = async () =>
+  (await o.query("insert into public.help_tickets (claim_secret, name, phone, topic) values ('s', 'أحمد', '01000000000', 'سؤال') returning id")).rows[0].id;
+
+/** One entry per admin RPC; the delete gets its own ticket so the other calls still find theirs. */
+const CALLS = (ticket, tag) => ({
+  admin_audit_log: ["select public.admin_audit_log(10)", []],
+  admin_drop_push_subscription: ["select public.admin_drop_push_subscription($1)", [`https://fcm.googleapis.com/${tag}`]],
+  admin_get_settings: ["select public.admin_get_settings()", []],
+  admin_list_sellers: ["select public.admin_list_sellers()", []],
+  admin_save_push_subscription: ["select public.admin_save_push_subscription($1,$2,$3)", [`https://fcm.googleapis.com/${tag}`, "B".repeat(40), "a".repeat(12)]],
+  admin_set_seller_status: ["select public.admin_set_seller_status($1, 'suspended')", [IDS.B]],
+  admin_stats: ["select public.admin_stats()", []],
+  admin_update_settings: ["select public.admin_update_settings($1::jsonb)", [JSON.stringify({ freePlanMonthlyOrders: 51 })]],
+  help_admin_delete: ["select public.help_admin_delete($1)", [ticket.delete]],
+  help_admin_mark_read: ["select public.help_admin_mark_read($1)", [ticket.keep]],
+  help_admin_note: ["select public.help_admin_note($1, 'ملاحظة')", [ticket.keep]],
+  help_admin_reply: ["select public.help_admin_reply($1, 'رد', null, 'admin')", [ticket.keep]],
+  help_admin_set_status: ["select public.help_admin_set_status($1, 'answered')", [ticket.keep]],
+  help_list_tickets: ["select public.help_list_tickets(10)", []],
+});
+const tickets = async () => ({ keep: await newTicket(), delete: await newTicket() });
+
+// ---- the surface, read from the database rather than hardcoded
+const fns = (await o.query(`select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')`)).rows;
+const names = [...new Set(fns.map((f) => f.proname))].sort();
+const gated = [...new Set(fns.filter((f) => /assert_admin_aal2\(\)/.test(f.prosrc)).map((f) => f.proname))].sort();
+const SIGNIN_PROBES = ["admin_access", "admin_email_verified", "admin_issue_email_code", "admin_totp_required", "admin_verify_email_code"];
+const adminSurface = names.filter((n) => /^(admin_|help_admin_|help_list_tickets)/.test(n));
+const ungated = adminSurface.filter((n) => !gated.includes(n) && !SIGNIN_PROBES.includes(n));
+suite.check("every admin RPC except the sign-in probes runs the aal2 assertion", ungated.length === 0, ungated.join());
+const walked = Object.keys(CALLS({ keep: "x", delete: "y" }, "t")).sort();
+suite.check("the aal2-gated set is exactly the surface this suite walks", gated.join() === walked.join(), `gated=${gated.join()} walked=${walked.join()}`);
+
+// ---- the switch is off by default, and only the owner can flip it
+suite.check("the authenticator switch ships off", (await o.query("select require_totp from public.admin_security")).rows[0].require_totp === false);
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
+let e = await expectError(c, "update public.admin_security set require_totp = true");
+suite.check("a signed-in admin cannot flip the switch through the API", /permission denied/.test(e ?? ""), e ?? "");
+
+const verifyEmailCode = (userId, sid, ch) =>
+  o.query(
+    "insert into public.admin_email_codes (user_id, session_id, code_hash, expires_at, verified_at) values ($1,$2,$3, now() + interval '10 minutes', now()) on conflict (user_id, session_id) do update set verified_at = now(), expires_at = now() + interval '10 minutes'",
+    [userId, sid, ch.repeat(64)],
+  );
+
+// ---- scenario 1: switch off, emailed code verified - the email path works today
+await verifyEmailCode(IDS.ADMIN, S_ADMIN, "a");
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
+let tk = await tickets();
+let blocked = [];
+for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s1"))) {
+  const err = await expectError(c, sql, params);
+  if (err) blocked.push(`${name}: ${err}`);
+}
+suite.check("switch off: an aal1 admin with a verified email code can use the admin surface", blocked.length === 0, blocked.join(" | "));
+
+// ---- scenario 2: switch on + verified authenticator - aal1 is refused everywhere
+await o.query("insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values ($1, 'auth', 'totp', 'verified')", [IDS.ADMIN]);
+await o.query("update public.admin_security set require_totp = true");
+await o.query("update public.sellers set status = 'active' where id = $1", [IDS.B]);
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
+suite.check("with a verified authenticator the switch reports required", (await c.query("select public.admin_totp_required() r")).rows[0].r === true);
+await verifyEmailCode(IDS.ADMIN, S_ADMIN, "a"); // a fresh emailed code for this session
+const auditBefore = Number((await o.query("select count(*) n from public.audit_log")).rows[0].n);
+tk = await tickets();
+let leaked = [];
+for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s2"))) {
+  const err = await expectError(c, sql, params);
+  if (!(err ?? "").includes("mfa_required")) leaked.push(`${name}: ${err ?? "allowed"}`);
+}
+suite.check("switch on: an aal1 admin is refused with mfa_required on every admin RPC, emailed code or not", leaked.length === 0, leaked.join(" | "));
+suite.check("the refused calls changed nothing", (await o.query("select status from public.sellers where id=$1", [IDS.B])).rows[0].status === "active");
+suite.check("the refused calls wrote no audit row", Number((await o.query("select count(*) n from public.audit_log")).rows[0].n) === auditBefore);
+
+// ---- scenario 3: aal2 gets through, so the gate is what refused aal1
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
+tk = await tickets();
+let stillBlocked = [];
+for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s3"))) {
+  const err = await expectError(c, sql, params);
+  if ((err ?? "").includes("mfa_required")) stillBlocked.push(`${name}: ${err}`);
+}
+suite.check("switch on: an aal2 admin passes every admin RPC", stillBlocked.length === 0, stillBlocked.join(" | "));
+suite.check("the aal2 call did change seller B", (await o.query("select status from public.sellers where id=$1", [IDS.B])).rows[0].status === "suspended");
+
+// ---- scenario 4: an admin with no authenticator is not locked out
+await verifyEmailCode(ADMIN2, S_ADMIN2, "b");
+await actAs(c, { role: "authenticated", sub: ADMIN2, aal: "aal1", session: S_ADMIN2 });
+tk = await tickets();
+let lockedOut = [];
+for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s4"))) {
+  const err = await expectError(c, sql, params);
+  if (err) lockedOut.push(`${name}: ${err}`);
+}
+suite.check("switch on: a second admin without an authenticator still works with the emailed code", lockedOut.length === 0, lockedOut.join(" | "));
+
+// ---- break-glass: clearing the switch restores the emailed-code path in one statement
+await o.query("update public.admin_security set require_totp = false");
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
+await verifyEmailCode(IDS.ADMIN, S_ADMIN, "a");
+e = await expectError(c, "select public.help_list_tickets(5)");
+suite.check("break-glass: clearing require_totp lets the aal1 admin back in", e === null, e ?? "");
+
+await c.end();
+await o.end();
+await stopServer();
+suite.finish({ database: info.version });
