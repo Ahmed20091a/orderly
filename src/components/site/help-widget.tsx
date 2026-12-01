@@ -241,8 +241,7 @@ export function HelpWidget() {
     if (typingTimer.current) clearTimeout(typingTimer.current);
   }, []);
 
-  const onAuthPage = /^\/(login|register|forgot|reset|auth|account\/(login|register))/.test(pathname);
-  if (IS_DEMO || (onAuthPage && !open) || pathname.startsWith("/admin") || pathname.startsWith("/s/") || pathname.startsWith("/track/")) {
+  if (IS_DEMO || pathname.startsWith("/admin") || pathname.startsWith("/s/") || pathname.startsWith("/track/")) {
     return null;
   }
 

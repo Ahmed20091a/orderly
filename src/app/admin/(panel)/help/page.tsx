@@ -40,6 +40,7 @@ export default function AdminHelpPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [tab, setTab] = useState<"waiting" | "done">("waiting");
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
   const [label, setLabel] = useState("");
@@ -95,7 +96,11 @@ export default function AdminHelpPage() {
   }
 
   const term = search.trim().toLowerCase();
+  const inTab = (t: HelpTicketSummary) => (tab === "waiting" ? t.status === "waiting_support" : t.status !== "waiting_support");
+  const waitingCount = tickets.filter((t) => t.status === "waiting_support").length;
+  const doneCount = tickets.length - waitingCount;
   const visibleTickets = tickets.filter((t) => {
+    if (!inTab(t)) return false;
     if (unreadOnly && t.unread === 0) return false;
     if (!term) return true;
     return (
@@ -188,6 +193,23 @@ export default function AdminHelpPage() {
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
           {/* Ticket list */}
           <div className={cn("space-y-2", selected && "hidden lg:block")}>
+            <div role="tablist" aria-label="حالة الرد" className="grid h-11 grid-cols-2 rounded-xl border border-slate-300 bg-white p-1">
+              {(["waiting", "done"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === k}
+                  onClick={() => setTab(k)}
+                  className={cn(
+                    "rounded-lg text-[12.5px] font-bold transition",
+                    tab === k ? "bg-brand-600 text-white" : "text-ink-mute hover:text-ink",
+                  )}
+                >
+                  {k === "waiting" ? `مستني الرد (${waitingCount})` : `تم الرد (${doneCount})`}
+                </button>
+              ))}
+            </div>
             <div className="flex gap-2">
               <div className="flex-1">
                 <Input
@@ -211,7 +233,7 @@ export default function AdminHelpPage() {
             </div>
             {visibleTickets.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-300 py-8 text-center text-[13px] text-ink-mute">
-                {unreadOnly || term ? "مفيش نتايج مطابقة" : "مفيش تذاكر"}
+                {unreadOnly || term ? "مفيش نتايج مطابقة" : tab === "waiting" ? "مفيش تذاكر مستنية الرد" : "مفيش تذاكر اترد عليها"}
               </p>
             ) : (
               visibleTickets.map((t) => {
