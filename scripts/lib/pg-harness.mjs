@@ -64,6 +64,7 @@ const AUTH_STUBS = `
   create table if not exists auth.users (
     id uuid primary key,
     email text,
+    encrypted_password text default '',
     email_confirmed_at timestamptz,
     raw_user_meta_data jsonb default '{}'::jsonb,
     raw_app_meta_data jsonb default '{}'::jsonb,
