@@ -189,6 +189,7 @@ export default function OffersPage() {
                     checked={on}
                     onChange={(e) => {
                       if (!e.target.checked && config.payOptions.filter((o) => o !== opt.key).length === 0) {
+                        e.currentTarget.checked = true;
                         toast.push("لازم طريقة دفع واحدة على الأقل تفضل شغالة", "error");
                         return;
                       }
