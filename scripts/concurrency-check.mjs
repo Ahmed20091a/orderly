@@ -159,7 +159,7 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   const db = await freshDb();
   await seed(db.owner);
   const ins = await db.owner.query(
-    "insert into public.orders (seller_id, customer_name, customer_phone, total, source) values ($1,'عميل','01011111111',100,'storefront') returning id, public_id",
+    "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
     [IDS.A]);
   const pub = ins.rows[0].public_id;
   const cents = 10000;

@@ -11,6 +11,7 @@ const KIND: Record<PaymentException["outcome"], string> = {
   amount_mismatch: "المبلغ المدفوع مختلف عن إجمالي الطلب",
   order_closed: "دفع وصل لطلب مرفوض أو ملغي",
   order_mismatch: "الدفع بيشير لطلب Paymob مختلف",
+  currency_mismatch: "الدفع بعملة غير عملة المتجر",
 };
 const STATE: Record<string, string> = { open: "مفتوح", refund_requested: "اتطلب استرداد", refunded: "اتسترد", kept: "اتقبل" };
 const egp = (c: number) => (c / 100).toFixed(2);

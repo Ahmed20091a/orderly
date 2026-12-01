@@ -177,7 +177,7 @@ const gid = await pend(300);
 const ref = (await o.query("select left(public_id,32) r, total from public.orders where id=$1", [gid])).rows[0];
 const cents = Math.round(Number(ref.total) * 100);
 await asSvc();
-const rec = (txn, amt, ok, gw = "paymob", pref = ref.r, seller = IDS.A) => q1("select public.record_gateway_payment($1,$2,$3,$4,$5,$6) r", [seller, gw, pref, txn, amt, ok]).then((x) => x.r);
+const rec = async (txn, amt, ok, gw = "paymob", pref = ref.r, seller = IDS.A) => { await o.query("update public.orders set paymob_order_id=$2 where left(public_id,32)=$1 and paymob_order_id is null", [pref, 'TPO']); return q1("select public.record_gateway_payment($1,$2,$3,$4,$5,$6,'TPO') r", [seller, gw, pref, txn, amt, ok]).then((x) => x.r); };
 const pay = async () => (await o.query("select payment_status from public.orders where id=$1", [gid])).rows[0].payment_status;
 suite.check("failed result does not mark paid", (await rec("t-fail", cents, false)) === "failed" && (await pay()) === "unpaid");
 suite.check("wrong amount is recorded as a mismatch, not paid", (await rec("t-low", cents - 1, true)) === "amount_mismatch" && (await pay()) === "unpaid");
@@ -196,7 +196,7 @@ suite.check("the same second payment replayed is a duplicate, no new row", (awai
   const idm = await pend(302);
   const rm = (await o.query("select left(public_id,32) r, total from public.orders where id=$1", [idm])).rows[0];
   const cm = Math.round(Number(rm.total) * 100);
-  const recm = (txn, amt, po) => q1("select public.record_gateway_payment($1,'paymob',$2,$3,$4,true,$5,'1234') r", [IDS.A, rm.r, txn, amt, po]).then((x) => x.r);
+  const recm = async (txn, amt, po) => { await o.query("update public.orders set paymob_order_id=$2 where left(public_id,32)=$1 and paymob_order_id is null", [rm.r, po]); return q1("select public.record_gateway_payment($1,'paymob',$2,$3,$4,true,$5,'1234') r", [IDS.A, rm.r, txn, amt, po]).then((x) => x.r); };
   suite.check("a short payment stores the Paymob order id and is an open exception", (await recm("t-m1", cm - 5, "9001")) === "amount_mismatch" && (await o.query("select review_state, paymob_order_id, integration_id from public.order_payments where provider_txn='t-m1'")).rows[0].review_state === "open");
   suite.check("a later callback naming a different Paymob order is order_mismatch, never paid", (await recm("t-m2", cm, "9002")) === "order_mismatch" && (await o.query("select payment_status from public.orders where id=$1", [idm])).rows[0].payment_status === "unpaid");
   suite.check("the same Paymob order with the right amount still pays", (await recm("t-m3", cm, "9001")) === "paid");
@@ -219,7 +219,8 @@ suite.check("the same second payment replayed is a duplicate, no new row", (awai
   const id2 = await pend(301);
   const r2 = (await o.query("select left(public_id,32) r, total from public.orders where id=$1", [id2])).rows[0];
   const ks = await Promise.all(Array.from({ length: 8 }, async () => { const k = await connect(db.url); await actAs(k, { role: "service_role" }); return k; }));
-  const res = await Promise.all(ks.map((k) => k.query("select public.record_gateway_payment($1,'paymob',$2,'t-race',$3,true) r", [IDS.A, r2.r, Math.round(Number(r2.total) * 100)]).then((x) => x.rows[0].r, (x) => "err:" + x.message)));
+  await o.query("update public.orders set paymob_order_id='TPO' where left(public_id,32)=$1", [r2.r]);
+  const res = await Promise.all(ks.map((k) => k.query("select public.record_gateway_payment($1,'paymob',$2,'t-race',$3,true,'TPO') r", [IDS.A, r2.r, Math.round(Number(r2.total) * 100)]).then((x) => x.rows[0].r, (x) => "err:" + x.message)));
   await Promise.all(ks.map((k) => k.end()));
   const rows = Number((await o.query("select count(*) n from public.order_payments where provider_txn='t-race'")).rows[0].n);
   suite.check("8 concurrent identical webhooks: one 'paid', seven 'duplicate', one row stored", res.filter((r) => r === "paid").length === 1 && res.filter((r) => r === "duplicate").length === 7 && rows === 1, res.join(","));

@@ -9,7 +9,7 @@ import type { Result } from "@/lib/types";
 
 export interface PaymentException {
   id: string;
-  outcome: "amount_mismatch" | "duplicate_paid" | "order_closed" | "order_mismatch";
+  outcome: "amount_mismatch" | "duplicate_paid" | "order_closed" | "order_mismatch" | "currency_mismatch";
   state: "open" | "refund_requested" | "refunded" | "kept" | null;
   amount_cents: number;
   expected_cents: number;

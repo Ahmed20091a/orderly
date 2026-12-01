@@ -129,7 +129,7 @@ const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
   const cents = Math.round(Number(row.total) * 100);
   await o.query("select set_config('orderly.review','on',false), set_config('orderly.anonymize','on',false)");
   await o.query("update public.orders set review_status='rejected' where id=$1", [row.id]);
-  const rec = (t) => c.query("select public.record_gateway_payment($1,'paymob',$2,$3,$4,true) r", [IDS.A, row.r, t, cents]).then((x) => x.rows[0].r);
+  const rec = async (t) => { await o.query("update public.orders set paymob_order_id=$2 where left(public_id,32)=$1 and paymob_order_id is null", [row.r, 'TPO']); return c.query("select public.record_gateway_payment($1,'paymob',$2,$3,$4,true,'TPO') r", [IDS.A, row.r, t, cents]).then((x) => x.rows[0].r); };
   suite.check("a correct payment for a rejected order is recorded as order_closed, not paid", (await rec("t-closed-1")) === "order_closed" && (await o.query("select payment_status from public.orders where id=$1", [row.id])).rows[0].payment_status === "unpaid");
   suite.check("the closed-order payment is kept as a row for a refund", (await n("select count(*) n from public.order_payments where provider_txn='t-closed-1' and outcome='order_closed'")) === 1);
   suite.check("replaying it is a duplicate", (await rec("t-closed-1")) === "duplicate");
@@ -161,7 +161,7 @@ const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
   const pubB = (await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null::uuid,$3::jsonb,null) p", [custB, linesB, prB])).rows[0].p;
   const rowB = (await o.query("select id, total, public_id, left(public_id,32) r from public.orders where public_id=$1", [pubB])).rows[0];
   const centsB = Math.round(Number(rowB.total) * 100);
-  const recB = (t, po) => c.query("select public.record_gateway_payment($1,'paymob',$2,$3,$4,true,$5,null) r", [IDS.A, rowB.r, t, centsB, po]).then((x) => x.rows[0].r);
+  const recB = async (t, po) => { await o.query("update public.orders set paymob_order_id=$2 where left(public_id,32)=$1 and paymob_order_id is null", [rowB.r, po]); return c.query("select public.record_gateway_payment($1,'paymob',$2,$3,$4,true,$5,null) r", [IDS.A, rowB.r, t, centsB, po]).then((x) => x.rows[0].r); };
   suite.check("a malformed intention reference is refused", (await c.query("select public.record_gateway_intention('nope','123') r")).rows[0].r === false);
   suite.check("the intention's Paymob order id is stored on the order", (await c.query("select public.record_gateway_intention($1,'po-100') r", [rowB.public_id])).rows[0].r === true);
   suite.check("a callback for a Paymob order never bound is an order_mismatch", (await recB("t-bind-1", "po-999")) === "order_mismatch");
@@ -195,7 +195,8 @@ const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
   await o.query("delete from public.order_payments where provider_txn='t-guard-1'");
   await o.query("update public.orders set payment_status='unpaid' where id=$1", [rowG.id]);
   await actAs(c, { role: "service_role" });
-  suite.check("the gateway path itself can still mark paid", (await c.query("select public.record_gateway_payment($1,'paymob',left($2,32),'t-guard-9',$3,true) r", [IDS.A, pubG, centsG])).rows[0].r === "paid");
+  await o.query("update public.orders set paymob_order_id='TPO' where public_id=$1", [pubG]);
+  suite.check("the gateway path itself can still mark paid", (await c.query("select public.record_gateway_payment($1,'paymob',left($2,32),'t-guard-9',$3,true,'TPO') r", [IDS.A, pubG, centsG])).rows[0].r === "paid");
 }
 
 // ---- pack 4 review round

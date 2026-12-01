@@ -63,7 +63,9 @@ export function readPaymobTransaction(obj: Record<string, unknown>, mode?: "test
   const amount = Number(obj.amount_cents);
   const txn = pick(obj, "id");
   const paymobOrderId = pick(obj, "order.id");
+  // is_live must be a real boolean: a callback without it is rejected, never treated as a match
+  if (typeof obj.is_live !== "boolean") return null;
   if (!/^[0-9a-f]{32}$/.test(ref) || !txn || !/^\d{1,20}$/.test(paymobOrderId) || !Number.isInteger(amount) || amount < 0) return null;
-  const clean = obj.success === true && obj.pending === false && obj.error_occured === false && obj.is_refunded !== true && obj.is_voided !== true && obj.is_auth !== true && obj.is_capture !== true && obj.currency === "EGP" && (typeof obj.is_live !== "boolean" || mode === undefined || obj.is_live === (mode === "live"));
+  const clean = obj.success === true && obj.pending === false && obj.error_occured === false && obj.is_refunded !== true && obj.is_voided !== true && obj.is_auth !== true && obj.is_capture !== true && obj.currency === "EGP" && (mode === undefined || obj.is_live === (mode === "live"));
   return { success: clean, refPrefix: ref, txn, amountCents: amount, integrationId: pick(obj, "integration_id"), paymobOrderId, currency: pick(obj, "currency") };
 }

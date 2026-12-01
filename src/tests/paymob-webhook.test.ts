@@ -21,6 +21,7 @@ const tx = {
   pending: false,
   source_data: { pan: "2346", sub_type: "MasterCard", type: "card" },
   success: true,
+  is_live: false,
 };
 const secret = "ABCDEF0123456789ABCDEF0123456789";
 
@@ -65,6 +66,10 @@ describe("paymob callback mapping", () => {
   });
   it("auth-only, capture-step and wrong-mode callbacks are not payments", () => {
     for (const bad of [{ is_auth: true }, { is_capture: true }]) expect(readPaymobTransaction({ ...tx, ...bad })!.success).toBe(false);
+    const noLive: Record<string, unknown> = { ...tx };
+    delete noLive.is_live;
+    expect(readPaymobTransaction(noLive, "test")).toBeNull();
+    expect(readPaymobTransaction({ ...tx, is_live: "false" }, "test")).toBeNull();
     expect(readPaymobTransaction({ ...tx, is_live: true }, "test")!.success).toBe(false);
     expect(readPaymobTransaction({ ...tx, is_live: false }, "test")!.success).toBe(true);
     expect(readPaymobTransaction({ ...tx, is_live: false }, "live")!.success).toBe(false);

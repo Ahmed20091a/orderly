@@ -60,7 +60,7 @@ const d = (await c.query("select public.prepare_gateway_checkout($1, 'paymob') d
 suite.check("amount comes from the order total (2 x 150 + 40 - 30 = 310)", d.amount_cents === 31000, JSON.stringify(d.amount_cents));
 
 const ref = pub.slice(0, 32);
-const rec = async (txn, cents, ok = true, seller = IDS.A, r = ref) => (await c.query("select public.record_gateway_payment($1,'paymob',$2,$3,$4,$5) r", [seller, r, txn, cents, ok])).rows[0].r;
+const rec = async (txn, cents, ok = true, seller = IDS.A, r = ref) => { await o.query("update public.orders set paymob_order_id=$2 where left(public_id,32)=$1 and paymob_order_id is null", [r, 'TPO']); return (await c.query("select public.record_gateway_payment($1,'paymob',$2,$3,$4,$5,'TPO') r", [seller, r, txn, cents, ok])).rows[0].r; };
 suite.check("wrong amount does not mark the order paid", (await rec("t1", 100)) === "amount_mismatch");
 await as("owner");
 suite.check("order still unpaid after mismatch", (await o.query("select payment_status s from public.orders where public_id=$1", [pub])).rows[0].s === "unpaid");

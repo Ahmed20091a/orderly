@@ -114,7 +114,7 @@ await actAs(c, { role: "owner" });
 await actAs(c, { role: "owner" });
 const cur = async (sellerCur, payCur, tag) => {
   await o.query("update public.sellers set currency=$2 where id=$1", [IDS.A, sellerCur]);
-  const id = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, source, review_status, total) values ($1,'عميل','01011111111','storefront','accepted',100) returning id, public_id", [IDS.A])).rows[0];
+  const id = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, source, review_status, total, paymob_order_id) values ($1,'عميل','01011111111','storefront','accepted',100,'555') returning id, public_id", [IDS.A])).rows[0];
   const r = (await o.query("select public.record_gateway_payment($1,'paymob',left($2,32),$3,10000,true,'555','int1',$4) r", [IDS.A, id.public_id, "tx-" + tag, payCur])).rows[0].r;
   return { r, status: (await o.query("select payment_status from public.orders where id=$1", [id.id])).rows[0].payment_status };
 };
@@ -154,7 +154,7 @@ suite.check("free text in that audit action is rejected", (e ?? "").includes("au
 
 // definer gateway path: a refunded order cannot be flipped back to paid by a late callback
 {
-  const r = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, source, review_status, total, payment_status) values ($1,'عميل','01011111111','storefront','accepted',100,'refunded') returning id, public_id", [IDS.A])).rows[0];
+  const r = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, source, review_status, total, payment_status, paymob_order_id) values ($1,'عميل','01011111111','storefront','accepted',100,'refunded','777') returning id, public_id", [IDS.A])).rows[0];
   const out = (await o.query("select public.record_gateway_payment($1,'paymob',left($2,32),'tx-ref',10000,true,'777','int1','EGP') r", [IDS.A, r.public_id])).rows[0].r;
   const st = (await o.query("select payment_status from public.orders where id=$1", [r.id])).rows[0].payment_status;
   suite.check("gateway callback on a refunded order: held (already_paid), stays refunded", out === "already_paid" && st === "refunded", JSON.stringify({ out, st }));
@@ -186,6 +186,47 @@ suite.check("free text in that audit action is rejected", (e ?? "").includes("au
       suite.check(`${role}: ${q.slice(7, 40)} not executable`, (err ?? "").includes("permission denied"), err ?? "ALLOWED");
     }
   }
+  await actAs(c, M);
+}
+
+// round 7b: merchant inserts, and the Paymob order match is mandatory for a success
+{
+  await actAs(c, M);
+  let e = await expectError(c, "insert into public.orders (seller_id, customer_name, customer_phone, payment_status, total) values ($1,'xx','01011111111','paid',99999)", [IDS.A]);
+  suite.check("direct INSERT of a paid order refused", (e ?? "").includes("invalid_payment_transition"), e ?? "ALLOWED");
+  e = await expectError(c, "insert into public.orders (seller_id, customer_name, customer_phone, payment_status, total) values ($1,'xx','01011111111','refunded',5)", [IDS.A]);
+  suite.check("direct INSERT of a refunded order refused", (e ?? "").includes("invalid_payment_transition"), e ?? "ALLOWED");
+  const id = (await c.query("insert into public.orders (seller_id, customer_name, customer_phone, total) values ($1,'xx','01011111111',99999) returning id", [IDS.A])).rows[0].id;
+  const t = Number((await o.query("select total from public.orders where id=$1", [id])).rows[0].total);
+  suite.check("direct INSERT with a spoofed total is stored as 0", t === 0, String(t));
+  const mkO = (st) => c.query("select public.create_order($1::jsonb,$2::jsonb) id", [JSON.stringify({ customer_name: "xx", customer_phone: "01011111111", channel: "whatsapp", payment_method: "cash", payment_status: st, delivery_status: "pending", total: 99999 }), JSON.stringify([{ name: "x", quantity: 2, price: 5 }])]);
+  for (const st of ["unpaid", "partial", "paid"]) {
+    const r = (await mkO(st)).rows[0].id;
+    const row = (await o.query("select payment_status, total from public.orders where id=$1", [r])).rows[0];
+    suite.check(`create_order ${st}: status kept, total from lines`, row.payment_status === st && Number(row.total) === 10, JSON.stringify(row));
+  }
+  e = await expectError(c, "select public.create_order($1::jsonb,$2::jsonb)", [JSON.stringify({ customer_name: "xx", customer_phone: "01011111111", channel: "whatsapp", payment_method: "cash", payment_status: "refunded", delivery_status: "pending" }), JSON.stringify([{ name: "x", quantity: 1, price: 5 }])]);
+  suite.check("create_order refunded refused", (e ?? "").includes("invalid_payment_transition"), e ?? "ALLOWED");
+
+  const sf = async (intent) => (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, source, review_status, total, paymob_order_id) values ($1,'عميل','01011111111','storefront','accepted',100,$2) returning public_id", [IDS.A, intent])).rows[0].public_id;
+  const pay = async (pid, ord, txn) => (await o.query("select public.record_gateway_payment($1,'paymob',left($2,32),$3,10000,true,$4,'int1','EGP') r", [IDS.A, pid, txn, ord])).rows[0].r;
+  suite.check("success without a Paymob order id: order_mismatch", (await pay(await sf("500"), null, "m1")) === "order_mismatch");
+  suite.check("success on an order with no recorded intention: order_mismatch", (await pay(await sf(null), "500", "m2")) === "order_mismatch");
+  suite.check("success for another intention: order_mismatch", (await pay(await sf("500"), "501", "m3")) === "order_mismatch");
+  suite.check("success for the recorded intention: paid", (await pay(await sf("500"), "500", "m4")) === "paid");
+}
+
+// round 8: a currency_mismatch row is reviewable by the admin like the other held-money outcomes
+{
+  const sid = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, source, review_status, total, paymob_order_id) values ($1,'عميل','01011111111','storefront','accepted',100,'cm1') returning id, public_id", [IDS.A])).rows[0];
+  await o.query("update public.sellers set currency='EGP' where id=$1", [IDS.A]);
+  const out = (await o.query("select public.record_gateway_payment($1,'paymob',left($2,32),'t-cm','10000'::bigint,true,'cm1','i','USD') r", [IDS.A, sid.public_id])).rows[0].r;
+  const pid = (await o.query("select id from public.order_payments where provider_txn='t-cm'")).rows[0].id;
+  await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaa11" });
+  const e = await expectError(c, "select public.admin_review_payment_exception($1,'refund_requested')", [pid]);
+  const st = (await o.query("select review_state from public.order_payments where id=$1", [pid])).rows[0].review_state;
+  const listed = (await c.query("select public.admin_payment_exceptions() r")).rows[0].r.some((x) => x.id === pid);
+  suite.check("currency_mismatch: recorded, listed and reviewable", out === "currency_mismatch" && e === null && st === "refund_requested" && listed, JSON.stringify({ out, e, st, listed }));
   await actAs(c, M);
 }
 
