@@ -1,6 +1,6 @@
 # Decision: paid orders are locked for the merchant
 
-Decided by the owner on 2026-12-01. This is the permanent rule, not a temporary guard.
+Owner decision, confirmed by Ahmed through the main agent on 2026-12-01. This is the permanent rule, not a temporary guard.
 
 - Once an order is paid (or refunded), the merchant cannot reject it or otherwise play with it.
   `review_order` refuses `reject` with `paid_order_cannot_reject` (migration 0080).

@@ -30,7 +30,7 @@ begin
   end loop;
 end $$;
 
--- 2. A paid or refunded order cannot be rejected. Permanent owner decision 2026-12-01 (docs/paid-order-lock.md):
+-- 2. A paid or refunded order cannot be rejected. Permanent owner decision 2026-12-01 (confirmed via the main agent) (docs/paid-order-lock.md):
 --    post-payment handling is a separate merchant-decided refund/cancel step, planned and not yet built.
 create or replace function public.review_order(p_order_id uuid, p_decision text)
  returns uuid
