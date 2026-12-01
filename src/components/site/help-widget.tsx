@@ -635,7 +635,8 @@ export function HelpWidget() {
       setIntakeDraft(readVisitorId()?.phone ?? "");
       setPendingName(name);
       setAwaiting("phone");
-      botReply(intake ? `تشرفنا يا ${name}! رقم تليفونك المسجل على الموقع؟` : "تشرفنا! ورقم تليفونك؟ عشان نقدر نرد عليك لو المحادثة اتقفلت.", undefined, INTAKE_TYPING_MS);
+      const firstName = name.split(/\s+/)[0].slice(0, 30);
+      botReply(intake ? `تشرفنا يا ${firstName}! رقم تليفونك المسجل على الموقع؟` : "تشرفنا! ورقم تليفونك؟ عشان نقدر نرد عليك لو المحادثة اتقفلت.", undefined, INTAKE_TYPING_MS);
       return;
     }
     if (awaiting === "phone") {
@@ -656,7 +657,7 @@ export function HelpWidget() {
         if (pending.length > 0) {
           void createTicket(name, phone, pending[pending.length - 1]);
         } else {
-          welcomeWithOptions(`تمام يا ${name}! ${GREETING}`, INTAKE_TYPING_MS);
+          welcomeWithOptions(`تمام يا ${name.split(/\s+/)[0].slice(0, 30)}! ${GREETING}`, INTAKE_TYPING_MS);
         }
         return;
       }
