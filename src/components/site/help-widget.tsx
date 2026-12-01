@@ -287,6 +287,8 @@ export function HelpWidget() {
   }
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const optionsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [intakeShown, setIntakeShown] = useState(false);
+  const intakeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     // Visitor-side privacy: after more than 5 minutes away from the site, the visitor's
@@ -519,7 +521,21 @@ export function HelpWidget() {
   useEffect(() => {
     const box = scrollRef.current;
     if (box) box.scrollTop = box.scrollHeight;
-  }, [messages.length, typing, open, view, awaiting]);
+  }, [messages.length, typing, open, view, awaiting, intakeShown]);
+
+  // The intake field appears only after the bot's question bubble is on screen (a short beat
+  // later), never before it. While the bot is typing, the field stays hidden.
+  useEffect(() => {
+    if (!awaiting || typing) {
+      setIntakeShown(false);
+      return;
+    }
+    if (intakeTimer.current) clearTimeout(intakeTimer.current);
+    intakeTimer.current = setTimeout(() => setIntakeShown(true), 450);
+    return () => {
+      if (intakeTimer.current) clearTimeout(intakeTimer.current);
+    };
+  }, [awaiting, typing]);
 
   useEffect(() => () => {
     if (typingTimer.current) clearTimeout(typingTimer.current);
@@ -1091,7 +1107,7 @@ export function HelpWidget() {
                   {/* Intake asks its questions inside the thread: the field lives in the
                       conversation itself, with its confirm button right under it. The bottom
                       composer stays out of it entirely while a question is open. */}
-                  {(awaiting === "name" || awaiting === "phone") && !closed && (
+                  {(awaiting === "name" || awaiting === "phone") && !closed && intakeShown && (
                     <form
                       className="flex justify-end"
                       onSubmit={(e) => {
