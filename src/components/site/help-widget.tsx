@@ -1072,6 +1072,9 @@ export function HelpWidget() {
                     ) : (
                     <div className={cn("flex", m.kind === "user" ? "justify-start" : "justify-end")}>
                       <div className="max-w-[85%] space-y-1.5">
+                        {m.kind === "support" && (
+                          <p className="px-1 text-[11px] font-semibold text-slate-400">{m.label ?? "فريق الدعم"}</p>
+                        )}
                         <div
                           className={cn(
                             "rounded-2xl px-3.5 py-2.5 text-[13px] leading-6",
@@ -1086,9 +1089,6 @@ export function HelpWidget() {
                               <Bot className="h-3.5 w-3.5" />
 رد آلي
                             </p>
-                          )}
-                          {m.kind === "support" && (
-                            <p className="mb-0.5 text-[11px] font-bold text-brand-700">{m.label ?? "فريق الدعم"}</p>
                           )}
                           <p className="whitespace-pre-wrap">{m.body}</p>
                           <p className={cn("mt-1 text-[10.5px]", m.kind === "user" ? "text-white/70" : "text-ink-mute")}>
