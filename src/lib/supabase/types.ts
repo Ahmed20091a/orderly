@@ -288,6 +288,10 @@ export interface Database {
       remove_platform_connection: { Args: { p_platform: string }; Returns: undefined };
       set_google_rotation: { Args: { p_user: string; p_pending: boolean }; Returns: boolean };
       claim_google_rotation: { Args: { p_user: string }; Returns: boolean };
+      admin_save_push_subscription: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string }; Returns: undefined };
+      admin_drop_push_subscription: { Args: { p_endpoint: string }; Returns: undefined };
+      list_push_subscriptions: { Args: Record<string, never>; Returns: { endpoint: string; p256dh: string; auth: string }[] };
+      drop_push_subscription: { Args: { p_endpoint: string }; Returns: undefined };
       google_rotation_pending: { Args: { p_user: string }; Returns: boolean };
       list_pending_google_rotations: { Args: { p_older_than_minutes: number }; Returns: { user_id: string }[] };
       google_account_state: { Args: { p_user: string }; Returns: string };

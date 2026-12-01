@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { useApi } from "@/lib/api";
+import { PushToggle } from "@/components/admin/push-toggle";
 import { cn, formatDateTime } from "@/lib/utils";
 import type { HelpTicketStatus, HelpTicketSummary } from "@/lib/types";
 
@@ -168,6 +169,14 @@ export default function AdminHelpPage() {
 
   const unreadTotal = tickets.reduce((sum, t) => sum + t.unread, 0);
 
+  // Unread count in the tab title so the admin notices from another tab.
+  useEffect(() => {
+    document.title = unreadTotal > 0 ? `(${unreadTotal}) تذاكر الدعم` : "تذاكر الدعم";
+    return () => {
+      document.title = "تذاكر الدعم";
+    };
+  }, [unreadTotal]);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -177,9 +186,12 @@ export default function AdminHelpPage() {
             {unreadTotal > 0 ? `${unreadTotal} رسالة جديدة مستنية رد` : "مفيش رسائل جديدة"}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => load(false)} loading={busy && loading}>
-          تحديث
-        </Button>
+        <div className="flex items-center gap-2">
+          <PushToggle />
+          <Button variant="outline" size="sm" onClick={() => load(false)} loading={busy && loading}>
+            تحديث
+          </Button>
+        </div>
       </div>
 
       {loading ? (

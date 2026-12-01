@@ -1,6 +1,7 @@
 import { serviceRpc, supabaseServer } from "@/lib/supabase/server";
 import { cleanHelpBody, cleanHelpName, cleanHelpPhone, isHelpTopic } from "@/lib/help";
 import { notifyOwnerHelpTicket } from "@/lib/owner-notify";
+import { notifyAdmins } from "@/lib/push";
 import { json, limited, readBody, sameOrigin } from "../gateways/guard";
 
 export const runtime = "nodejs";
@@ -41,6 +42,9 @@ export async function POST(req: Request) {
 
   // Best effort: the ticket is saved either way. No name, phone or message text in any log line.
   await notifyOwnerHelpTicket(topic, message);
+
+  // Web push to admin devices: no PII beyond the visitor name in the payload.
+  await notifyAdmins("تذكرة دعم جديدة", `تذكرة جديدة من ${name}`);
 
   return json({ ok: true, id: ticket.ticket_id, claim: ticket.claim });
 }

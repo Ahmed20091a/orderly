@@ -170,3 +170,24 @@ export async function setHelpTicketStatusAction(ticketId: string, status: HelpTi
   if (error) return { ok: false, error: translateHelpError(error.message) };
   return { ok: true, data: null };
 }
+
+/** Saves this device's web-push subscription (admin + AAL2 enforced inside the database). */
+export async function savePushSubscriptionAction(input: { endpoint: string; p256dh: string; auth: string }): Promise<Result<null>> {
+  const ctx = await requireAdmin();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+  const endpoint = typeof input?.endpoint === "string" ? input.endpoint.slice(0, 500) : "";
+  const p256dh = typeof input?.p256dh === "string" ? input.p256dh.slice(0, 200) : "";
+  const auth = typeof input?.auth === "string" ? input.auth.slice(0, 100) : "";
+  const { error } = await ctx.user.rpc("admin_save_push_subscription", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth });
+  if (error) return { ok: false, error: "تعذر تفعيل الإشعارات، جرب تاني" };
+  return { ok: true, data: null };
+}
+
+/** Removes this device's web-push subscription. */
+export async function dropPushSubscriptionAction(endpoint: string): Promise<Result<null>> {
+  const ctx = await requireAdmin();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+  const { error } = await ctx.user.rpc("admin_drop_push_subscription", { p_endpoint: typeof endpoint === "string" ? endpoint.slice(0, 500) : "" });
+  if (error) return { ok: false, error: "تعذر إيقاف الإشعارات، جرب تاني" };
+  return { ok: true, data: null };
+}

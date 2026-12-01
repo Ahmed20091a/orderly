@@ -1,6 +1,7 @@
 import { serviceRpc } from "@/lib/supabase/server";
 import { cleanHelpBody, isClaim } from "@/lib/help";
 import { notifyOwnerHelpMessage } from "@/lib/owner-notify";
+import { notifyAdmins } from "@/lib/push";
 import { json, limited, readBody } from "../../gateways/guard";
 
 export const runtime = "nodejs";
@@ -47,6 +48,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   // Best effort: the message is saved either way. No message text in any log line.
   await notifyOwnerHelpMessage(message);
+
+  // Web push to admin devices: no PII beyond the visitor name in the payload.
+  const thread = await serviceRpc("help_ticket_thread", { p_ticket: id, p_claim: claim });
+  const visitor = (thread.data as { name?: string } | null)?.name;
+  await notifyAdmins("رسالة جديدة في الدعم", visitor ? `رسالة جديدة من ${visitor}` : "رسالة جديدة من زائر");
 
   return json({ ok: true });
 }
