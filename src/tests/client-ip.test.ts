@@ -71,3 +71,37 @@ describe("client address policy (header spoofing)", () => {
     expect(normalizeIp("::1")).toBe("0000:0000:0000:0000::/64");
   });
 });
+
+describe("client address policy (round-3 edge cases)", () => {
+  it("TRUSTED_PROXY_HOPS accepts only a bare digit 1-5, never a parseable prefix", () => {
+    for (const bad of ["2abc", "2x", " 2", "2 ", "1.0", "+2", "05", "٣", "-0", "6"]) {
+      expect(trustedClientIp(headers({ "x-forwarded-for": "198.51.100.9" }), { TRUSTED_PROXY: "hops", TRUSTED_PROXY_HOPS: bad })).toBeNull();
+    }
+    expect(trustedClientIp(headers({ "x-forwarded-for": "198.51.100.9" }), { TRUSTED_PROXY: "hops", TRUSTED_PROXY_HOPS: "1" })).toBe("198.51.100.9");
+  });
+
+  it("hops mode at the 5-proxy boundary works and a sixth entry is treated as spoofable", () => {
+    const env = { TRUSTED_PROXY: "hops", TRUSTED_PROXY_HOPS: "5" };
+    expect(trustedClientIp(headers({ "x-forwarded-for": "1.1.1.1, 2.2.2.2, 3.3.3.3, 4.4.4.4, 198.51.100.9" }), env)).toBe("1.1.1.1");
+    expect(trustedClientIp(headers({ "x-forwarded-for": "1.1.1.1, 2.2.2.2, 3.3.3.3, 4.4.4.4" }), env)).toBeNull();
+  });
+
+  it("IPv4-mapped IPv6 edge forms all normalize to the same IPv4 identity", () => {
+    // dotted, uppercase, bracketed, and pure-hex forms of the same mapped address
+    expect(normalizeIp("::FFFF:203.0.113.5")).toBe("203.0.113.5");
+    expect(normalizeIp("[::ffff:203.0.113.5]")).toBe("203.0.113.5");
+    expect(normalizeIp("::ffff:cb00:7105")).toBe("203.0.113.5");
+    expect(normalizeIp("0:0:0:0:0:ffff:203.0.113.5")).toBe("203.0.113.5");
+    // near-misses must NOT map: not enough zeros before ffff, or ffff in the wrong group
+    expect(normalizeIp("::fffe:203.0.113.5")).not.toBe("203.0.113.5");
+    expect(normalizeIp("1::ffff:203.0.113.5")).not.toBe("203.0.113.5");
+  });
+
+  it("cloudflare mode ignores every non-CF header and rejects garbage cf values", () => {
+    const env = { TRUSTED_PROXY: "cloudflare" };
+    expect(trustedClientIp(headers({ "x-real-ip": "6.6.6.6", "x-forwarded-for": "7.7.7.7" }), env)).toBeNull();
+    expect(trustedClientIp(headers({ "cf-connecting-ip": "198.51.100.2:443" }), env)).toBeNull();
+    expect(trustedClientIp(headers({ "cf-connecting-ip": "not-an-ip" }), env)).toBeNull();
+    expect(trustedClientIp(headers({ "cf-connecting-ip": "::ffff:203.0.113.5" }), env)).toBe("203.0.113.5");
+  });
+});

@@ -82,8 +82,11 @@ export function trustedClientIp(get: HeaderGetter, env: Env = process.env): stri
     case "cloudflare":
       return normalizeIp(get("cf-connecting-ip"));
     case "hops": {
-      const hops = Number.parseInt(env.TRUSTED_PROXY_HOPS ?? "1", 10);
-      if (!Number.isInteger(hops) || hops < 1 || hops > 5) return null;
+      // Strict: the whole value must be a single digit 1-5. parseInt("2abc") would
+      // silently accept a garbage setting, so validate the raw string first.
+      const rawHops = env.TRUSTED_PROXY_HOPS ?? "1";
+      if (!/^[1-5]$/.test(rawHops)) return null;
+      const hops = Number.parseInt(rawHops, 10);
       const entries = (get("x-forwarded-for") ?? "")
         .split(",")
         .map((entry) => entry.trim())
