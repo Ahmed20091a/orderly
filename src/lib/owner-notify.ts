@@ -110,3 +110,19 @@ export async function notifyOwnerPaymentException(kind: string, amountCents: num
   ]);
   return sendMail(to, mail.subject, mail.text, process.env, mail.html);
 }
+
+/** One-time alert that a payment-exception notification exhausted every retry (dead letter). The dashboard stays the authoritative record; this mail exists so a dead letter is never silent. */
+export async function notifyOwnerPaymentExceptionDeadLetter(kind: string, amountCents: number, attempts: number): Promise<boolean> {
+  const to = process.env.OWNER_NOTIFY_EMAIL;
+  if (!to || !mailerConfigured()) return false;
+  const hourly = await enforceRateLimit("payment-exception-deadletter", "all", 30, 60 * 60 * 1000);
+  if (!hourly.ok) return false;
+  const mail = noticeMail("تنبيه دفع لم يصل بعد كل المحاولات على Orderly", [
+    ["الحالة", EXCEPTION_LABEL[kind] ?? kind],
+    ["المبلغ (جنيه)", (amountCents / 100).toFixed(2)],
+    ["المحاولات", String(attempts)],
+    ["الوقت", cairoTime()],
+    ["المكان", "لوحة الإدارة ← مراجعة المدفوعات"],
+  ]);
+  return sendMail(to, mail.subject, mail.text, process.env, mail.html);
+}

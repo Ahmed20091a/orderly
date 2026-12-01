@@ -1,6 +1,6 @@
 {
   "suite": "concurrency",
-  "total": 50,
+  "total": 57,
   "failed": 0,
   "database": "PostgreSQL 19.0, max_connections=100",
   "results": [
@@ -112,7 +112,7 @@
     {
       "title": "two concurrent callbacks: exactly one pays, the other is already_paid",
       "ok": true,
-      "detail": "paid | already_paid"
+      "detail": "already_paid | paid"
     },
     {
       "title": "the order is paid exactly once",
@@ -253,6 +253,41 @@
       "title": "a sent row no longer appears in the pending retry list",
       "ok": true,
       "detail": "pending=0"
+    },
+    {
+      "title": "a failed attempt schedules the next retry in the future (backoff)",
+      "ok": true,
+      "detail": "{\"future\":true}"
+    },
+    {
+      "title": "a row inside its backoff window is not retried early",
+      "ok": true,
+      "detail": "due=0"
+    },
+    {
+      "title": "the row is listed again once its backoff window passes",
+      "ok": true,
+      "detail": "due=1"
+    },
+    {
+      "title": "the 10th failed attempt flips the row to failed (dead letter)",
+      "ok": true,
+      "detail": "{\"status\":\"failed\",\"attempts\":10,\"next_attempt_at\":null}"
+    },
+    {
+      "title": "a dead-lettered row leaves the retry pool",
+      "ok": true,
+      "detail": "due=0"
+    },
+    {
+      "title": "the first dead-letter claim returns the row for its one alert",
+      "ok": true,
+      "detail": "[{\"outcome\":\"amount_mismatch\",\"attempts\":10}]"
+    },
+    {
+      "title": "the alert is claimed exactly once (alerted_at stamped)",
+      "ok": true,
+      "detail": "again=0"
     }
   ]
 }

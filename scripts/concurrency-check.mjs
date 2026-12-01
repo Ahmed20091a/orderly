@@ -309,6 +309,29 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   const pendingList = Number((await c.query("select count(*)::int n from public.list_pending_payment_exceptions(10) l")).rows[0].n);
   suite.check("a sent row no longer appears in the pending retry list", pendingList === 0, `pending=${pendingList}`);
 
+  // round 7: bounded backoff and the dead-letter path
+  const ins4 = await db.owner.query(
+    "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc2') returning id, public_id",
+    [IDS.A]);
+  await pay("select public.record_gateway_payment($1,'paymob',$2,'t-outbox-2',$3,true,'po-cc2','seed-int','EGP') r", [IDS.A, ins4.rows[0].public_id.slice(0, 32), 5000]);
+  await db.owner.query("select public.record_payment_exception_attempt('t-outbox-2', false)");
+  const bk = (await db.owner.query("select next_attempt_at > now() as future from public.payment_exception_notifications where provider_txn = 't-outbox-2'")).rows[0];
+  suite.check("a failed attempt schedules the next retry in the future (backoff)", bk?.future === true, JSON.stringify(bk ?? null));
+  const notDue = Number((await c.query("select count(*)::int n from public.list_pending_payment_exceptions(10) l")).rows[0].n);
+  suite.check("a row inside its backoff window is not retried early", notDue === 0, `due=${notDue}`);
+  await db.owner.query("update public.payment_exception_notifications set next_attempt_at = now() - interval '1 minute' where provider_txn = 't-outbox-2'");
+  const dueNow = Number((await c.query("select count(*)::int n from public.list_pending_payment_exceptions(10) l")).rows[0].n);
+  suite.check("the row is listed again once its backoff window passes", dueNow === 1, `due=${dueNow}`);
+  for (let i = 0; i < 9; i++) await db.owner.query("select public.record_payment_exception_attempt('t-outbox-2', false)");
+  const dl = (await db.owner.query("select status, attempts, next_attempt_at from public.payment_exception_notifications where provider_txn = 't-outbox-2'")).rows[0];
+  suite.check("the 10th failed attempt flips the row to failed (dead letter)", dl?.status === "failed" && dl?.attempts === 10 && dl?.next_attempt_at === null, JSON.stringify(dl ?? null));
+  const dueAfterFail = Number((await c.query("select count(*)::int n from public.list_pending_payment_exceptions(10) l")).rows[0].n);
+  suite.check("a dead-lettered row leaves the retry pool", dueAfterFail === 0, `due=${dueAfterFail}`);
+  const claim1 = (await c.query("select outcome, attempts from public.claim_failed_payment_exceptions(10)")).rows;
+  suite.check("the first dead-letter claim returns the row for its one alert", claim1.length === 1 && claim1[0].outcome === "amount_mismatch" && claim1[0].attempts === 10, JSON.stringify(claim1));
+  const claim2 = (await c.query("select count(*)::int n from public.claim_failed_payment_exceptions(10)")).rows[0].n;
+  suite.check("the alert is claimed exactly once (alerted_at stamped)", Number(claim2) === 0, `again=${claim2}`);
+
   await closeAll([c]);
   await db.owner.end();
 }

@@ -4,6 +4,7 @@ import { integrationIdAllowed } from "@/lib/integration-ids";
 import { serviceRpc } from "@/lib/supabase/server";
 
 import { notifyOwnerPaymentException } from "@/lib/owner-notify";
+import { drainPaymentExceptions } from "@/lib/payment-exceptions";
 
 export const runtime = "nodejs";
 
@@ -58,5 +59,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ seller: string
     const notified = await notifyOwnerPaymentException(result.data, tx.amountCents);
     await serviceRpc("record_payment_exception_attempt", { p_txn: tx.txn, p_sent: notified });
   }
+  // opportunistic retry: the hosting plan runs the cron at most once a day, so every live
+  // webhook call also drains a few due outbox rows and any one-time dead-letter alerts
+  await drainPaymentExceptions(5).catch(() => null);
   return reply(200, { result: result.data });
 }
