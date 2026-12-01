@@ -395,7 +395,7 @@ export default function AdminHelpPage() {
                     <div key={i} className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5">
                       <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-bold text-amber-700">
                         <StickyNote className="h-3.5 w-3.5" />
-                        ملاحظة داخلية · {formatDateTime(m.at)}
+                        ملاحظة داخلية · <time dateTime={new Date(m.at).toISOString()}>{formatDateTime(m.at)}</time>
                       </p>
                       <p className="whitespace-pre-wrap text-[13px] leading-6 text-amber-900">{m.body}</p>
                     </div>
@@ -408,7 +408,7 @@ export default function AdminHelpPage() {
                         )}
                       >
                         <p className={cn("mb-0.5 text-[11px] font-bold", m.author === "merchant" ? "text-ink-mute" : "text-white/80")}>
-                          {m.author === "merchant" ? selected.name : (m.label ?? "الدعم")} · {formatDateTime(m.at)}
+                          {m.author === "merchant" ? selected.name : (m.label ?? "الدعم")} · <time dateTime={new Date(m.at).toISOString()}>{formatDateTime(m.at)}</time>
                         </p>
                         <p className="whitespace-pre-wrap">{m.body}</p>
                       </div>
