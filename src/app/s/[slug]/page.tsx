@@ -7,6 +7,7 @@ import { CheckCircle2, Minus, MessageCircle, Package, Plus, ShoppingBag, Store, 
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, Select, Textarea } from "@/components/ui/field";
 import { Meter } from "@/components/ui/meter";
+import { StoreReviews } from "@/components/site/store-reviews";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { useApi } from "@/lib/api";
 import { GOVERNORATES, computeQuote, isTransferOption, type PayOption, type Quote } from "@/lib/pricing";
@@ -479,6 +480,8 @@ export default function StorePage() {
         </Button>
         <p className="text-center text-[11.5px] leading-5 text-ink-mute">الطلب بيتبعت للمتجر للمراجعة، والأسعار والخصم بيتحسبوا من عند المتجر.</p>
       </form>
+
+      <StoreReviews slug={store.slug} />
 
       {contactLink ? (
         <a

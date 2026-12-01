@@ -271,6 +271,7 @@ export interface Database {
       help_admin_reply: { Args: { p_ticket: string; p_body: string; p_label?: string | null; p_author?: string | null }; Returns: Json };
       submit_feedback: { Args: { p_body: string; p_rating: number | null; p_kind: string; p_name: string; p_store_slug: string }; Returns: string };
       rate_feedback: { Args: { p_id: string; p_rating: number }; Returns: boolean };
+      store_reviews: { Args: { p_slug: string }; Returns: { id: string; created_at: string; body: string; rating: number | null; name: string }[] };
       admin_list_feedback: { Args: Record<string, never>; Returns: Json };
       admin_set_feedback_state: { Args: { p_id: string; p_action: string }; Returns: undefined };
       help_admin_note: { Args: { p_ticket: string; p_body: string }; Returns: Json };
