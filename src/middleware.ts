@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp } from "@/lib/csp";
 import { apiMutationAllowed, originMatchesHost } from "@/lib/api-guard";
+import { isProbePath, isScannerUa } from "@/lib/bot-guard";
 
 /**
  * Nonce based Content-Security-Policy (see src/lib/csp.ts). Next.js reads the
@@ -9,6 +10,14 @@ import { apiMutationAllowed, originMatchesHost } from "@/lib/api-guard";
  */
 export function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  // Defensive scanner guard: known offensive UAs get a bare 403, classic probe paths a 404
+  // (we do not confirm anything exists). Blocklists only — real users and crawlers pass.
+  if (isScannerUa(request.headers.get("user-agent"))) {
+    return new NextResponse(null, { status: 403 });
+  }
+  if (isProbePath(path)) {
+    return new NextResponse(null, { status: 404 });
+  }
   if (path === "/account" || path === "/account/") {
     return NextResponse.redirect(new URL("/account/orders", request.url));
   }
