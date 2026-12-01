@@ -1073,7 +1073,7 @@ export function HelpWidget() {
                     <div className={cn("flex", m.kind === "user" ? "justify-start" : "justify-end")}>
                       <div className="max-w-[85%] space-y-1.5">
                         {m.kind === "support" && (
-                          <p className="px-1 text-[11px] font-semibold text-slate-400">{m.label ?? "فريق الدعم"}</p>
+                          <p className="px-1 text-[12px] font-bold text-slate-600">{m.label ?? "فريق الدعم"}</p>
                         )}
                         <div
                           className={cn(
