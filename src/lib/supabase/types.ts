@@ -269,6 +269,9 @@ export interface Database {
       help_list_tickets: { Args: { p_limit?: number }; Returns: Json };
       help_admin_delete: { Args: { p_ticket: string }; Returns: Json };
       help_admin_reply: { Args: { p_ticket: string; p_body: string; p_label?: string | null; p_author?: string | null }; Returns: Json };
+      submit_feedback: { Args: { p_body: string; p_rating: number | null; p_kind: string; p_name: string; p_store_slug: string }; Returns: string };
+      admin_list_feedback: { Args: Record<string, never>; Returns: Json };
+      admin_set_feedback_state: { Args: { p_id: string; p_action: string }; Returns: undefined };
       help_admin_note: { Args: { p_ticket: string; p_body: string }; Returns: Json };
       help_admin_mark_read: { Args: { p_ticket: string }; Returns: Json };
       help_admin_set_status: { Args: { p_ticket: string; p_status: string }; Returns: Json };

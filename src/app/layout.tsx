@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { MOTION_COOKIE, THEME_COOKIE, parseReduceMotion, parseTheme } from "@/lib/theme";
 import { JsonLd } from "@/components/site/json-ld";
 import { HelpWidgetLazy } from "@/components/site/help-widget-lazy";
+import { FeedbackWidgetLazy } from "@/components/site/feedback-widget-lazy";
 import { MirrorBanner } from "@/components/site/mirror-banner";
 
 const cairo = Cairo({
@@ -112,6 +113,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <ToastProvider>{children}</ToastProvider>
           </RoleHintProvider>
           <HelpWidgetLazy />
+          <FeedbackWidgetLazy />
         </ApiProvider>
       </body>
     </html>

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/api";
+import { Lightbulb } from "lucide-react";
 import { IS_DEMO } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import type { Session } from "@/lib/types";
@@ -26,6 +27,7 @@ const nav = [
   { href: "/admin/sellers", label: "البائعون", icon: Store },
   { href: "/admin/replacements", label: "طلبات بديلة", icon: RefreshCw },
   { href: "/admin/help", label: "تذاكر الدعم", icon: LifeBuoy },
+  { href: "/admin/feedback", label: "الآراء", icon: Lightbulb },
   { href: "/admin/settings", label: "إعدادات المنصة", icon: Settings },
   { href: "/admin/payments", label: "مراجعة المدفوعات", icon: ShieldCheck },
   { href: "/admin/audit", label: "سجل العمليات", icon: Activity },
