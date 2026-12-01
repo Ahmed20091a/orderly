@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BadgeCheck, Check, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CountUp } from "@/components/ui/count-up";
 
 const stages = ["جديد", "مؤكد", "قيد التحضير", "تم الشحن", "تم التسليم"];
 const tones = [
@@ -45,13 +46,15 @@ export function LiveDashboardMock() {
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
           {[
-            { label: "طلبات اليوم", value: "12" },
-            { label: "قيد التحضير", value: "4" },
-            { label: "تم التسليم", value: "26" },
+            { label: "طلبات اليوم", value: 12 },
+            { label: "قيد التحضير", value: 4 },
+            { label: "تم التسليم", value: 26 },
           ].map((s) => (
             <div key={s.label} className="rounded-xl bg-sand-50 p-3">
               <p className="text-[10px] text-ink-mute">{s.label}</p>
-              <p className="mt-1 text-lg font-extrabold text-ink">{s.value}</p>
+              <p className="mt-1 text-lg font-extrabold text-ink">
+                <CountUp value={s.value} format={(n) => n.toLocaleString("en-US")} />
+              </p>
             </div>
           ))}
         </div>
