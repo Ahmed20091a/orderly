@@ -115,8 +115,15 @@ const botMsg = (body: string, chips?: string[]): ChatMsg => ({ id: nextId(), kin
 const userMsg = (body: string, pending = false): ChatMsg => ({ id: nextId(), kind: "user", body, at: Date.now(), pending });
 // Small centered system line (WhatsApp-style), not a bubble: handoff and status notes.
 const sysMsg = (body: string): ChatMsg => ({ id: nextId(), kind: "sys", body, at: Date.now() });
-// The support alias shown at handoff, before a staff reply carries its own label.
-const DEFAULT_SUPPORT_NAME = "ياسمين";
+// The support teammate a conversation is assigned to: a male Egyptian first name drawn
+// deterministically from the ticket id, so the visitor, the staff inbox and any device
+// all see the same name for the same conversation, and different conversations get
+// different names. Stable for the life of the ticket.
+const SUPPORT_NAMES = ["كريم", "محمود", "مصطفى", "عمر", "طارق", "حسام", "أدهم", "يوسف", "مروان", "شريف", "هشام", "عمرو"] as const;
+function supportNameFor(ticketId: string): string {
+  const byte = parseInt(ticketId.replace(/-/g, "").slice(0, 2), 16);
+  return SUPPORT_NAMES[Number.isNaN(byte) ? 0 : byte % SUPPORT_NAMES.length];
+}
 // The welcome stage's second beat: the problem options, sent a moment after the welcome bubble.
 const optionsMsg = (): ChatMsg => botMsg("اختار موضوع من دول:", TREE.map((n) => n.id));
 
@@ -404,27 +411,14 @@ export function HelpWidget() {
     }
   }, [local, ticket?.id]);
 
-  // The first thing a new visitor sees: name + registered phone, then the welcome and options.
+  // Every new conversation starts at the very first step: the name box with its confirm
+  // button, then the phone box, then the welcome and options. A stored identity only
+  // prefills the boxes; it never skips them.
   const startFresh = useCallback((): ChatMsg[] => {
     const id = readVisitorId();
-    if (id && id.phone.trim()) {
-      setPendingName(id.name);
-      setPendingPhone(id.phone);
-      setIntake(false);
-      // Welcome bubble alone first; the problem options land below it about two seconds
-      // later (typing indicator meanwhile), then stay. Reduced motion: show both at once.
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (still) return [botMsg(GREETING), optionsMsg()];
-      if (optionsTimer.current) clearTimeout(optionsTimer.current);
-      optionsTimer.current = setTimeout(() => {
-        setTyping(false);
-        setLocal((l) => [...l, optionsMsg()]);
-      }, TYPING_MS + INTAKE_TYPING_MS);
-      setTyping(true);
-      return [botMsg(GREETING)];
-    }
-    setPendingName("");
-    setPendingPhone("");
+    setPendingName(id?.name ?? "");
+    setPendingPhone(id?.phone ?? "");
+    setIntakeDraft(id?.name ?? "");
     setIntake(true);
     setAwaiting("name");
     return [botMsg(ASK_NAME)];
@@ -637,7 +631,7 @@ export function HelpWidget() {
         return;
       }
       setLocal((l) => [...l, userMsg(text)]);
-      setIntakeDraft("");
+      setIntakeDraft(readVisitorId()?.phone ?? "");
       setPendingName(name);
       setAwaiting("phone");
       botReply(intake ? `تشرفنا يا ${name}! رقم تليفونك المسجل على الموقع؟` : "تشرفنا! ورقم تليفونك؟ عشان نقدر نرد عليك لو المحادثة اتقفلت.", undefined, INTAKE_TYPING_MS);
@@ -729,9 +723,10 @@ export function HelpWidget() {
       setTicket(t);
       setServer(null);
       setClosed(false);
-      setLocal((l) => [...l.map((m) => (m.pending ? { ...m, pending: false } : m)), sysMsg(`تم تحويل لـ ${DEFAULT_SUPPORT_NAME} من الدعم`)]);
-      setHandoffName(DEFAULT_SUPPORT_NAME);
-      writeSupportName(t.id, DEFAULT_SUPPORT_NAME);
+      const supportName = supportNameFor(t.id);
+      setLocal((l) => [...l.map((m) => (m.pending ? { ...m, pending: false } : m)), sysMsg(`تم تحويل لـ ${supportName} من الدعم`)]);
+      setHandoffName(supportName);
+      writeSupportName(t.id, supportName);
       await loadThread(t, true);
     } catch {
       setLocal((l) => l.filter((m) => !m.pending));
@@ -837,9 +832,8 @@ export function HelpWidget() {
     }
 
     if (closed) {
-      // The conversation was closed: the next message starts a fresh one, same visitor.
-      setLocal((l) => [...l, userMsg(text, true)]);
-      await createTicket(ticket.name ?? pendingName ?? "زائر", ticket.phone ?? "", text);
+      // Closed conversations are read-only: the composer is replaced by a
+      // "new conversation" button, so this should be unreachable.
       return;
     }
 
@@ -1099,9 +1093,19 @@ export function HelpWidget() {
                 </div>
 
                 {/* Intake steps get their own input + confirm button; the normal composer
-                    comes back once identity is confirmed. After a close, the next message
-                    starts a new conversation automatically. */}
-                {awaiting === "name" || awaiting === "phone" ? (
+                    comes back once identity is confirmed. A closed conversation is over for
+                    good: no composer, just the way into a fresh conversation from step one. */}
+                {closed ? (
+                  <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                    <button
+                      type="button"
+                      onClick={startNew}
+                      className="h-11 w-full rounded-xl bg-brand-600 text-sm font-bold text-white transition hover:bg-brand-700"
+                    >
+                      ابدأ محادثة جديدة
+                    </button>
+                  </div>
+                ) : awaiting === "name" || awaiting === "phone" ? (
                   <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                     <div className="flex items-center gap-2">
                       <input
@@ -1150,7 +1154,7 @@ export function HelpWidget() {
                       maxLength={2000}
                       rows={2}
                       aria-label="اكتب رسالتك"
-                      placeholder={awaiting === "name" ? "اكتب اسمك..." : awaiting === "phone" ? "اكتب رقم تليفونك..." : closed ? "ابدأ محادثة جديدة..." : "اكتب رسالتك..."}
+                      placeholder={awaiting === "name" ? "اكتب اسمك..." : awaiting === "phone" ? "اكتب رقم تليفونك..." : "اكتب رسالتك..."}
                       className="max-h-[140px] min-h-[56px] flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[16px] leading-6 text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
                     />
                     <button
