@@ -12,5 +12,10 @@ export async function seed(owner) {
     insert into public.platform_settings (key, value) values ('platform',
       '{"platformName":"Orderly","freePlanMonthlyOrders":50,"supportWhatsapp":"","maintenanceMode":false}')
       on conflict (key) do update set value = excluded.value;
+    -- record_gateway_payment requires the seller to actually have the gateway configured;
+    -- both seed sellers get a paymob row so payment-path tests exercise the real gate.
+    insert into public.seller_gateways (seller_id, gateway, enabled, mode, fields, sealed) values
+      ('${IDS.A}', 'paymob', true, 'test', '{}', 'seed-placeholder-sealed-value-00000001'),
+      ('${IDS.B}', 'paymob', true, 'test', '{}', 'seed-placeholder-sealed-value-00000001');
   `);
 }

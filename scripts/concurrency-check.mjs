@@ -209,5 +209,44 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   await db.owner.end();
 }
 
+// ---- 8. payment validation: bad gateway/seller/reference values are rejected ------------
+{
+  const db = await freshDb();
+  await seed(db.owner);
+  const ins = await db.owner.query(
+    "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
+    [IDS.A]);
+  const pub = ins.rows[0].public_id;
+  const cents = 10000;
+  const [c] = await withConns(db.url, 1, { role: "service_role" });
+  const pay = (sql, params) => c.query(sql, params).then((x) => x.rows[0].r);
+
+  // a gateway outside the platform allowlist never reaches an order
+  const badGw = await pay("select public.record_gateway_payment($1,'stripe',left($2,32),'t-bad-gw',$3,true,'po-cc',null,'EGP') r", [IDS.A, pub, cents]);
+  suite.check("unknown gateway is rejected as invalid", badGw === "invalid", badGw);
+
+  // a seller that never configured this gateway cannot record through it
+  const C = "44444444-4444-4444-8444-444444444444";
+  await db.owner.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, 'c@shop.test', '{\"store_name\":\"متجر ج\",\"owner_name\":\"ج\",\"phone\":\"01000000003\"}')", [C]);
+  const insC = await db.owner.query(
+    "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
+    [C]);
+  const noGw = await pay("select public.record_gateway_payment($1,'paymob',left($2,32),'t-no-gw',$3,true,'po-cc',null,'EGP') r", [C, insC.rows[0].public_id, cents]);
+  suite.check("seller without a configured gateway is rejected as invalid", noGw === "invalid", noGw);
+  const paidC = Number((await db.owner.query("select count(*) n from public.order_payments where seller_id=$1", [C])).rows[0].n);
+  suite.check("the rejected seller has no payment rows", paidC === 0, `rows=${paidC}`);
+
+  // a seller id that does not exist at all
+  const ghost = await pay("select public.record_gateway_payment($1,'paymob',left($2,32),'t-ghost',$3,true,'po-cc',null,'EGP') r", ["99999999-9999-4999-8999-999999999999", pub, cents]);
+  suite.check("unknown seller id returns unknown_seller", ghost === "unknown_seller", ghost);
+
+  // malformed reference prefix
+  const badRef = await pay("select public.record_gateway_payment($1,'paymob','not-a-real-ref','t-bad-ref',$2,true,'po-cc',null,'EGP') r", [IDS.A, cents]);
+  suite.check("malformed reference prefix is rejected as invalid", badRef === "invalid", badRef);
+
+  await closeAll([c]);
+  await db.owner.end();
+}
+
 await stopServer();
 suite.finish({ database: info.version });
