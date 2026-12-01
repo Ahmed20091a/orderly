@@ -347,6 +347,7 @@ export function HelpWidget() {
         Object.keys(localStorage)
           .filter((k) => k.startsWith("orderly.help.chat."))
           .forEach((k) => localStorage.removeItem(k));
+        localStorage.removeItem(SUPPORT_NAME_KEY);
       } catch {
         /* private mode */
       }
