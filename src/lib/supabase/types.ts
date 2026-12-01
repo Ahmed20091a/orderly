@@ -261,6 +261,7 @@ export interface Database {
       help_ticket_thread: { Args: { p_ticket: string; p_claim: string }; Returns: Json | null };
       help_add_message: { Args: { p_ticket: string; p_claim: string; p_body: string }; Returns: Json | null };
       help_list_tickets: { Args: { p_limit?: number }; Returns: Json };
+      help_admin_delete: { Args: { p_ticket: string }; Returns: Json };
       help_admin_reply: { Args: { p_ticket: string; p_body: string; p_label?: string | null; p_author?: string | null }; Returns: Json };
       help_admin_note: { Args: { p_ticket: string; p_body: string }; Returns: Json };
       help_admin_mark_read: { Args: { p_ticket: string }; Returns: Json };

@@ -109,6 +109,7 @@ export interface Api {
   adminAuditLog(): Promise<Result<AuditEntry[]>>;
   adminListHelpTickets(): Promise<Result<HelpTicketSummary[]>>;
   adminReplyHelpTicket(id: string, body: string, label: string, kind: "admin" | "assistant"): Promise<Result<null>>;
+  adminDeleteHelpTicket(id: string): Promise<Result<null>>;
   adminNoteHelpTicket(id: string, body: string): Promise<Result<null>>;
   adminMarkHelpTicketRead(id: string): Promise<Result<null>>;
   adminSetHelpTicketStatus(id: string, status: HelpTicketStatus): Promise<Result<null>>;
