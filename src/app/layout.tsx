@@ -8,9 +8,7 @@ import { ROLE_COOKIE, parseRoleHint } from "@/lib/role-hint";
 import { cookies } from "next/headers";
 import { MOTION_COOKIE, THEME_COOKIE, parseReduceMotion, parseTheme } from "@/lib/theme";
 import { JsonLd } from "@/components/site/json-ld";
-import nextDynamic from "next/dynamic";
-
-const HelpWidget = nextDynamic(() => import("@/components/site/help-widget").then((m) => m.HelpWidget), { ssr: false });
+import { HelpWidgetLazy } from "@/components/site/help-widget-lazy";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -111,7 +109,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <RoleHintProvider role={role}>
             <ToastProvider>{children}</ToastProvider>
           </RoleHintProvider>
-          <HelpWidget />
+          <HelpWidgetLazy />
         </ApiProvider>
       </body>
     </html>
