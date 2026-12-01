@@ -22,8 +22,16 @@ const STATUS_TONE: Record<HelpTicketStatus, string> = {
   closed: "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
-const LABEL_KEY = "orderly.help.adminLabel";
 const POLL_MS = 10_000;
+
+/** Support-agent aliases: one is picked per conversation and kept for its whole life. */
+const AGENT_NAMES = ["مريم", "سارة", "عمرو", "ياسمين", "كريم", "نور", "منى", "طارق"];
+
+function aliasFor(ticketId: string): string {
+  let hash = 0;
+  for (const ch of ticketId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return AGENT_NAMES[hash % AGENT_NAMES.length];
+}
 
 export default function AdminHelpPage() {
   const api = useApi();
@@ -35,18 +43,11 @@ export default function AdminHelpPage() {
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
   const [label, setLabel] = useState("");
+  const [kind, setKind] = useState<"admin" | "assistant">("assistant");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(LABEL_KEY);
-      if (saved) setLabel(saved);
-    } catch {
-      /* private mode: default label stays */
-    }
-  }, []);
 
   const load = useCallback(
     async (silent: boolean) => {
@@ -70,9 +71,20 @@ export default function AdminHelpPage() {
 
   const selected = tickets.find((t) => t.id === selectedId) ?? null;
 
+  const draftsRef = useRef<Record<string, string>>({});
+  const lastSelectedRef = useRef<string | null>(null);
+
   function openTicket(id: string) {
+    // Keep each conversation's half-written reply with its own conversation.
+    if (lastSelectedRef.current && lastSelectedRef.current !== id) {
+      draftsRef.current[lastSelectedRef.current] = reply;
+    }
+    setReply(draftsRef.current[id] ?? "");
+    lastSelectedRef.current = id;
     setSelectedId(id);
     const t = tickets.find((x) => x.id === id);
+    const existing = t?.messages.find((m) => m.author !== "merchant" && m.author !== "note" && m.label)?.label;
+    setLabel(existing ?? aliasFor(id));
     if (t && t.unread > 0) {
       // Mark read on open: zero the badge now, confirm through the server action.
       setTickets((all) => all.map((x) => (x.id === id ? { ...x, unread: 0 } : x)));
@@ -100,25 +112,38 @@ export default function AdminHelpPage() {
 
   async function sendReply() {
     if (!selected || !reply.trim()) return;
-    const cleanLabel = label.trim();
+    // The display name is fixed for the conversation once a staff reply exists.
+    const existing = selected.messages.find((m) => m.author !== "merchant" && m.author !== "note" && m.label)?.label;
+    const cleanLabel = (existing ?? label).trim();
     if (!cleanLabel) {
       toast.push("اكتب اسمك عشان يظهر مع الرد", "error");
       return;
     }
     setBusy(true);
-    const result = await api.adminReplyHelpTicket(selected.id, reply, cleanLabel);
+    const result = await api.adminReplyHelpTicket(selected.id, reply, cleanLabel, kind);
     setBusy(false);
     if (!result.ok) {
       toast.push(result.error, "error");
       return;
     }
-    try {
-      localStorage.setItem(LABEL_KEY, cleanLabel);
-    } catch {
-      /* non-critical */
-    }
     setReply("");
+    if (lastSelectedRef.current) draftsRef.current[lastSelectedRef.current] = "";
     toast.push("اتبعت الرد", "success");
+    await load(true);
+  }
+
+  /** One-click welcome: the first staff reply in a conversation, under its support name. */
+  async function sendWelcome() {
+    if (!selected) return;
+    const cleanLabel = label.trim() || aliasFor(selected.id);
+    setBusy(true);
+    const result = await api.adminReplyHelpTicket(selected.id, `اهلا، معاك ${cleanLabel} من دعم Orderly، اقدر اساعدك ازاي؟`, cleanLabel, kind);
+    setBusy(false);
+    if (!result.ok) {
+      toast.push(result.error, "error");
+      return;
+    }
+    toast.push("اتبعت الترحيب", "success");
     await load(true);
   }
 
@@ -269,10 +294,27 @@ export default function AdminHelpPage() {
               </div>
 
               <div className="space-y-3 border-t border-slate-100 p-4">
+                {!selected.messages.some((m) => m.author !== "merchant" && m.author !== "note") && (
+                  <Button variant="subtle" size="sm" onClick={sendWelcome} loading={busy}>
+                    ابعت رسالة الترحيب
+                  </Button>
+                )}
                 <div className="flex items-end gap-2">
-                  <div className="w-36 shrink-0">
+                  <div className="w-32 shrink-0">
+                    <label htmlFor="help-kind" className="mb-1 block text-[11.5px] font-bold text-ink-mute">بترسل كـ</label>
+                    <select
+                      id="help-kind"
+                      value={kind}
+                      onChange={(e) => setKind(e.target.value === "admin" ? "admin" : "assistant")}
+                      className="h-11 w-full rounded-xl border border-slate-300 bg-white px-2.5 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
+                    >
+                      <option value="assistant">المساعد</option>
+                      <option value="admin">أحمد</option>
+                    </select>
+                  </div>
+                  <div className="w-32 shrink-0">
                     <label htmlFor="help-label" className="mb-1 block text-[11.5px] font-bold text-ink-mute">الرد باسم</label>
-                    <Input id="help-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="أحمد" />
+                    <Input id="help-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="اسم الدعم" />
                   </div>
                   <Textarea
                     value={reply}

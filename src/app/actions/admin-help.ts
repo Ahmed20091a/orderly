@@ -52,6 +52,7 @@ function translateHelpError(message: string) {
   if (message.includes("not_authenticated")) return "يجب تسجيل الدخول";
   if (message.includes("not_found")) return "التذكرة غير موجودة";
   if (message.includes("invalid_body")) return "الرسالة غير صالحة";
+  if (message.includes("invalid_author")) return "نوع المرسل غير صالح";
   return "تعذر تنفيذ العملية، جرب تاني";
 }
 
@@ -67,7 +68,7 @@ type RpcTicket = {
   messages?: unknown;
 };
 
-const AUTHORS: HelpAuthor[] = ["merchant", "admin", "note"];
+const AUTHORS: HelpAuthor[] = ["merchant", "admin", "assistant", "note"];
 const STATUSES: HelpTicketStatus[] = ["waiting_support", "answered", "closed"];
 
 function mapMessage(raw: RpcMessage): HelpTicketMessage | null {
@@ -111,7 +112,7 @@ export async function listHelpTicketsAction(): Promise<Result<HelpTicketSummary[
 }
 
 /** Replies to a merchant. The label is who answered (shown to the merchant with the reply). */
-export async function replyHelpTicketAction(ticketId: string, body: string, label: string): Promise<Result<null>> {
+export async function replyHelpTicketAction(ticketId: string, body: string, label: string, kind: "admin" | "assistant"): Promise<Result<null>> {
   const ctx = await requireAdmin();
   if ("error" in ctx) return { ok: false, error: ctx.error };
 
@@ -121,8 +122,9 @@ export async function replyHelpTicketAction(ticketId: string, body: string, labe
   if (!id.success) return { ok: false, error: "التذكرة غير موجودة" };
   if (!message) return { ok: false, error: "اكتب الرد الأول" };
   if (!cleanLabel) return { ok: false, error: "اكتب اسمك عشان يظهر مع الرد" };
+  if (kind !== "admin" && kind !== "assistant") return { ok: false, error: "نوع المرسل غير صالح" };
 
-  const { error } = await ctx.user.rpc("help_admin_reply", { p_ticket: id.data, p_body: message, p_label: cleanLabel });
+  const { error } = await ctx.user.rpc("help_admin_reply", { p_ticket: id.data, p_body: message, p_label: cleanLabel, p_author: kind });
   if (error) return { ok: false, error: translateHelpError(error.message) };
   return { ok: true, data: null };
 }

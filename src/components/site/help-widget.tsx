@@ -21,7 +21,7 @@ type ChatMsg = {
 
 type Stored = { id: string; claim: string; name?: string; phone?: string };
 
-type ServerMessage = { author: "merchant" | "admin"; label: string | null; body: string; at: string };
+type ServerMessage = { author: "merchant" | "admin" | "assistant"; label: string | null; body: string; at: string };
 type ServerThread = {
   id: string;
   status: "waiting_support" | "answered" | "closed";
@@ -110,6 +110,7 @@ export function HelpWidget() {
   const [pendingName, setPendingName] = useState("");
   const [waLink, setWaLink] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
+  const [unread, setUnread] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -120,6 +121,33 @@ export function HelpWidget() {
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
   }
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setTicket(readTicket());
+  }, []);
+
+  // While the panel is closed, check once a minute for staff replies and badge the launcher.
+  useEffect(() => {
+    if (!ticket || open) return;
+    let active = true;
+    const check = async () => {
+      try {
+        const res = await fetch(`/api/help/${ticket.id}`, { cache: "no-store", headers: { "x-help-claim": ticket.claim } });
+        const data = (await res.json()) as { ticket?: ServerThread };
+        if (!active || !data.ticket) return;
+        const seen = Number(localStorage.getItem("orderly.help.seen") ?? 0);
+        setUnread(data.ticket.messages.filter((m) => m.author === "admin" && Date.parse(m.at) > seen).length);
+      } catch {
+        /* stay silent while closed */
+      }
+    };
+    check();
+    const timer = setInterval(check, 60_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [ticket, open]);
 
   useEffect(() => {
     let active = true;
@@ -174,6 +202,9 @@ export function HelpWidget() {
     return () => clearInterval(timer);
   }, [open, ticket, loadThread]);
 
+  // When support first joins, the thread says who the visitor is talking to (stable per conversation).
+  const staffLabel = (server?.messages ?? []).find((m) => m.author !== "merchant" && m.label)?.label ?? null;
+
   // Merged thread: local bot/setup messages + server conversation, oldest first.
   const messages: ChatMsg[] = [
     ...local,
@@ -188,6 +219,18 @@ export function HelpWidget() {
       };
     }),
   ].sort((a, b) => a.at - b.at);
+
+  if (staffLabel) {
+    const firstStaff = messages.find((m) => m.kind === "support");
+    if (firstStaff) {
+      messages.splice(messages.indexOf(firstStaff), 0, {
+        id: `takeover-${staffLabel}`,
+        kind: "bot",
+        body: `أنت بتتكلم مع ${staffLabel} من دعم المنصة.`,
+        at: firstStaff.at - 1,
+      });
+    }
+  }
 
   useEffect(() => {
     const box = scrollRef.current;
@@ -220,6 +263,12 @@ export function HelpWidget() {
   function openPanel() {
     const t = readTicket();
     setTicket(t);
+    setUnread(0);
+    try {
+      localStorage.setItem("orderly.help.seen", String(Date.now()));
+    } catch {
+      /* non-critical */
+    }
     let chat = readLocalChat();
     if (chat.length === 0 && !t) {
       chat = [botMsg(GREETING, true)];
@@ -227,6 +276,7 @@ export function HelpWidget() {
     if (t?.name) setPendingName(t.name);
     setLocal(chat);
     setOpen(true);
+    requestAnimationFrame(() => composerRef.current?.focus());
     if (t) loadThread(t, true);
   }
 
@@ -365,10 +415,11 @@ export function HelpWidget() {
         href={waLink}
         target="_blank"
         rel="noopener noreferrer"
+        title="بيفتح واتساب في صفحة جديدة بره الموقع"
         className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-semibold text-ink transition hover:bg-slate-50"
       >
         <MessageCircle className="h-3.5 w-3.5" />
-        كلّمنا على واتساب
+        كلّمنا على واتساب (بيفتح واتساب)
       </a>
     </div>
   ) : (
@@ -422,7 +473,7 @@ export function HelpWidget() {
             </div>
 
             {/* Conversation */}
-            <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
+            <div ref={scrollRef} role="log" aria-live="polite" aria-label="رسائل المحادثة" className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
               {messages.map((m, i) => {
                 const day = dayLabel(m.at);
                 const showDivider = i === 0 || dayLabel(messages[i - 1].at) !== day;
@@ -449,7 +500,7 @@ export function HelpWidget() {
                       {m.kind === "bot" && (
                         <p className="mb-0.5 flex items-center gap-1 text-[11px] font-bold text-ink-mute">
                           <Bot className="h-3.5 w-3.5" />
-                          مساعد Orderly
+رد آلي
                         </p>
                       )}
                       {m.kind === "support" && (
@@ -470,7 +521,7 @@ export function HelpWidget() {
               {typing && (
                 <div className="flex justify-end">
                   <div className="rounded-2xl rounded-bl-md bg-slate-100 px-4 py-3" aria-label="المساعد بيكتب">
-                    <span className="flex gap-1">
+                    <span className="flex gap-1" aria-hidden>
                       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-mute [animation-delay:-0.3s]" />
                       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-mute [animation-delay:-0.15s]" />
                       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-mute" />
@@ -536,6 +587,14 @@ export function HelpWidget() {
         >
           <MessageCircle className="h-5 w-5" />
           <span className="hidden sm:inline">مساعدة</span>
+          {unread > 0 && (
+            <span
+              aria-label={`عندك ${unread} ${unread === 1 ? "رسالة" : "رسائل"} جديدة من الدعم`}
+              className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white"
+            >
+              {unread}
+            </span>
+          )}
         </button>
       )}
     </>
