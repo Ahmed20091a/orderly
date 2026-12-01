@@ -616,12 +616,15 @@ export function HelpWidget() {
   }
 
   function tapNode(node: TreeNode) {
+    // After the transfer to support the bot stays completely silent for the rest of the
+    // conversation - option taps included. Only staff replies appear from here on.
+    if (ticket) return;
     setLocal((l) => [...l, userMsg(node.label)]);
     if (node.contact) {
       // The bot's own message offered support; hand the visitor to the intake questions.
       const id = readVisitorId();
-      const knownName = (pendingName || ticket?.name || id?.name || "").trim();
-      const knownPhone = (pendingPhone || ticket?.phone || id?.phone || "").trim();
+      const knownName = (pendingName || id?.name || "").trim();
+      const knownPhone = (pendingPhone || id?.phone || "").trim();
       if (knownName && knownPhone) {
         void createTicket(knownName, knownPhone, "محتاج مساعدة من فريق الدعم.");
       } else if (knownName) {

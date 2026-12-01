@@ -402,6 +402,8 @@ html.dark .wad {
 .wad-avatar { display: grid; place-items: center; flex-shrink: 0; width: 2.25rem; height: 2.25rem; border-radius: 9999px; background: rgba(255, 255, 255, 0.16); font-size: 14px; font-weight: 800; }
 .wad-tag { flex-shrink: 0; border-radius: 9999px; background: #d1fae9; color: #0c4e3c; padding: 0.2rem 0.6rem; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .wad-chat { list-style: none; margin: 0; padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+/* the conversation box keeps a fixed height on every screen: new messages scroll inside it and the page never grows */
+.wad-chat-scroll { height: 16rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 
 .wad-row { display: grid; }
 .wad-row > * { grid-area: 1 / 1; }
