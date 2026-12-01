@@ -153,6 +153,10 @@ export default function LandingPage() {
                   </li>
                 ))}
               </ul>
+              <div className="relative mt-6 w-52 sm:w-72 lg:w-96" aria-hidden>
+                <div className="absolute inset-0 -m-10 glow-light" />
+                <HeroRobot className="relative h-auto w-full drop-shadow-xl" />
+              </div>
             </div>
 
             {/* Product mock */}
@@ -166,10 +170,6 @@ export default function LandingPage() {
                 الدفع اتسجل
               </span>
               <LiveDashboardMock />
-              <div className="pointer-events-none absolute -bottom-10 end-2 z-10 w-32 sm:w-44 lg:w-56" aria-hidden>
-                <div className="absolute inset-0 -m-8 glow-light" />
-                <HeroRobot className="relative h-auto w-full drop-shadow-xl" />
-              </div>
             </div>
           </div>
         </section>
