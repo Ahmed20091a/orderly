@@ -26,8 +26,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const body = await readBody(req);
   const claim = body && typeof body.claim === "string" ? body.claim : "";
-  const message = body ? cleanHelpBody(body.message) : null;
   if (!UUID.test(id) || !isClaim(claim)) return json({ error: "تذكرة غير معروفة" }, 404);
+
+  // The visitor ends their own conversation: same closed state as an admin close.
+  if (body && body.close === true) {
+    if (await limited(req, "help-send", 20, 10 * 60_000)) return json({ error: "محاولات كتير، استنى شوية" }, 429);
+    const { data, error } = await serviceRpc("help_close_ticket", { p_ticket: id, p_claim: claim });
+    if (error) return json({ error: "تعذر قفل المحادثة" }, 503);
+    if (!data) return json({ error: "تذكرة غير معروفة" }, 404);
+    return json({ ok: true });
+  }
+
+  const message = body ? cleanHelpBody(body.message) : null;
   if (!message) return json({ error: "اكتب رسالتك" }, 400);
   if (await limited(req, "help-send", 20, 10 * 60_000)) return json({ error: "محاولات كتير، استنى شوية" }, 429);
 

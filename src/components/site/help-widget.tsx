@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 type ChatMsg = {
   id: string;
-  kind: "bot" | "user" | "support";
+  kind: "bot" | "user" | "support" | "sys";
   label?: string | null;
   body: string;
   at: number;
@@ -101,6 +101,7 @@ const NUDGE_MS = 60_000;
 const DEFAULT_TOPIC: HelpTopic = "حاجة تانية";
 
 const GREETING = "أهلاً بيك في دعم Orderly 👋 اختار موضوع من دول ورد عليك فورًا، أو اكتب سؤالك على طول وفريق الدعم هيتابعه.";
+const ASK_NAME = "أهلاً بيك في دعم Orderly 👋 عشان نقدر نساعدك صح، الأول اسمك إيه؟";
 const NUDGE = "فريق الدعم هيرد عليك هنا.";
 const DONE_LINE = "تم الانتهاء";
 
@@ -108,6 +109,10 @@ let seq = 0;
 const nextId = () => `m${Date.now()}-${seq++}`;
 const botMsg = (body: string, chips?: string[]): ChatMsg => ({ id: nextId(), kind: "bot", body, at: Date.now(), chips });
 const userMsg = (body: string, pending = false): ChatMsg => ({ id: nextId(), kind: "user", body, at: Date.now(), pending });
+// Small centered system line (WhatsApp-style), not a bubble: handoff and status notes.
+const sysMsg = (body: string): ChatMsg => ({ id: nextId(), kind: "sys", body, at: Date.now() });
+// The support alias shown at handoff, before a staff reply carries its own label.
+const DEFAULT_SUPPORT_NAME = "ياسمين";
 
 function readList(): Stored[] {
   try {
@@ -118,6 +123,30 @@ function readList(): Stored[] {
     return parsed.filter((t) => t && typeof t.id === "string" && typeof t.claim === "string");
   } catch {
     return [];
+  }
+}
+
+// The visitor's name/phone, asked once at the very start of the first conversation
+// and reused afterwards so they never have to type it again on the same device.
+type VisitorId = { name: string; phone: string };
+
+function readVisitorId(): VisitorId | null {
+  try {
+    const raw = localStorage.getItem("orderly.help.id.v1");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as VisitorId;
+    if (!parsed || typeof parsed.name !== "string" || !parsed.name.trim()) return null;
+    return { name: parsed.name, phone: typeof parsed.phone === "string" ? parsed.phone : "" };
+  } catch {
+    return null;
+  }
+}
+
+function writeVisitorId(id: VisitorId) {
+  try {
+    localStorage.setItem("orderly.help.id.v1", JSON.stringify(id));
+  } catch {
+    /* private mode */
   }
 }
 
@@ -197,7 +226,9 @@ export function HelpWidget() {
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
   const [awaiting, setAwaiting] = useState<"name" | "phone" | null>(null);
+  const [intake, setIntake] = useState(false);
   const [pendingName, setPendingName] = useState("");
+  const [pendingPhone, setPendingPhone] = useState("");
   const [waLink, setWaLink] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -288,7 +319,7 @@ export function HelpWidget() {
           setTicket(null);
           setServer(null);
           setClosed(false);
-          setLocal([botMsg(GREETING, TREE.map((n) => n.id))]);
+          setLocal(startFresh());
         }
         return;
       }
@@ -362,7 +393,7 @@ export function HelpWidget() {
     if (firstStaff) {
       messages.splice(messages.indexOf(firstStaff), 0, {
         id: `takeover-${staffLabel}`,
-        kind: "bot",
+        kind: "sys",
         body: `أنت بتتكلم مع ${staffLabel} من دعم المنصة.`,
         at: firstStaff.at - 1,
       });
@@ -386,6 +417,8 @@ export function HelpWidget() {
   }
 
   function botReply(body: string, chips?: string[]) {
+    // Every options group ends with a direct "talk to support" choice.
+    if (chips && !chips.includes(CONTACT_ID)) chips = [...chips, CONTACT_ID];
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (still) {
       setLocal((l) => [...l, botMsg(body, chips)]);
@@ -405,17 +438,35 @@ export function HelpWidget() {
     setServer(null);
     setClosed(false);
     setAwaiting(null);
+    setIntake(false);
     setNudged(false);
     setDraft("");
     setPendingName(t?.name ?? "");
+    setPendingPhone(t?.phone ?? "");
     let chat = readLocalChat(t?.id ?? null);
     if (chat.length === 0 && !t) {
-      chat = [botMsg(GREETING, TREE.map((n) => n.id))];
+      chat = startFresh();
     }
     setLocal(chat);
     setView("chat");
     if (t) loadThread(t, true);
     requestAnimationFrame(() => composerRef.current?.focus());
+  }
+
+  // The first thing a new visitor sees: name + registered phone, then the welcome and options.
+  function startFresh(): ChatMsg[] {
+    const id = readVisitorId();
+    if (id && id.phone.trim()) {
+      setPendingName(id.name);
+      setPendingPhone(id.phone);
+      setIntake(false);
+      return [botMsg(GREETING, TREE.map((n) => n.id))];
+    }
+    setPendingName("");
+    setPendingPhone("");
+    setIntake(true);
+    setAwaiting("name");
+    return [botMsg(ASK_NAME)];
   }
 
   function openPanel() {
@@ -429,9 +480,10 @@ export function HelpWidget() {
     }
     let chat = readLocalChat(t?.id ?? null);
     if (chat.length === 0 && !t) {
-      chat = [botMsg(GREETING, TREE.map((n) => n.id))];
+      chat = startFresh();
     }
     if (t?.name) setPendingName(t.name);
+    if (t?.phone) setPendingPhone(t.phone);
     setLocal(chat);
     setView("chat");
     setOpen(true);
@@ -467,8 +519,12 @@ export function HelpWidget() {
     setLocal((l) => [...l, userMsg(node.label)]);
     if (node.contact) {
       // The bot's own message offered support; hand the visitor to the intake questions.
-      const knownName = (pendingName || ticket?.name || "").trim();
-      if (knownName) {
+      const id = readVisitorId();
+      const knownName = (pendingName || ticket?.name || id?.name || "").trim();
+      const knownPhone = (pendingPhone || ticket?.phone || id?.phone || "").trim();
+      if (knownName && knownPhone) {
+        void createTicket(knownName, knownPhone, "محتاج مساعدة من فريق الدعم.");
+      } else if (knownName) {
         setAwaiting("phone");
         botReply("حاضر! قبل ما أوصلك بفريق الدعم: رقم تليفونك؟");
       } else {
@@ -481,7 +537,7 @@ export function HelpWidget() {
       botReply("اختار المشكلة بالظبط:", node.children.map((c) => c.id));
       return;
     }
-    botReply(node.answer ?? "اكتب سؤالك هنا وفريق الدعم هيرد عليك.");
+    botReply(node.answer ?? "اكتب سؤالك هنا وفريق الدعم هيرد عليك.", [CONTACT_ID]);
   }
 
   async function createTicket(name: string, phone: string, firstMessage: string) {
@@ -511,10 +567,32 @@ export function HelpWidget() {
       setServer(null);
       setClosed(false);
       setLocal([...carried]);
-      botReply(`تمام يا ${name}! رسالتك بقت مع فريق الدعم وهيردو عليك هنا في المحادثة دي.`);
+      setLocal((l) => [...l, sysMsg(`تم نقلك لـ ${DEFAULT_SUPPORT_NAME} من الدعم`)]);
       await loadThread(t, true);
     } catch {
       setLocal((l) => l.filter((m) => !m.pending));
+      botReply("حصلت مشكلة في الاتصال، جرب تاني.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function endChat() {
+    if (!ticket || closed || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/help/${ticket.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ claim: ticket.claim, close: true }),
+      });
+      if (res.ok) {
+        setClosed(true);
+        await loadThread(ticket, true);
+      } else {
+        botReply("تعذر قفل المحادثة، جرب تاني.");
+      }
+    } catch {
       botReply("حصلت مشكلة في الاتصال، جرب تاني.");
     } finally {
       setBusy(false);
@@ -540,7 +618,7 @@ export function HelpWidget() {
       }
       setPendingName(name);
       setAwaiting("phone");
-      botReply("تشرفنا! ورقم تليفونك؟ عشان نقدر نرد عليك لو المحادثة اتقفلت.");
+      botReply(intake ? `تشرفنا يا ${name}! رقم تليفونك المسجل على الموقع؟` : "تشرفنا! ورقم تليفونك؟ عشان نقدر نرد عليك لو المحادثة اتقفلت.");
       return;
     }
     if (awaiting === "phone") {
@@ -551,6 +629,20 @@ export function HelpWidget() {
         return;
       }
       setAwaiting(null);
+      if (intake) {
+        // First-contact intake done: save the identity, then welcome + problem options.
+        setIntake(false);
+        setPendingPhone(phone);
+        const name = pendingName || "زائر";
+        writeVisitorId({ name, phone });
+        const pending = local.filter((m) => m.pending).map((m) => m.body);
+        if (pending.length > 0) {
+          await createTicket(name, phone, pending[pending.length - 1]);
+        } else {
+          botReply(`تمام يا ${name}! ${GREETING}`, TREE.map((n) => n.id));
+        }
+        return;
+      }
       const pending = local.filter((m) => m.pending).map((m) => m.body);
       const first = pending[pending.length - 1] ?? "محتاج مساعدة من فريق الدعم.";
       await createTicket(pendingName || ticket?.name || "زائر", phone, first);
@@ -559,16 +651,24 @@ export function HelpWidget() {
 
     // A normal message.
     if (!ticket) {
-      // No ticket yet: hold this as the first support message and collect name/phone in the chat.
+      // No ticket yet: hold this as the first support message; identity comes from the intake.
       setLocal((l) => [...l, userMsg(text, true)]);
-      const knownName = pendingName.trim();
+      const id = readVisitorId();
+      const knownName = (pendingName || id?.name || "").trim();
+      const knownPhone = (pendingPhone || id?.phone || "").trim();
+      if (knownName && knownPhone) {
+        await createTicket(knownName, knownPhone, text);
+        return;
+      }
       if (knownName) {
+        setPendingName(knownName);
         setAwaiting("phone");
         botReply("حاضر! قبل ما أوصل رسالتك للدعم: رقم تليفونك؟");
-      } else {
-        setAwaiting("name");
-        botReply("حاضر! قبل ما أوصل رسالتك لفريق الدعم: اسمك إيه؟");
+        return;
       }
+      setIntake(true);
+      setAwaiting("name");
+      botReply(ASK_NAME);
       return;
     }
 
@@ -648,6 +748,16 @@ export function HelpWidget() {
                 <MessageCircle className="h-5 w-5 text-brand-600" />
               )}
               <p className="flex-1 text-sm font-bold text-ink">{view === "list" ? "محادثاتك" : (staffLabel ?? "دعم Orderly")}</p>
+              {view === "chat" && ticket && !closed && (
+                <button
+                  type="button"
+                  onClick={endChat}
+                  disabled={busy}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11.5px] font-bold text-ink-mute transition hover:bg-slate-100 hover:text-ink disabled:opacity-50"
+                >
+                  إنهاء المحادثة
+                </button>
+              )}
               {view === "list" && (
                 <button
                   type="button"
@@ -756,6 +866,13 @@ export function HelpWidget() {
                         <span className="h-px flex-1 bg-slate-200" />
                       </div>
                     )}
+                    {m.kind === "sys" ? (
+                      <div className="flex items-center gap-2 py-1" aria-hidden>
+                        <span className="h-px flex-1 bg-slate-200" />
+                        <span className="text-[10.5px] font-semibold text-ink-mute">{m.body}</span>
+                        <span className="h-px flex-1 bg-slate-200" />
+                      </div>
+                    ) : (
                     <div className={cn("flex", m.kind === "user" ? "justify-start" : "justify-end")}>
                       <div className="max-w-[85%] space-y-1.5">
                         <div
@@ -784,6 +901,7 @@ export function HelpWidget() {
                         {m.kind === "bot" && m.chips && optionsRow(m.chips)}
                       </div>
                     </div>
+                    )}
                     </div>
                     );
                   })}
