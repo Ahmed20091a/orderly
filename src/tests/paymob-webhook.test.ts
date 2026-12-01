@@ -63,6 +63,12 @@ describe("paymob callback mapping", () => {
       expect(readPaymobTransaction({ ...tx, ...bad })!.success).toBe(false);
     }
   });
+  it("auth-only, capture-step and wrong-mode callbacks are not payments", () => {
+    for (const bad of [{ is_auth: true }, { is_capture: true }]) expect(readPaymobTransaction({ ...tx, ...bad })!.success).toBe(false);
+    expect(readPaymobTransaction({ ...tx, is_live: true }, "test")!.success).toBe(false);
+    expect(readPaymobTransaction({ ...tx, is_live: false }, "test")!.success).toBe(true);
+    expect(readPaymobTransaction({ ...tx, is_live: false }, "live")!.success).toBe(false);
+  });
   it("the redirect handler never changes order state", () => {
     const track = fs.readdirSync("src/app/track", { recursive: true }).map(String).filter((f) => /\.(ts|tsx)$/.test(f));
     for (const f of track) expect(fs.readFileSync(`src/app/track/${f}`, "utf8")).not.toMatch(/record_gateway_payment|payment_status\s*[:=]/);

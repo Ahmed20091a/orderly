@@ -27,6 +27,7 @@ const nav = [
   { href: "/admin/replacements", label: "طلبات بديلة", icon: RefreshCw },
   { href: "/admin/help", label: "تذاكر الدعم", icon: LifeBuoy },
   { href: "/admin/settings", label: "إعدادات المنصة", icon: Settings },
+  { href: "/admin/payments", label: "مراجعة المدفوعات", icon: ShieldCheck },
   { href: "/admin/audit", label: "سجل العمليات", icon: Activity },
 ];
 

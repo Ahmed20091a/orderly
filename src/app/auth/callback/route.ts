@@ -81,13 +81,16 @@ export async function GET(req: NextRequest) {
     const marked = await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: true });
     if (marked.error || marked.data !== true) return false;
     const claimed = await serviceRpc("claim_google_rotation", { p_user: user.id });
-    const rotated = claimed.error || claimed.data !== true ? null : await updateAuthUser(user.id, { password: randomBytes(32).toString("hex") }).catch(() => null);
+    // the token is the fence: only its holder may clear the marker, so a stalled worker cannot finish someone else's rotation
+    const token = claimed.error || !claimed.data ? null : claimed.data;
+    if (token === null) return false;
+    const rotated = await updateAuthUser(user.id, { password: randomBytes(32).toString("hex") }).catch(() => null);
     if (!rotated?.ok) return false;
     // the old password may have been used to open sessions on this account: end every session
     const revoked = await serviceRpc("revoke_user_sessions", { p_user: user.id });
     if (revoked.error) return false;
     // a marker that cannot be confirmed cleared is not "done": fail closed and retry on the next login
-    const cleared = await serviceRpc("set_google_rotation", { p_user: user.id, p_pending: false });
+    const cleared = await serviceRpc("finish_google_rotation", { p_user: user.id, p_token: token });
     if (cleared.error || cleared.data !== true) return false;
     return true;
   };

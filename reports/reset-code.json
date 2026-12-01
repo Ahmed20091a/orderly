@@ -126,12 +126,12 @@
     {
       "title": "8 parallel uses of the right code: exactly one succeeds",
       "ok": true,
-      "detail": "[\"none\",\"none\",\"none\",\"none\",\"ok\",\"none\",\"none\",\"none\"]"
+      "detail": "[\"ok\",\"none\",\"none\",\"none\",\"none\",\"none\",\"none\",\"none\"]"
     },
     {
       "title": "8 parallel wrong guesses: attempts never pass the cap of 5",
       "ok": true,
-      "detail": "{\"used\":5,\"bad\":[\"bad\",\"locked\",\"bad\",\"bad\",\"bad\",\"bad\",\"locked\",\"locked\"]}"
+      "detail": "{\"used\":5,\"bad\":[\"bad\",\"bad\",\"locked\",\"locked\",\"bad\",\"bad\",\"locked\",\"bad\"]}"
     },
     {
       "title": "after the parallel guesses the right code is still refused (locked)",

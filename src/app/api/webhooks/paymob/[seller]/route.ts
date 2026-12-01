@@ -30,12 +30,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ seller: string
   if (!obj || typeof obj !== "object") return reply(400);
 
   const cfg = await serviceRpc("get_gateway_for_webhook", { p_seller: seller, p_gateway: "paymob" });
-  const row = cfg.data as { fields: Record<string, string>; sealed: string } | null;
+  const row = cfg.data as { mode?: "test" | "live"; fields: Record<string, string>; sealed: string } | null;
   const secrets = row ? unseal("paymob", row.sealed) : null;
   if (!row || !secrets?.hmacSecret) return reply(401);
   if (!paymobHmacValid(obj as Record<string, unknown>, hmac, secrets.hmacSecret)) return reply(401);
 
-  const tx = readPaymobTransaction(obj as Record<string, unknown>);
+  const tx = readPaymobTransaction(obj as Record<string, unknown>, row.mode);
   if (!tx) return reply(400);
   const allowed = (row.fields.integrationId ?? "").split(",");
   if (!allowed.includes(tx.integrationId)) return reply(400);

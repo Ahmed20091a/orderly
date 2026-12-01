@@ -55,13 +55,13 @@ export interface PaymobResult {
 }
 
 /** Reads the fields the app needs, after the signature has been checked. */
-export function readPaymobTransaction(obj: Record<string, unknown>): PaymobResult | null {
+export function readPaymobTransaction(obj: Record<string, unknown>, mode?: "test" | "live"): PaymobResult | null {
   const order = obj.order && typeof obj.order === "object" ? (obj.order as Record<string, unknown>) : {};
   const ref = typeof order.merchant_order_id === "string" ? order.merchant_order_id : "";
   const amount = Number(obj.amount_cents);
   const txn = pick(obj, "id");
   const paymobOrderId = pick(obj, "order.id");
   if (!/^[0-9a-f]{32}$/.test(ref) || !txn || !/^\d{1,20}$/.test(paymobOrderId) || !Number.isInteger(amount) || amount < 0) return null;
-  const clean = obj.success === true && obj.pending === false && obj.error_occured === false && obj.is_refunded !== true && obj.is_voided !== true && obj.currency === "EGP";
+  const clean = obj.success === true && obj.pending === false && obj.error_occured === false && obj.is_refunded !== true && obj.is_voided !== true && obj.is_auth !== true && obj.is_capture !== true && obj.currency === "EGP" && (typeof obj.is_live !== "boolean" || mode === undefined || obj.is_live === (mode === "live"));
   return { success: clean, refPrefix: ref, txn, amountCents: amount, integrationId: pick(obj, "integration_id"), paymobOrderId };
 }

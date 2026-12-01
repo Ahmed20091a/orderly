@@ -28,7 +28,8 @@ export async function GET(request: Request) {
     rotations.attempted++;
     // claim atomically: a concurrent OAuth callback rotation or another worker skips this row
     const claimed = await serviceRpc("claim_google_rotation", { p_user: row.user_id });
-    if (claimed.error || claimed.data !== true) continue;
+    const token = claimed.error || !claimed.data ? null : claimed.data;
+    if (token === null) continue;
     const done = await updateAuthUser(row.user_id, { password: randomBytes(32).toString("hex") }).catch(() => null);
     const revoked = done?.ok ? await serviceRpc("revoke_user_sessions", { p_user: row.user_id }) : null;
     if (!done?.ok || !revoked || revoked.error) {
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
       continue;
     }
     // success counts only after the marker is CONFIRMED cleared; otherwise it stays retryable and counts as failed
-    const cleared = await serviceRpc("set_google_rotation", { p_user: row.user_id, p_pending: false });
+    const cleared = await serviceRpc("finish_google_rotation", { p_user: row.user_id, p_token: token });
     if (!cleared.error && cleared.data === true) rotations.ok++;
     else rotations.failed++;
   }

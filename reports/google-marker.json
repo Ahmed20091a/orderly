@@ -1,6 +1,6 @@
 {
   "suite": "google-marker",
-  "total": 9,
+  "total": 19,
   "failed": 0,
   "results": [
     {
@@ -29,6 +29,56 @@
       "detail": ""
     },
     {
+      "title": "a claim returns a fencing token",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a second claim while the lease is live gets nothing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a wrong token cannot finish",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "a refused finish leaves the marker and the claim intact",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the unfenced clear cannot remove a claimed marker",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "an expired lease can be re-claimed and yields a new token",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the stale holder's finish is refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the marker survives the stale finish",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "the current holder's finish succeeds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "title": "and the marker is gone",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "title": "clearing removes it",
       "ok": true,
       "detail": ""
@@ -36,12 +86,12 @@
     {
       "title": "anon cannot call the functions or read the table",
       "ok": true,
-      "detail": "permission denied for function google_rotation_pending | permission denied for table google_rotation_marker"
+      "detail": "permission denied for function google_rotation_pending | permission denied for table google_rotation_marker | permission denied for function claim_google_rotation | permission denied for function finish_google_rotation"
     },
     {
       "title": "authenticated cannot call the functions or read the table",
       "ok": true,
-      "detail": "permission denied for function google_rotation_pending | permission denied for table google_rotation_marker"
+      "detail": "permission denied for function google_rotation_pending | permission denied for table google_rotation_marker | permission denied for function claim_google_rotation | permission denied for function finish_google_rotation"
     },
     {
       "title": "deleting the user removes the marker",

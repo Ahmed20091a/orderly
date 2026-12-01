@@ -288,7 +288,8 @@ export interface Database {
       list_due_platform_pulls: { Args: Record<string, never>; Returns: { seller_id: string; platform: string }[] };
       remove_platform_connection: { Args: { p_platform: string }; Returns: undefined };
       set_google_rotation: { Args: { p_user: string; p_pending: boolean }; Returns: boolean };
-      claim_google_rotation: { Args: { p_user: string }; Returns: boolean };
+      claim_google_rotation: { Args: { p_user: string }; Returns: string | null };
+      finish_google_rotation: { Args: { p_user: string; p_token: string }; Returns: boolean };
       admin_save_push_subscription: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string }; Returns: undefined };
       admin_drop_push_subscription: { Args: { p_endpoint: string }; Returns: undefined };
       list_push_subscriptions: { Args: Record<string, never>; Returns: { endpoint: string; p256dh: string; auth: string }[] };
