@@ -212,6 +212,7 @@ export default function StorePage() {
   // the enabled methods decide what the customer can pick; a store with cash off never offers it
   const activePayment: PayOption = config && config.payOptions.length > 0 && !config.payOptions.includes(payment) ? config.payOptions[0] : payment;
   const transferDetail = activePayment === "instapay" || activePayment === "vodafone_cash" ? (config?.payDetails[activePayment] || config?.transferHandle || "") : "";
+  const cashNote = activePayment === "cash" ? config?.payDetails.cash || "" : "";
   const contactLink = store.contactWhatsapp
     ? supportWhatsappLink(store.contactWhatsapp, `أهلاً ${store.storeName}، عندي سؤال عن طلبي.`)
     : null;
