@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Store,
   Truck,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,7 @@ export default function TrackOrderPage() {
 
   const flowIndex = ORDER_STATUS_FLOW.indexOf(order.status);
   const cancelled = order.reviewStatus === "rejected" || order.status === "cancelled" || order.status === "returned";
+  const deliveryFailed = order.deliveryStatus === "failed";
 
   return (
     <div className="min-h-screen bg-sand-50">
@@ -117,19 +119,20 @@ export default function TrackOrderPage() {
           <div className="p-5">
             <div className="flex items-center justify-between gap-1">
               {ORDER_STATUS_FLOW.map((status, index) => {
-                const done = flowIndex >= index && !cancelled;
+                const failedStep = deliveryFailed && !cancelled && status === "delivered";
+                const done = flowIndex >= index && !cancelled && !failedStep;
                 return (
                   <div key={status} className="flex flex-1 flex-col items-center gap-1.5">
                     <div
                       className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ${
-                        done ? "bg-brand-600 text-white" : "bg-slate-100 text-ink-mute"
+                        done ? "bg-brand-600 text-white" : failedStep ? "bg-rose-600 text-white" : "bg-slate-100 text-ink-mute"
                       }`}
                     >
-                      {done ? <Check className="h-3.5 w-3.5" /> : index + 1}
+                      {done ? <Check className="h-3.5 w-3.5" /> : failedStep ? <X className="h-3.5 w-3.5" /> : index + 1}
                     </div>
                     <span
                       className={`text-center text-[10px] font-semibold ${
-                        done ? "text-brand-800" : "text-ink-mute"
+                        done ? "text-brand-800" : failedStep ? "text-rose-700" : "text-ink-mute"
                       }`}
                     >
                       {ORDER_STATUS_LABEL[status]}

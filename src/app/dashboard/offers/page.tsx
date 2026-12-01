@@ -10,6 +10,8 @@ import { useToast } from "@/components/ui/toast";
 import { useApi } from "@/lib/api";
 import { DEFAULT_STORE_CONFIG, GOVERNORATES, normalizeCode, type Coupon, type PayOption, type StoreConfig } from "@/lib/pricing";
 
+const arDigits = (value: string) => value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+
 const PAY: { key: PayOption; label: string }[] = [
   { key: "cash", label: "الدفع عند الاستلام" },
   { key: "instapay", label: "تحويل إنستاباي" },
@@ -49,12 +51,13 @@ export default function OffersPage() {
 
   function addCoupon() {
     const code = normalizeCode(coupon.code);
-    const value = Number(coupon.value);
-    if (!/^[A-Z0-9_-]{3,20}$/.test(code)) return toast.push("الكود 3 إلى 20 حرف إنجليزي أو رقم", "error");
-    if (!(value > 0)) return toast.push("قيمة الخصم غير صالحة", "error");
-    if (coupon.kind === "percent" && value > 90) return toast.push("النسبة بحد أقصى 90", "error");
+    const value = Number(arDigits(coupon.value));
+    if (!/^[A-Z0-9_-]{3,20}$/.test(code)) return toast.push("الكود 3 إلى 20 حرف إنجليزي أو رقم، بدون مسافات", "error");
+    if (coupon.value.trim() === "" || Number.isNaN(value)) return toast.push("اكتب قيمة الخصم بالأرقام", "error");
+    if (!(value > 0)) return toast.push("قيمة الخصم لازم تكون أكبر من صفر", "error");
+    if (coupon.kind === "percent" && value > 90) return toast.push("النسبة بحد أقصى 90%", "error");
     if (config.coupons.some((c) => c.code === code)) return toast.push("الكود موجود بالفعل", "error");
-    void save({ ...config, coupons: [...config.coupons, { code, kind: coupon.kind, value, minSubtotal: Number(coupon.minSubtotal) || 0, active: true, maxUses: Math.max(0, Math.trunc(Number(coupon.maxUses) || 0)), perPhone: Math.max(0, Math.trunc(Number(coupon.perPhone) || 0)), expiresAt: coupon.expiresAt }] });
+    void save({ ...config, coupons: [...config.coupons, { code, kind: coupon.kind, value, minSubtotal: Number(arDigits(coupon.minSubtotal)) || 0, active: true, maxUses: Math.max(0, Math.trunc(Number(arDigits(coupon.maxUses)) || 0)), perPhone: Math.max(0, Math.trunc(Number(arDigits(coupon.perPhone)) || 0)), expiresAt: coupon.expiresAt }] });
     setCoupon({ code: "", kind: "percent", value: "", minSubtotal: "", maxUses: "", perPhone: "", expiresAt: "" });
   }
 
@@ -160,11 +163,11 @@ export default function OffersPage() {
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="qmin">عدد القطع</Label>
-            <Input id="qmin" type="number" min="0" dir="ltr" value={config.qtyOffer.minQty} onChange={(e) => setConfig({ ...config, qtyOffer: { ...config.qtyOffer, minQty: Number(e.target.value) } })} />
+            <Input id="qmin" type="number" min="0" dir="ltr" value={config.qtyOffer.minQty} onChange={(e) => setConfig({ ...config, qtyOffer: { ...config.qtyOffer, minQty: Number(arDigits(e.target.value)) } })} />
           </div>
           <div>
             <Label htmlFor="qpct">نسبة الخصم %</Label>
-            <Input id="qpct" type="number" min="0" max="50" dir="ltr" value={config.qtyOffer.percent} onChange={(e) => setConfig({ ...config, qtyOffer: { ...config.qtyOffer, percent: Number(e.target.value) } })} />
+            <Input id="qpct" type="number" min="0" max="50" dir="ltr" value={config.qtyOffer.percent} onChange={(e) => setConfig({ ...config, qtyOffer: { ...config.qtyOffer, percent: Number(arDigits(e.target.value)) } })} />
           </div>
         </CardContent>
       </Card>
@@ -228,7 +231,9 @@ export default function OffersPage() {
               </Select>
             </div>
             <div>
-              <Label htmlFor="cval">القيمة</Label>
+              <Label htmlFor="cval" hint={coupon.kind === "percent" ? "نسبة من قيمة الطلب، بحد أقصى 90" : "مبلغ ثابت بالجنيه"}>
+                {coupon.kind === "percent" ? "النسبة %" : "المبلغ"}
+              </Label>
               <Input id="cval" type="number" min="0" dir="ltr" value={coupon.value} onChange={(e) => setCoupon({ ...coupon, value: e.target.value })} />
             </div>
             <div>

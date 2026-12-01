@@ -238,6 +238,14 @@ export default function OrderDetailPage() {
             >
               إلغاء الطلب
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || (order.status === "delivered" && order.deliveryStatus === "delivered" && order.paymentStatus === "paid")}
+              onClick={() => patch({ status: "delivered", deliveryStatus: "delivered", paymentStatus: "paid" })}
+            >
+              تسليم وتحصيل مع بعض
+            </Button>
           </div>
         </CardContent>
       </Card>
