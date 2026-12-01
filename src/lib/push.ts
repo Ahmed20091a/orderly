@@ -12,7 +12,12 @@ function configured(): boolean {
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) return false;
   if (!ready) {
-    webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:support@orderly-eg.vercel.app", pub, priv);
+    try {
+      webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:support@orderly-eg.vercel.app", pub, priv);
+    } catch {
+      // Bad key material must never break the request that triggered the notification.
+      return false;
+    }
     ready = true;
   }
   return true;
@@ -21,8 +26,18 @@ function configured(): boolean {
 type Sub = { endpoint: string; p256dh: string; auth: string };
 
 export async function notifyAdmins(title: string, body: string): Promise<void> {
-  if (!configured()) return;
-  const subs = await serviceRpc("list_push_subscriptions", {});
+  // Best-effort only: a push failure must never fail the ticket/message request.
+  try {
+    if (!configured()) return;
+  } catch {
+    return;
+  }
+  let subs: Awaited<ReturnType<typeof serviceRpc>>;
+  try {
+    subs = await serviceRpc("list_push_subscriptions", {});
+  } catch {
+    return;
+  }
   if (subs.error || !Array.isArray(subs.data)) return;
   const payload = JSON.stringify({ title, body, url: "/admin/help" });
   await Promise.allSettled(

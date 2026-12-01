@@ -97,6 +97,12 @@ const CHAT_NEW_KEY = "orderly.help.chat.new";
 const chatKey = (ticketId: string | null) => (ticketId ? `orderly.help.chat.${ticketId}` : CHAT_NEW_KEY);
 const POLL_MS = 15_000;
 const TYPING_MS = 1000;
+// Intake steps reply a little slower so the two-step form feels like a person reading it.
+const INTAKE_TYPING_MS = 2000;
+// Visitor-side privacy: conversations disappear after more than 5 minutes away from the site.
+const LASTSEEN_KEY = "orderly.help.lastseen.v1";
+const AWAY_MS = 5 * 60_000;
+const NEW_CHAT_LOCKED_NOTE = "لازم تنهي المحادثة الحالية الأول عشان تبدأ محادثة جديدة.";
 const NUDGE_MS = 60_000;
 const DEFAULT_TOPIC: HelpTopic = "حاجة تانية";
 
@@ -226,6 +232,7 @@ export function HelpWidget() {
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
   const [awaiting, setAwaiting] = useState<"name" | "phone" | null>(null);
+  const [intakeDraft, setIntakeDraft] = useState("");
   const [intake, setIntake] = useState(false);
   const [pendingName, setPendingName] = useState("");
   const [pendingPhone, setPendingPhone] = useState("");
@@ -247,6 +254,21 @@ export function HelpWidget() {
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    // Visitor-side privacy: after more than 5 minutes away from the site, the visitor's
+    // conversations disappear from this device. Server tickets and the admin view are untouched.
+    try {
+      const last = Number(localStorage.getItem(LASTSEEN_KEY) ?? 0);
+      if (last > 0 && Date.now() - last > AWAY_MS) {
+        localStorage.removeItem(LIST_KEY);
+        localStorage.removeItem(ACTIVE_KEY);
+        Object.keys(localStorage)
+          .filter((k) => k.startsWith("orderly.help.chat."))
+          .forEach((k) => localStorage.removeItem(k));
+      }
+      localStorage.setItem(LASTSEEN_KEY, String(Date.now()));
+    } catch {
+      /* private mode: nothing persists anyway */
+    }
     // Migrate the single-ticket storage into the conversations list.
     const list = readList();
     const active = readActive();
@@ -256,6 +278,29 @@ export function HelpWidget() {
     }
     setTicketList(list);
     setTicket(active);
+  }, []);
+
+  // Keep the last-seen stamp fresh while the visitor is on the site.
+  useEffect(() => {
+    const stamp = () => {
+      try {
+        localStorage.setItem(LASTSEEN_KEY, String(Date.now()));
+      } catch {
+        /* private mode */
+      }
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") stamp();
+    };
+    stamp();
+    const timer = setInterval(stamp, 30_000);
+    window.addEventListener("pagehide", stamp);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("pagehide", stamp);
+      document.removeEventListener("visibilitychange", onHide);
+    };
   }, []);
 
   // While the panel is closed, check once a minute for staff replies and badge the launcher.
@@ -422,7 +467,7 @@ export function HelpWidget() {
     return null;
   }
 
-  function botReply(body: string, chips?: string[]) {
+  function botReply(body: string, chips?: string[], delayMs: number = TYPING_MS) {
     // Every options group ends with a direct "talk to support" choice.
     if (chips && !chips.includes(CONTACT_ID)) chips = [...chips, CONTACT_ID];
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -435,7 +480,7 @@ export function HelpWidget() {
     typingTimer.current = setTimeout(() => {
       setTyping(false);
       setLocal((l) => [...l, botMsg(body, chips)]);
-    }, TYPING_MS);
+    }, delayMs);
   }
 
   function activate(t: Stored | null) {
@@ -520,6 +565,51 @@ export function HelpWidget() {
 
   function startNew() {
     activate(null);
+  }
+
+  // Dedicated intake steps: one input + its own confirm button per step (name, then registered
+  // phone). The bot replies about two seconds after each confirm, typing indicator shown.
+  function confirmIntake() {
+    const text = intakeDraft.trim();
+    if (!text || busy) return;
+    if (awaiting === "name") {
+      const name = cleanHelpName(text);
+      if (!name) {
+        botReply("اكتب اسم صحيح (حرفين على الأقل).", undefined, INTAKE_TYPING_MS);
+        return;
+      }
+      setLocal((l) => [...l, userMsg(text)]);
+      setIntakeDraft("");
+      setPendingName(name);
+      setAwaiting("phone");
+      botReply(intake ? `تشرفنا يا ${name}! رقم تليفونك المسجل على الموقع؟` : "تشرفنا! ورقم تليفونك؟ عشان نقدر نرد عليك لو المحادثة اتقفلت.", undefined, INTAKE_TYPING_MS);
+      return;
+    }
+    if (awaiting === "phone") {
+      const phone = cleanHelpPhone(text);
+      if (!phone) {
+        botReply("اكتب رقم تليفون صحيح (٨ أرقام على الأقل).", undefined, INTAKE_TYPING_MS);
+        return;
+      }
+      setLocal((l) => [...l, userMsg(text)]);
+      setIntakeDraft("");
+      setAwaiting(null);
+      const pending = local.filter((m) => m.pending).map((m) => m.body);
+      if (intake) {
+        setIntake(false);
+        setPendingPhone(phone);
+        const name = pendingName || "زائر";
+        writeVisitorId({ name, phone });
+        if (pending.length > 0) {
+          void createTicket(name, phone, pending[pending.length - 1]);
+        } else {
+          botReply(`تمام يا ${name}! ${GREETING}`, TREE.map((n) => n.id), INTAKE_TYPING_MS);
+        }
+        return;
+      }
+      const first = pending[pending.length - 1] ?? "محتاج مساعدة من فريق الدعم.";
+      void createTicket(pendingName || ticket?.name || "زائر", phone, first);
+    }
   }
 
   function tapNode(node: TreeNode) {
@@ -837,13 +927,20 @@ export function HelpWidget() {
                       );
                     })
                 )}
-                {/* New conversation, like WhatsApp's green plus — WhatsApp shortcut at the opposite corner */}
+                {/* New conversation, like WhatsApp's green plus. Locked while a conversation is
+                    still open: the visitor ends it first, then starts a new one. */}
+                {ticket && !closed && (
+                  <span className="absolute bottom-[4.75rem] left-4 max-w-[230px] rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] font-bold leading-4 text-ink-mute shadow">
+                    {NEW_CHAT_LOCKED_NOTE}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={startNew}
+                  disabled={Boolean(ticket && !closed)}
                   aria-label="محادثة جديدة"
                   title="محادثة جديدة"
-                  className="absolute bottom-4 left-4 grid h-12 w-12 place-items-center rounded-full bg-[#157f3c] text-white shadow-lift transition hover:scale-[1.05] hover:bg-[#0f6a31]"
+                  className="absolute bottom-4 left-4 grid h-12 w-12 place-items-center rounded-full bg-[#157f3c] text-white shadow-lift transition hover:scale-[1.05] hover:bg-[#0f6a31] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
                 >
                   <Plus className="h-6 w-6" />
                 </button>
@@ -939,8 +1036,40 @@ export function HelpWidget() {
                   )}
                 </div>
 
-                {/* Composer: fixed at the panel bottom, outside the scroll area. After a close,
-                    the next message starts a new conversation automatically. */}
+                {/* Intake steps get their own input + confirm button; the normal composer
+                    comes back once identity is confirmed. After a close, the next message
+                    starts a new conversation automatically. */}
+                {awaiting === "name" || awaiting === "phone" ? (
+                  <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={intakeDraft}
+                        onChange={(e) => setIntakeDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            confirmIntake();
+                          }
+                        }}
+                        inputMode={awaiting === "phone" ? "tel" : "text"}
+                        maxLength={awaiting === "phone" ? 20 : 60}
+                        autoFocus
+                        aria-label={awaiting === "name" ? "اسمك" : "رقم تليفونك المسجل"}
+                        placeholder={awaiting === "name" ? "اكتب اسمك هنا" : "اكتب رقم تليفونك المسجل هنا"}
+                        className="h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 text-[16px] text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10"
+                      />
+                      <button
+                        type="button"
+                        onClick={confirmIntake}
+                        disabled={!intakeDraft.trim() || busy}
+                        aria-label="تأكيد"
+                        className="h-11 shrink-0 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        تأكيد
+                      </button>
+                    </div>
+                  </div>
+                ) : (
                 <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                   <div className="flex items-end gap-2">
                     <textarea
@@ -973,6 +1102,7 @@ export function HelpWidget() {
                     </button>
                   </div>
                 </div>
+                )}
               </>
             )}
           </div>
