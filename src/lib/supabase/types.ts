@@ -307,6 +307,7 @@ export interface Database {
       issue_signup_code: { Args: { p_user: string; p_hash: string }; Returns: string };
       check_signup_code: { Args: { p_user: string; p_hash: string }; Returns: string };
       get_gateway_for_webhook: { Args: { p_seller: string; p_gateway: string }; Returns: Json | null };
+      record_gateway_intention: { Args: { p_public_id: string; p_paymob_order: string }; Returns: boolean };
       record_gateway_payment: { Args: { p_seller: string; p_gateway: string; p_ref_prefix: string; p_txn: string; p_amount_cents: number; p_success: boolean; p_paymob_order?: string | null; p_integration?: string | null }; Returns: string };
       admin_issue_email_code: { Args: { p_hash: string }; Returns: string };
       admin_verify_email_code: { Args: { p_hash: string }; Returns: string };

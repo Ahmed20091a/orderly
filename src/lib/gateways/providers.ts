@@ -142,7 +142,10 @@ export async function createPayment(r: PayRequest, fetcher: Fetcher = fetch as F
     const url = new URL("https://eg.checkout.paymob.com/");
     url.searchParams.set("publicKey", r.fields.publicKey);
     url.searchParams.set("clientSecret", secret);
-    return { ok: true, url: url.toString() };
+    // the intention's Paymob order id is stored on the order, so a later callback is bound to this intention
+    const orderId = body.intention_order_id;
+    const reference = typeof orderId === "number" || typeof orderId === "string" ? String(orderId) : undefined;
+    return { ok: true, url: url.toString(), reference };
   }
   if (r.gateway === "kashier") {
     const nested = body.data && typeof body.data === "object" ? (body.data as Record<string, unknown>) : {};

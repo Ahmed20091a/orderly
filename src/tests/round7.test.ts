@@ -81,6 +81,12 @@ describe("gateway requests", () => {
     const f = await createPayment(base({ gateway: "fawry" }), reply(200, { statusCode: 200, referenceNumber: "9876543" }));
     expect(f.ok && f.reference).toBe("9876543");
   });
+  it("returns the Paymob order id from the intention so it can be bound to the order", async () => {
+    const p = await createPayment(base({}), reply(201, { client_secret: "cs_123", intention_order_id: 987654321 }));
+    expect(p.ok && p.reference).toBe("987654321");
+    const missing = await createPayment(base({}), reply(201, { client_secret: "cs_123" }));
+    expect(missing.ok && missing.reference).toBeUndefined();
+  });
   it("reports gateway errors without leaking their body", async () => {
     const r = await createPayment(base({}), reply(401, { detail: "sk_test_secretvalue is wrong" }));
     expect(r).toEqual({ ok: false, error: expect.any(String) });

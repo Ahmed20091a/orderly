@@ -36,5 +36,9 @@ export async function POST(req: Request) {
     customer: { name: data.customer_name, phone: data.customer_phone.replace(/[^0-9+]/g, "") },
   });
   if (!result.ok) return json({ error: result.error }, 502);
+  if (result.reference) {
+    // binds the order to this exact intention; a callback for any other intention is an order_mismatch
+    await serviceRpc("record_gateway_intention", { p_public_id: publicId, p_paymob_order: result.reference });
+  }
   return json({ url: result.url ?? null });
 }

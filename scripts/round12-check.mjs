@@ -150,6 +150,28 @@ const n = async (sql, p = []) => Number((await o.query(sql, p)).rows[0].n);
   await c.query("reset all");
 }
 
+// ---- gateway intention binding (0072): the callback must match the intention stored at pay time
+{
+  await actAs(c, { role: "owner" });
+  const shirtB = (await o.query("select id from public.products where seller_id=$1", [IDS.A])).rows[0].id;
+  await actAs(c, { role: "service_role" });
+  const linesB = JSON.stringify([{ product_id: shirtB, quantity: 1 }]);
+  const custB = JSON.stringify({ name: "منى", phone: "01077770009", address: "شارع 3", notes: "" });
+  const prB = JSON.stringify({ governorate: "القاهرة", shipping: 0, discount: 0, payment: "cash" });
+  const pubB = (await c.query("select public.submit_store_order('shop-a',$1::jsonb,$2::jsonb,null::uuid,$3::jsonb,null) p", [custB, linesB, prB])).rows[0].p;
+  const rowB = (await o.query("select id, total, public_id, left(public_id,32) r from public.orders where public_id=$1", [pubB])).rows[0];
+  const centsB = Math.round(Number(rowB.total) * 100);
+  const recB = (t, po) => c.query("select public.record_gateway_payment($1,'paymob',$2,$3,$4,true,$5,null) r", [IDS.A, rowB.r, t, centsB, po]).then((x) => x.rows[0].r);
+  suite.check("a malformed intention reference is refused", (await c.query("select public.record_gateway_intention('nope','123') r")).rows[0].r === false);
+  suite.check("the intention's Paymob order id is stored on the order", (await c.query("select public.record_gateway_intention($1,'po-100') r", [rowB.public_id])).rows[0].r === true);
+  suite.check("a callback for a Paymob order never bound is an order_mismatch", (await recB("t-bind-1", "po-999")) === "order_mismatch");
+  suite.check("the mismatch pays nothing", (await o.query("select payment_status from public.orders where id=$1", [rowB.id])).rows[0].payment_status === "unpaid");
+  suite.check("a callback for the bound intention pays", (await recB("t-bind-2", "po-100")) === "paid");
+  suite.check("rebinding a paid order is refused", (await c.query("select public.record_gateway_intention($1,'po-101') r", [rowB.public_id])).rows[0].r === false);
+  suite.check("replaying the paid intention is already_paid", (await recB("t-bind-3", "po-100")) === "already_paid");
+  suite.check("replaying a superseded intention after payment is an order_mismatch", (await recB("t-bind-4", "po-101")) === "order_mismatch");
+}
+
 // ---- pack 4 review round
 {
   await actAs(c, { role: "owner" });

@@ -91,6 +91,8 @@ jobs:
         run: npm run test:google-link-trigger
       - name: اختبارات ملف واحد لكل دخول
         run: npm run test:one-profile
+      - name: اختبارات الجولة 12
+        run: npm run test:round12
       - name: رفع تقارير قاعدة البيانات
         if: always()
         uses: actions/upload-artifact@v4
