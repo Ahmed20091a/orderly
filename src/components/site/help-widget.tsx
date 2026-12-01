@@ -504,7 +504,10 @@ export function HelpWidget() {
         return;
       }
       if (!res.ok || !data.ticket) {
-        if (!silent) setLocal((l) => [...l, botMsg("تعذر تحميل المحادثة، جرب تاني.")]);
+        if (!silent) {
+          setLocal((l) => [...l, botMsg("تعذر تحميل المحادثة، جرب تاني.")]);
+          playMessageSound();
+        }
         return;
       }
       setServer(data.ticket);
@@ -514,7 +517,10 @@ export function HelpWidget() {
       // Server copies replace optimistic local bubbles.
       setLocal((l) => l.filter((m) => !m.pending));
     } catch {
-      if (!silent) setLocal((l) => [...l, botMsg("حصلت مشكلة في الاتصال، جرب تاني.")]);
+      if (!silent) {
+        setLocal((l) => [...l, botMsg("حصلت مشكلة في الاتصال، جرب تاني.")]);
+        playMessageSound();
+      }
     }
   }, [ticket?.id, startFresh]);
 
@@ -644,6 +650,7 @@ export function HelpWidget() {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (still) {
       setLocal((l) => [...l, botMsg(body, chips)]);
+      playMessageSound();
       return;
     }
     setTyping(true);
@@ -651,6 +658,7 @@ export function HelpWidget() {
     typingTimer.current = setTimeout(() => {
       setTyping(false);
       setLocal((l) => [...l, botMsg(body, chips)]);
+      playMessageSound();
     }, delayMs);
   }
 
