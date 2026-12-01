@@ -5,7 +5,7 @@ import { serviceRpc, updateAuthUser } from "@/lib/supabase/server";
 import { sendMail } from "@/lib/mailer";
 import { syncShopify } from "@/lib/platforms/pull-sync";
 import { proxyMode } from "@/lib/client-ip";
-import { digestMail } from "@/lib/owner-notify";
+import { digestMail, notifyOwnerPaymentException } from "@/lib/owner-notify";
 
 export const dynamic = "force-dynamic";
 
@@ -60,8 +60,18 @@ export async function GET(request: Request) {
     if (r && r.status === "ok") pulls.ok++;
     else pulls.failed++;
   }
+  // retry payment-exception notifications the webhook could not deliver; the outbox row is
+  // the durable record, and every attempt (sent or not) is written back to it
+  const pending = await serviceRpc("list_pending_payment_exceptions", {});
+  const exceptions = { attempted: 0, sent: 0 };
+  for (const row of (pending.data ?? []) as { outcome: string; amount_cents: number; provider_txn: string | null }[]) {
+    exceptions.attempted++;
+    const ok = await notifyOwnerPaymentException(row.outcome, row.amount_cents).catch(() => false);
+    if (row.provider_txn) await serviceRpc("record_payment_exception_attempt", { p_txn: row.provider_txn, p_sent: ok });
+    if (ok) exceptions.sent++;
+  }
   const mail = digestMail(data as never);
   const sent = await sendMail(to, "ملخص Orderly اليومي", mail.text, process.env, mail.html);
   const healthy = sent && rotations.failed === 0;
-  return NextResponse.json({ ok: healthy, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok", pulls, rotations }, { status: healthy ? 200 : 502 });
+  return NextResponse.json({ ok: healthy, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok", pulls, rotations, exceptions }, { status: healthy ? 200 : 502 });
 }

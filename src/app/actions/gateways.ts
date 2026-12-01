@@ -4,6 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { enforceRateLimit, tooMany } from "@/lib/rate-limit";
 import { sanitizeConfig } from "@/lib/pricing";
 import { EMPTY_GATEWAY, GATEWAY_IDS, GATEWAYS, isGatewayId, type GatewayId, type GatewayMode, type GatewayState } from "@/lib/gateways/catalog";
+import { normalizeIntegrationIds } from "@/lib/integration-ids";
 import type { Json } from "@/lib/supabase/types";
 import type { Result } from "@/lib/types";
 
@@ -43,7 +44,8 @@ export async function saveGatewayAction(
   if (!limited.ok) return tooMany(limited);
   const fields: Record<string, string> = {};
   for (const f of GATEWAYS[id].fields.filter((x) => !x.secret)) {
-    const v = typeof input?.fields?.[f.key] === "string" ? input.fields[f.key].trim() : "";
+    let v = typeof input?.fields?.[f.key] === "string" ? input.fields[f.key].trim() : "";
+    if (f.key === "integrationId") v = normalizeIntegrationIds(v);
     if (!f.pattern.test(v)) return { ok: false, error: `قيمة غير صالحة: ${f.label}` };
     fields[f.key] = v;
   }

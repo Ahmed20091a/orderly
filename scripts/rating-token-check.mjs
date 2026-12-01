@@ -58,9 +58,14 @@ const a = await submit();
 await o.query("update public.feedback set archived_at = now() where id=$1", [a.id]);
 suite.check("an archived row refuses the right token: false", (await consume(svc, a.id, a.rating_token)) === false);
 
-// the retired pre-token overload always refuses
-const l = await submit();
-suite.check("legacy overload rate_feedback(uuid, smallint) always refuses", (await svc.query("select public.rate_feedback($1, 5::smallint) r", [l.id])).rows[0].r === false);
+// the retired pre-token overload is dropped (0097) and must never be reintroduced:
+// this is the CI assertion that fails if the 2-argument signature ever comes back
+const legacy = await svc.query(`select count(*)::int n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+  where ns.nspname = 'public' and p.proname = 'rate_feedback' and p.pronargs = 2`);
+suite.check("legacy overload rate_feedback(uuid, smallint) is dropped and stays dropped", legacy.rows[0].n === 0, `2-arg signatures present: ${legacy.rows[0].n}`);
+const current = await svc.query(`select count(*)::int n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+  where ns.nspname = 'public' and p.proname = 'rate_feedback' and p.pronargs = 3`);
+suite.check("the token-based rate_feedback(uuid, smallint, text) overload is the only one deployed", current.rows[0].n === 1, `3-arg signatures present: ${current.rows[0].n}`);
 
 await svc.end();
 await o.end();

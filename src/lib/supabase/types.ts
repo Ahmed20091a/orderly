@@ -318,6 +318,8 @@ export interface Database {
       revoke_user_sessions: { Args: { p_user: string }; Returns: number };
       audit_google_rotation_failed: { Args: { p_user: string; p_reason?: string }; Returns: undefined };
       record_gateway_payment: { Args: { p_seller: string; p_gateway: string; p_ref_prefix: string; p_txn: string; p_amount_cents: number; p_success: boolean; p_paymob_order?: string | null; p_integration?: string | null; p_currency?: string | null }; Returns: string };
+      record_payment_exception_attempt: { Args: { p_txn: string; p_sent: boolean }; Returns: undefined };
+      list_pending_payment_exceptions: { Args: { p_limit?: number }; Returns: { outcome: string; amount_cents: number; provider_txn: string | null; attempts: number }[] };
       prepare_signup_email: { Args: { p_email: string }; Returns: string };
       list_open_products: { Args: { p_q?: string | null; p_limit?: number }; Returns: Json };
       issue_signup_code: { Args: { p_user: string; p_hash: string }; Returns: string };

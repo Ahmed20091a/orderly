@@ -272,6 +272,43 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   const badRef = await pay("select public.record_gateway_payment($1,'paymob','not-a-real-ref','t-bad-ref',$2,true,'po-cc','seed-int','EGP') r", [IDS.A, cents]);
   suite.check("malformed reference prefix is rejected as invalid", badRef === "invalid", badRef);
 
+  // ---- reviewer round 5 ----
+  // explicit amount validation: negative and null amounts are rejected, not coerced
+  const negAmt = await pay("select public.record_gateway_payment($1,'paymob',$2,'t-neg-amt',$3,true,'po-cc','seed-int','EGP') r", [IDS.A, pub.slice(0, 32), -1]);
+  suite.check("negative amount is rejected as invalid", negAmt === "invalid", negAmt);
+  const nullAmt = await pay("select public.record_gateway_payment($1,'paymob',$2,'t-null-amt',$3,true,'po-cc','seed-int','EGP') r", [IDS.A, pub.slice(0, 32), null]);
+  suite.check("null amount is rejected as invalid", nullAmt === "invalid", nullAmt);
+  const negRows = Number((await db.owner.query("select count(*) n from public.order_payments where provider_txn in ('t-neg-amt','t-null-amt')")).rows[0].n);
+  suite.check("no payment rows were recorded for the invalid amounts", negRows === 0, `rows=${negRows}`);
+
+  // integration-id normalization: a stored list with spaces and duplicates still matches
+  await db.owner.query("update public.seller_gateways set fields = fields || $1::jsonb where seller_id = $2", [JSON.stringify({ integrationId: " seed-int , seed-int-2 ,seed-int " }), IDS.A]);
+  const ins2 = await db.owner.query(
+    "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
+    [IDS.A]);
+  const pub2 = ins2.rows[0].public_id;
+  const trimmedInt = await pay("select public.record_gateway_payment($1,'paymob',$2,'t-trim-int',$3,true,'po-cc',$4,'EGP') r", [IDS.A, pub2.slice(0, 32), cents, "seed-int-2"]);
+  suite.check("second id in a space-padded configured list pays (normalization)", trimmedInt === "paid", trimmedInt);
+  const trimReject = await pay("select public.record_gateway_payment($1,'paymob',$2,'t-trim-bad',$3,true,'po-cc',$4,'EGP') r", [IDS.A, pub2.slice(0, 32), cents, "seed-int-3"]);
+  suite.check("an id outside the normalized list is still rejected", trimReject === "invalid", trimReject);
+
+  // durable outbox: an exception outcome writes a pending notification row in the same transaction
+  const ins3 = await db.owner.query(
+    "insert into public.orders (seller_id, customer_name, customer_phone, total, source, paymob_order_id) values ($1,'عميل','01011111111',100,'storefront','po-cc') returning id, public_id",
+    [IDS.A]);
+  const mm = await pay("select public.record_gateway_payment($1,'paymob',$2,'t-outbox-1',$3,true,'po-cc','seed-int','EGP') r", [IDS.A, ins3.rows[0].public_id.slice(0, 32), 5000]);
+  suite.check("wrong amount returns amount_mismatch", mm === "amount_mismatch", mm);
+  const ob = (await db.owner.query("select status, attempts from public.payment_exception_notifications where provider_txn = 't-outbox-1'")).rows[0];
+  suite.check("the exception wrote a pending outbox row in the same transaction", ob?.status === "pending" && ob?.attempts === 0, JSON.stringify(ob ?? null));
+  await db.owner.query("select public.record_payment_exception_attempt('t-outbox-1', false)");
+  const ob2 = (await db.owner.query("select status, attempts from public.payment_exception_notifications where provider_txn = 't-outbox-1'")).rows[0];
+  suite.check("a failed email attempt stays pending and increments attempts", ob2?.status === "pending" && ob2?.attempts === 1, JSON.stringify(ob2 ?? null));
+  await db.owner.query("select public.record_payment_exception_attempt('t-outbox-1', true)");
+  const ob3 = (await db.owner.query("select status, attempts, sent_at is not null as stamped from public.payment_exception_notifications where provider_txn = 't-outbox-1'")).rows[0];
+  suite.check("a successful email marks the outbox row sent with a timestamp", ob3?.status === "sent" && ob3?.attempts === 2 && ob3?.stamped === true, JSON.stringify(ob3 ?? null));
+  const pendingList = Number((await c.query("select count(*)::int n from public.list_pending_payment_exceptions(10) l")).rows[0].n);
+  suite.check("a sent row no longer appears in the pending retry list", pendingList === 0, `pending=${pendingList}`);
+
   await closeAll([c]);
   await db.owner.end();
 }

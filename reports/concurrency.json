@@ -1,6 +1,6 @@
 {
   "suite": "concurrency",
-  "total": 40,
+  "total": 50,
   "failed": 0,
   "database": "PostgreSQL 19.0, max_connections=100",
   "results": [
@@ -112,7 +112,7 @@
     {
       "title": "two concurrent callbacks: exactly one pays, the other is already_paid",
       "ok": true,
-      "detail": "already_paid | paid"
+      "detail": "paid | already_paid"
     },
     {
       "title": "the order is paid exactly once",
@@ -203,6 +203,56 @@
       "title": "malformed reference prefix is rejected as invalid",
       "ok": true,
       "detail": "invalid"
+    },
+    {
+      "title": "negative amount is rejected as invalid",
+      "ok": true,
+      "detail": "invalid"
+    },
+    {
+      "title": "null amount is rejected as invalid",
+      "ok": true,
+      "detail": "invalid"
+    },
+    {
+      "title": "no payment rows were recorded for the invalid amounts",
+      "ok": true,
+      "detail": "rows=0"
+    },
+    {
+      "title": "second id in a space-padded configured list pays (normalization)",
+      "ok": true,
+      "detail": "paid"
+    },
+    {
+      "title": "an id outside the normalized list is still rejected",
+      "ok": true,
+      "detail": "invalid"
+    },
+    {
+      "title": "wrong amount returns amount_mismatch",
+      "ok": true,
+      "detail": "amount_mismatch"
+    },
+    {
+      "title": "the exception wrote a pending outbox row in the same transaction",
+      "ok": true,
+      "detail": "{\"status\":\"pending\",\"attempts\":0}"
+    },
+    {
+      "title": "a failed email attempt stays pending and increments attempts",
+      "ok": true,
+      "detail": "{\"status\":\"pending\",\"attempts\":1}"
+    },
+    {
+      "title": "a successful email marks the outbox row sent with a timestamp",
+      "ok": true,
+      "detail": "{\"status\":\"sent\",\"attempts\":2,\"stamped\":true}"
+    },
+    {
+      "title": "a sent row no longer appears in the pending retry list",
+      "ok": true,
+      "detail": "pending=0"
     }
   ]
 }

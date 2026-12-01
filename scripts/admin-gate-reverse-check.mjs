@@ -1,6 +1,13 @@
-/** Reverse admin-gate check: enumerate every SECURITY DEFINER function with an admin-marked
- *  name straight from pg_proc and prove each one is gated. A new admin RPC that forgets
- *  assert_admin_aal2() fails CI even if nobody updates a hand-written list.
+/** Privileged-function inventory: enumerate EVERY SECURITY DEFINER function in the public
+ *  schema straight from pg_proc and classify each one by its actual reachable privileges,
+ *  not by its name:
+ *    aal2-gated    body calls assert_admin_aal2()
+ *    trigger       returns trigger: fired by tables, never callable as an RPC
+ *    service-only  EXECUTE granted to no low-privilege role (public/anon/authenticated)
+ *    public-facing callable by anon/authenticated BY DESIGN; each one must appear in the
+ *                  justified allowlist below or CI fails
+ *  A newly introduced SECURITY DEFINER function that low-privilege roles can call and that
+ *  is neither aal2-gated nor explicitly justified here fails CI.
  *  Runs on real PostgreSQL through the embedded harness. */
 import { startServer, stopServer, freshDb, createSuite } from "./lib/pg-harness.mjs";
 
@@ -8,8 +15,8 @@ const suite = createSuite("admin-gate-reverse");
 await startServer();
 const db = await freshDb();
 
-// Functions allowed not to call assert_admin_aal2() themselves, each with its compensating
-// guard that must be present in the function body instead.
+// Admin-named functions allowed not to call assert_admin_aal2() themselves, each with its
+// compensating guard that must be present in the function body instead.
 const EXEMPTIONS = [
   ["assert_admin_aal2", null, "the aal2 assertion itself"],
   ["is_admin", null, "boolean predicate used by the other gates; performs no writes"],
@@ -21,30 +28,72 @@ const EXEMPTIONS = [
   ["admin_verify_email_code", "forbidden", "the email-MFA path itself (must run at aal1); guards with not_authenticated + forbidden"],
 ];
 
-const adminNamed = await db.owner.query(`
-  select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public' and p.prosecdef and p.proname like '%admin%'
-  order by 1`);
+// SECURITY DEFINER functions intentionally callable by anon/authenticated. Today there are
+// none: every public flow (storefront checkout, feedback widget, help widget, admin MFA
+// path) reaches the database through the service role after its own validation, so every
+// definer function is aal2-gated, a trigger, or service-only. If a future migration grants
+// EXECUTE to anon or authenticated, the function MUST be listed here with its justification
+// or CI fails. Entry shape: [function name, why low-privilege callers may reach it].
+const JUSTIFIED_PUBLIC = [];
 
-const exemptNames = new Set(EXEMPTIONS.map(([name]) => name));
+const all = await db.owner.query(`
+  select p.proname, p.prosrc, p.proacl, p.prorettype::regtype::text as rettype
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prosecdef
+   order by 1`);
 
-const ungated = adminNamed.rows.filter((r) => !r.prosrc.includes("assert_admin_aal2") && !exemptNames.has(r.proname));
+// Who may call this function? proacl = NULL means default PUBLIC execute (everyone).
+function callableByLowRoles(acl) {
+  if (acl === null) return true;
+  for (const item of acl) {
+    // aclitem text: grantee=privs/grantor; empty grantee means PUBLIC
+    const grantee = item.slice(0, item.indexOf("="));
+    const privs = item.slice(item.indexOf("=") + 1, item.indexOf("/"));
+    if ((grantee === "" || grantee === "anon" || grantee === "authenticated") && privs.includes("X")) return true;
+  }
+  return false;
+}
+
+const buckets = { gated: [], trigger: [], service: [], publicFacing: [] };
+for (const r of all.rows) {
+  if (r.prosrc.includes("assert_admin_aal2")) buckets.gated.push(r.proname);
+  else if (r.rettype === "trigger") buckets.trigger.push(r.proname);
+  else if (!callableByLowRoles(r.proacl)) buckets.service.push(r.proname);
+  else buckets.publicFacing.push(r.proname);
+}
+
+suite.check(`inventory covers every SECURITY DEFINER function (${all.rows.length} total: ${buckets.gated.length} aal2-gated, ${buckets.trigger.length} triggers, ${buckets.service.length} service-only, ${buckets.publicFacing.length} public-facing)`, true);
+
+const justified = new Map(JUSTIFIED_PUBLIC);
+const unjustified = buckets.publicFacing.filter((name) => !justified.has(name));
 suite.check(
-  `every admin-named SECURITY DEFINER function calls assert_admin_aal2() or is a documented exemption (${adminNamed.rows.length} enumerated)`,
+  "every public-facing SECURITY DEFINER function is explicitly justified in this check",
+  unjustified.length === 0,
+  unjustified.join(", ") || `${buckets.publicFacing.length} justified`,
+);
+
+const staleJust = [...justified.keys()].filter((name) => !buckets.publicFacing.includes(name));
+suite.check("no stale public-facing justifications (each still exists and is still public-facing)", staleJust.length === 0, staleJust.join(", ") || "none stale");
+
+// the original reverse check, kept: admin-named functions must be aal2-gated or exempt
+const adminNamed = all.rows.filter((r) => r.proname.includes("admin"));
+const exemptNames = new Set(EXEMPTIONS.map(([name]) => name));
+const ungated = adminNamed.filter((r) => !r.prosrc.includes("assert_admin_aal2") && !exemptNames.has(r.proname));
+suite.check(
+  `every admin-named SECURITY DEFINER function calls assert_admin_aal2() or is a documented exemption (${adminNamed.length} enumerated)`,
   ungated.length === 0,
   ungated.map((r) => r.proname).join(", ") || "all gated",
 );
 
 for (const [name, guard, why] of EXEMPTIONS) {
-  const row = adminNamed.rows.find((r) => r.proname === name);
+  const row = adminNamed.find((r) => r.proname === name);
   suite.check(`exemption exists and is still needed: ${name} (${why})`, row !== undefined, row ? "present" : "MISSING from pg_proc");
   if (row && guard) {
     suite.check(`exemption ${name} keeps its compensating guard (${guard})`, row.prosrc.includes(guard));
   }
 }
 
-// and the inverse direction: the exemption list may not silently grow
-const stale = [...exemptNames].filter((name) => !adminNamed.rows.some((r) => r.proname === name));
+const stale = [...exemptNames].filter((name) => !adminNamed.some((r) => r.proname === name));
 suite.check("no stale exemptions (every exempted name still exists)", stale.length === 0, stale.join(", ") || "none stale");
 
 await db.owner.end();

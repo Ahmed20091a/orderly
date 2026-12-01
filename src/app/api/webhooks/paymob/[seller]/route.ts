@@ -1,5 +1,6 @@
 import { paymobHmacValid, readPaymobTransaction } from "@/lib/gateways/paymob-webhook";
 import { unseal } from "@/lib/gateways/seal";
+import { integrationIdAllowed } from "@/lib/integration-ids";
 import { serviceRpc } from "@/lib/supabase/server";
 
 import { notifyOwnerPaymentException } from "@/lib/owner-notify";
@@ -37,8 +38,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ seller: string
 
   const tx = readPaymobTransaction(obj as Record<string, unknown>, row.mode);
   if (!tx) return reply(400);
-  const allowed = (row.fields.integrationId ?? "").split(",");
-  if (!allowed.includes(tx.integrationId)) return reply(400);
+  if (!integrationIdAllowed(row.fields.integrationId ?? "", tx.integrationId)) return reply(400);
 
   const result = await serviceRpc("record_gateway_payment", {
     p_seller: seller,
@@ -52,6 +52,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ seller: string
     p_currency: tx.currency,
   });
   if (result.error) return reply(500);
-  if (typeof result.data === "string" && ALERT.has(result.data)) await notifyOwnerPaymentException(result.data, tx.amountCents);
+  if (typeof result.data === "string" && ALERT.has(result.data)) {
+    // the exception row and its outbox entry are already durably written by record_gateway_payment;
+    // this only records whether the email itself went out (the daily cron retries pending rows)
+    const notified = await notifyOwnerPaymentException(result.data, tx.amountCents);
+    await serviceRpc("record_payment_exception_attempt", { p_txn: tx.txn, p_sent: notified });
+  }
   return reply(200, { result: result.data });
 }

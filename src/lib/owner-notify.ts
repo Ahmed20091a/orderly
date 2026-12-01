@@ -95,17 +95,18 @@ const EXCEPTION_LABEL: Record<string, string> = {
   order_mismatch: "الدفع بيشير لطلب Paymob مختلف عن اللي اتسجل قبل كده",
 };
 
-/** Tells the owner a payment needs reconciliation. Only the kind and the amount are sent: no names, phones or order contents. */
-export async function notifyOwnerPaymentException(kind: string, amountCents: number): Promise<void> {
+/** Tells the owner a payment needs reconciliation. Only the kind and the amount are sent: no names, phones or order contents.
+ * Returns true only when the email actually went out; callers record the attempt in the payment-exception outbox. */
+export async function notifyOwnerPaymentException(kind: string, amountCents: number): Promise<boolean> {
   const to = process.env.OWNER_NOTIFY_EMAIL;
-  if (!to || !mailerConfigured()) return;
+  if (!to || !mailerConfigured()) return false;
   const hourly = await enforceRateLimit("payment-exception-notify", "all", 30, 60 * 60 * 1000);
-  if (!hourly.ok) return;
+  if (!hourly.ok) return false;
   const mail = noticeMail("دفع محتاج مراجعة على Orderly", [
     ["الحالة", EXCEPTION_LABEL[kind] ?? kind],
     ["المبلغ (جنيه)", (amountCents / 100).toFixed(2)],
     ["الوقت", cairoTime()],
     ["المكان", "لوحة الإدارة ← مراجعة المدفوعات"],
   ]);
-  await sendMail(to, mail.subject, mail.text, process.env, mail.html);
+  return sendMail(to, mail.subject, mail.text, process.env, mail.html);
 }

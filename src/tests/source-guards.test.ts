@@ -25,7 +25,7 @@ describe("service role review (every use is enumerated)", () => {
 
   it("the service role can only call the listed RPCs", () => {
     const text = read("src/lib/supabase/server.ts");
-    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "record_gateway_intention", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer", "account_exists_by_email", "confirmed_user_by_email", "issue_reset_code", "check_reset_code", "revoke_user_sessions", "google_account_state", "complete_google_profile", "purge_platform_requests", "get_platform_connection", "ingest_platform_order", "save_platform_connection", "purge_platform_events", "save_platform_pull", "get_platform_pull", "finish_platform_pull", "advance_platform_pull_cursor", "list_due_platform_pulls", "set_google_rotation", "google_rotation_pending", "list_pending_google_rotations", "help_open_ticket", "help_ticket_thread", "help_add_message", "help_close_ticket", "submit_feedback_v2", "rate_feedback", "store_reviews", "google_new_nonce", "google_use_nonce", "claim_google_rotation", "finish_google_rotation", "list_push_subscriptions", "drop_push_subscription", "audit_google_rotation_failed"]');
+    expect(text).toContain('["consume_rate_limit", "get_public_order", "claim_first_admin", "get_public_store", "submit_store_order", "get_quote_data", "capture_lead", "prepare_gateway_checkout", "get_gateway_for_webhook", "record_gateway_payment", "record_gateway_intention", "daily_digest", "list_open_stores", "unconfirmed_user_by_email", "issue_signup_code", "check_signup_code", "prepare_signup_email", "list_open_products", "anonymize_customer", "account_exists_by_email", "confirmed_user_by_email", "issue_reset_code", "check_reset_code", "revoke_user_sessions", "google_account_state", "complete_google_profile", "purge_platform_requests", "get_platform_connection", "ingest_platform_order", "save_platform_connection", "purge_platform_events", "save_platform_pull", "get_platform_pull", "finish_platform_pull", "advance_platform_pull_cursor", "list_due_platform_pulls", "set_google_rotation", "google_rotation_pending", "list_pending_google_rotations", "help_open_ticket", "help_ticket_thread", "help_add_message", "help_close_ticket", "submit_feedback_v2", "rate_feedback", "store_reviews", "google_new_nonce", "google_use_nonce", "claim_google_rotation", "finish_google_rotation", "list_push_subscriptions", "drop_push_subscription", "audit_google_rotation_failed", "record_payment_exception_attempt", "list_pending_payment_exceptions"]');
     const callers = appFiles.filter((f) => /serviceRpc\(/.test(read(f)) && f !== "src/lib/supabase/server.ts");
     const names = callers.flatMap((f) => [...read(f).matchAll(/serviceRpc\(\s*"([a-z0-9_]+)"/g)].map((m) => `${f}:${m[1]}`));
     expect(names.sort()).toEqual([
@@ -52,8 +52,10 @@ describe("service role review (every use is enumerated)", () => {
       "src/app/api/cron/daily/route.ts:finish_google_rotation",
       "src/app/api/cron/daily/route.ts:list_due_platform_pulls",
       "src/app/api/cron/daily/route.ts:list_pending_google_rotations",
+      "src/app/api/cron/daily/route.ts:list_pending_payment_exceptions",
       "src/app/api/cron/daily/route.ts:purge_platform_events",
       "src/app/api/cron/daily/route.ts:purge_platform_requests",
+      "src/app/api/cron/daily/route.ts:record_payment_exception_attempt",
       "src/app/api/cron/daily/route.ts:revoke_user_sessions",
       "src/app/api/help/[id]/route.ts:help_add_message",
       "src/app/api/help/[id]/route.ts:help_close_ticket",
@@ -66,6 +68,7 @@ describe("service role review (every use is enumerated)", () => {
       "src/app/api/webhooks/orders/[platform]/[token]/route.ts:ingest_platform_order",
       "src/app/api/webhooks/paymob/[seller]/route.ts:get_gateway_for_webhook",
       "src/app/api/webhooks/paymob/[seller]/route.ts:record_gateway_payment",
+      "src/app/api/webhooks/paymob/[seller]/route.ts:record_payment_exception_attempt",
       "src/app/auth/callback/route.ts:audit_google_rotation_failed",
       "src/app/auth/callback/route.ts:audit_google_rotation_failed",
       "src/app/auth/callback/route.ts:claim_google_rotation",
