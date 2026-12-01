@@ -30,6 +30,7 @@ export function WhatsappOrderDemo() {
   const [docVisible, setDocVisible] = useState(true);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLOListElement>(null);
   const stepperRef = useRef<Stepper | null>(null);
   const startedRef = useRef(false);
 
@@ -124,6 +125,13 @@ export function WhatsappOrderDemo() {
     return () => window.clearTimeout(h);
   }, [anim, started, inView, docVisible, finished, getStepper]);
 
+  // 6b. phone: keep the newest message in view inside the capped conversation window
+  useEffect(() => {
+    const el = chatRef.current;
+    if (!el || !anim || !started) return;
+    el.scrollTop = el.scrollHeight;
+  }, [step, anim, started]);
+
   // 7. unmount: no timers survive
   useEffect(
     () => () => {
@@ -172,7 +180,7 @@ export function WhatsappOrderDemo() {
                     <p className="truncate text-[13.5px] font-bold">ندى</p>
                   </div>
                 </div>
-                <ol className="wad-chat">
+                <ol ref={chatRef} className={cn("wad-chat", anim && started && "wad-chat-scroll")}>
                   {EVENTS.map((ev, i) => {
                     if (ev.kind === "stage") return null;
                     if (ev.kind === "note") {
