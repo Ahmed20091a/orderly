@@ -5,7 +5,7 @@ import { AUDIT_ALLOWLIST } from "@/lib/audit-details";
 // Fixed reference: removing an action from the allowlist (as migration 0063 did) fails here by name.
 // Adding one is deliberate: add it to this list in the same change.
 const REFERENCE = [
-  "admin.bootstrap", "admin.signed_in", "audit.purged", "help.admin_note", "help.admin_reply", "help.staff_reply",
+  "admin.bootstrap", "admin.signed_in", "audit.purged", "google.rotation_failed", "help.admin_note", "help.admin_reply", "help.staff_reply",
   "help.ticket_status", "help_ticket.deleted", "payment.exception_reviewed", "seller.status_changed", "settings.updated",
 ];
 

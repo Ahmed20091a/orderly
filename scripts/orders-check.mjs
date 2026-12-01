@@ -14,7 +14,7 @@ const mk = async (seller) => {
 };
 const orderA = await mk(IDS.A);
 const orderB = await mk(IDS.B);
-const payload = (over = {}) => JSON.stringify({ customer_name: "عميل جديد", customer_phone: "01099999999", customer_address: "", channel: "whatsapp", notes: "", payment_method: "cash", payment_status: "paid", delivery_status: "pending", ...over });
+const payload = (over = {}) => JSON.stringify({ customer_name: "عميل جديد", customer_phone: "01099999999", customer_address: "", channel: "whatsapp", notes: "", payment_method: "cash", payment_status: "partial", delivery_status: "pending", ...over });
 const items = (arr) => JSON.stringify(arr);
 const c = await connect(db.url);
 await actAs(c, { role: "authenticated", sub: IDS.A });
@@ -22,7 +22,7 @@ await actAs(c, { role: "authenticated", sub: IDS.A });
 await c.query("select public.update_order_details($1,$2::jsonb,$3::jsonb)", [orderA, payload(), items([{ name: "جديد 1", quantity: 3, price: 5.5 }, { name: "جديد 2", quantity: 1, price: 100 }])]);
 let order = (await o.query("select * from public.orders where id=$1", [orderA])).rows[0];
 let rows = (await o.query("select name, quantity, price, position from public.order_items where order_id=$1 order by position", [orderA])).rows;
-suite.check("success: fields, items and total all change together", order.customer_name === "عميل جديد" && order.customer_address === null && order.notes === null && order.payment_status === "paid" && Number(order.total) === 116.5 && rows.map((r) => r.name).join() === "جديد 1,جديد 2" && rows.map((r) => r.position).join() === "0,1", JSON.stringify({ total: order.total, rows: rows.length }));
+suite.check("success: fields, items and total all change together", order.customer_name === "عميل جديد" && order.customer_address === null && order.notes === null && order.payment_status === "partial" && Number(order.total) === 116.5 && rows.map((r) => r.name).join() === "جديد 1,جديد 2" && rows.map((r) => r.position).join() === "0,1", JSON.stringify({ total: order.total, rows: rows.length }));
 
 // failure after the delete step would have run: item violates a CHECK -> everything rolls back
 const before = JSON.stringify([(await o.query("select customer_name, customer_phone, total, payment_status from public.orders where id=$1", [orderA])).rows, (await o.query("select name, quantity, price from public.order_items where order_id=$1 order by position", [orderA])).rows]);

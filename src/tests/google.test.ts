@@ -122,7 +122,8 @@ describe("google callback ownership guard (source)", () => {
     expect(rotateAt).toBeGreaterThan(refuseAt);
     expect(unlinkAt).toBeGreaterThan(rotateAt);
     // a failed delete_user still neutralises the account
-    expect(src).toContain("if (!gone) await rotateNow()");
+    expect(src).toContain("const rotated = await rotateNow()");
+    expect(src).toContain('p_reason: "cleanup_failed"');
   });
   it("fails closed on state and marker errors instead of treating them as clean", () => {
     const stateErr = src.indexOf('if (state.error) return refuse("failed")');

@@ -308,13 +308,14 @@ export interface Database {
       issue_reset_code: { Args: { p_user: string; p_hash: string }; Returns: string };
       check_reset_code: { Args: { p_user: string; p_hash: string }; Returns: string };
       revoke_user_sessions: { Args: { p_user: string }; Returns: number };
+      audit_google_rotation_failed: { Args: { p_user: string; p_reason?: string }; Returns: undefined };
+      record_gateway_payment: { Args: { p_seller: string; p_gateway: string; p_ref_prefix: string; p_txn: string; p_amount_cents: number; p_success: boolean; p_paymob_order?: string | null; p_integration?: string | null; p_currency?: string | null }; Returns: string };
       prepare_signup_email: { Args: { p_email: string }; Returns: string };
       list_open_products: { Args: { p_q?: string | null; p_limit?: number }; Returns: Json };
       issue_signup_code: { Args: { p_user: string; p_hash: string }; Returns: string };
       check_signup_code: { Args: { p_user: string; p_hash: string }; Returns: string };
       get_gateway_for_webhook: { Args: { p_seller: string; p_gateway: string }; Returns: Json | null };
       record_gateway_intention: { Args: { p_public_id: string; p_paymob_order: string }; Returns: boolean };
-      record_gateway_payment: { Args: { p_seller: string; p_gateway: string; p_ref_prefix: string; p_txn: string; p_amount_cents: number; p_success: boolean; p_paymob_order?: string | null; p_integration?: string | null }; Returns: string };
       admin_issue_email_code: { Args: { p_hash: string }; Returns: string };
       admin_verify_email_code: { Args: { p_hash: string }; Returns: string };
       customer_orders: { Args: Record<string, never>; Returns: Json };

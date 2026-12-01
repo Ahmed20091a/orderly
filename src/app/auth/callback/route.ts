@@ -95,7 +95,9 @@ export async function GET(req: NextRequest) {
     return true;
   };
   const rotationFailed = async () => {
-    // the marker stays set on purpose; unlink so the next attempt is judged as a fresh link too
+    // audited: fixed token, no free text
+    await serviceRpc("audit_google_rotation_failed", { p_user: user.id }).catch(() => undefined);
+    // marker stays set; unlink so a retry is judged as a fresh link too
     await supabase.auth.unlinkIdentity(identity).catch(() => undefined);
     return refuse("failed");
   };
@@ -104,7 +106,11 @@ export async function GET(req: NextRequest) {
     if (outcome.cleanup === "delete_user") {
       await supabase.auth.signOut();
       const gone = await deleteAuthUser(user.id).catch(() => false);
-      if (!gone) await rotateNow().catch(() => false); // could not delete: at least neutralise the password and sessions
+      if (!gone) {
+        // could not delete: at least neutralise the password and sessions; if that fails too, leave an audit trace
+        const rotated = await rotateNow().catch(() => false);
+        if (!rotated) await serviceRpc("audit_google_rotation_failed", { p_user: user.id, p_reason: "cleanup_failed" }).catch(() => undefined);
+      }
       return back(`${page}?google=${outcome.reason}`, true);
     }
     // refusing must not skip rotation: this login may already have confirmed someone else's pre-registered account
