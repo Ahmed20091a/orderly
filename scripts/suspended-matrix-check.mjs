@@ -119,7 +119,7 @@ await c.query("rollback");
 await setStatus("active");
 const adminCall = async (status) => {
   await c.query("begin");
-  await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2" });
+  await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa" });
   let r; try { await c.query(`select public.admin_set_seller_status('${IDS.A}', '${status}')`); r = { ok: true }; } catch (e) { r = { ok: false, msg: e.message }; }
   await c.query("commit");
   return r;

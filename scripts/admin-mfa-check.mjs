@@ -9,12 +9,14 @@ const o = db.owner;
 await seed(o);
 const c = await connect(db.url);
 
+const S_ADMIN = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
+const S_NOADMIN = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
 const actors = [
-  { name: "normal user (aal1)", who: { role: "authenticated", sub: IDS.NOADMIN, aal: "aal1" }, expect: "forbidden" },
-  { name: "normal user with aal2", who: { role: "authenticated", sub: IDS.NOADMIN, aal: "aal2" }, expect: "forbidden" },
-  { name: "admin without MFA (aal1)", who: { role: "authenticated", sub: IDS.ADMIN, aal: "aal1" }, expect: "mfa_required" },
+  { name: "normal user (aal1)", who: { role: "authenticated", sub: IDS.NOADMIN, aal: "aal1", session: S_NOADMIN }, expect: "forbidden" },
+  { name: "normal user with aal2", who: { role: "authenticated", sub: IDS.NOADMIN, aal: "aal2", session: S_NOADMIN }, expect: "forbidden" },
+  { name: "admin without MFA (aal1)", who: { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN }, expect: "mfa_required" },
   { name: "authenticated role without a user", who: { role: "authenticated" }, expect: "not_authenticated" },
-  { name: "admin with MFA (aal2)", who: { role: "authenticated", sub: IDS.ADMIN, aal: "aal2" }, expect: null },
+  { name: "admin with MFA (aal2)", who: { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN }, expect: null },
 ];
 const rpcs = [
   ["admin_stats()", []],
@@ -48,7 +50,7 @@ suite.check("exactly 2 audit rows from the 2 allowed mutations", audits.length =
 suite.check("audit rows store no email and no free-form personal data", audits.every((a) => a.actor_email === null));
 
 // settings allowlist
-await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2" });
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
 await c.query("select public.admin_update_settings($1::jsonb)", [JSON.stringify({ freePlanMonthlyOrders: 9, platformName: "X", evil: "<script>", is_admin: true, supportWhatsapp: "+20 100-0000" })]);
 const settings = (await c.query("select public.admin_get_settings() s")).rows[0].s;
 suite.check("settings keep only allowlisted keys", Object.keys(settings).sort().join() === "freePlanMonthlyOrders,maintenanceMode,platformName,supportWhatsapp", Object.keys(settings).join());
@@ -59,13 +61,13 @@ e = await expectError(c, "select public.admin_set_seller_status($1, 'owner')", [
 suite.check("invalid seller status is rejected", (e ?? "").includes("invalid_status"), e ?? "");
 
 // admin_access
-await actAs(c, { role: "authenticated", sub: IDS.NOADMIN, aal: "aal2" });
+await actAs(c, { role: "authenticated", sub: IDS.NOADMIN, aal: "aal2", session: S_NOADMIN });
 let acc = (await c.query("select public.admin_access() a")).rows[0].a;
 suite.check("admin_access: normal user is not admin", acc.admin === false);
-await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1" });
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
 acc = (await c.query("select public.admin_access() a")).rows[0].a;
 suite.check("admin_access: admin at aal1 reports aal1", acc.admin === true && acc.aal === "aal1");
-await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2" });
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
 acc = (await c.query("select public.admin_access() a")).rows[0].a;
 suite.check("admin_access: admin at aal2 reports aal2", acc.admin === true && acc.aal === "aal2");
 

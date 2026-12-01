@@ -73,6 +73,15 @@ const AUTH_STUBS = `
   create unique index if not exists users_email_unique on auth.users (lower(email));
   create table if not exists auth.identities (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade, provider text not null, identity_data jsonb default '{}'::jsonb, created_at timestamptz default now());
   create table if not exists auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade);
+  create table if not exists auth.mfa_factors (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id) on delete cascade,
+    friendly_name text,
+    factor_type text not null default 'totp',
+    status text not null default 'unverified',
+    created_at timestamptz default now(),
+    updated_at timestamptz default now()
+  );
   create or replace function auth.jwt() returns jsonb language sql stable as $$
     select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb);
   $$;
@@ -234,6 +243,10 @@ export async function connect(url) {
 export async function actAs(client, who) {
   await client.query("reset role");
   if (who.role === "owner") return;
+  // the hosted project creates the auth.sessions row at sign-in; a claims session_id must point at one
+  if (who.sub && who.session) {
+    await client.query("insert into auth.sessions (id, user_id) values ($1, $2) on conflict (id) do nothing", [who.session, who.sub]);
+  }
   await client.query(`set role ${who.role}`);
   const claims = who.sub ? { sub: who.sub, role: who.role, aal: who.aal ?? "aal1", ...(who.session ? { session_id: who.session } : {}) } : { role: who.role };
   await client.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify(claims)]);

@@ -72,7 +72,7 @@ await actAs(c, { role: "anon" });
 suite.check("anon cannot call the code functions", /permission denied/.test((await expectError(c, "select public.admin_issue_email_code($1)", [h("q")])) ?? ""));
 await as(IDS.A, S1);
 suite.check("the browser role cannot read the code table", /permission denied/.test((await expectError(c, "select * from public.admin_email_codes")) ?? ""));
-await as(IDS.A, null, "aal2");
+await as(IDS.A, S1, "aal2");
 suite.check("an authenticator session (aal2) still passes", (await expectError(c, "select public.assert_admin_aal2()")) === null);
 
 await c.end();

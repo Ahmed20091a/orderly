@@ -129,7 +129,7 @@ for (const [title, ...args] of bad) {
   suite.check(`audit rejects: ${title}`, /audit_(details|target|action)_/.test(x ?? ""), x ?? "ACCEPTED");
 }
 // the real admin RPCs still write valid rows
-await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2" });
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa" });
 await c.query("select public.admin_update_settings($1::jsonb)", [JSON.stringify({ platformName: "Orderly", freePlanMonthlyOrders: 33, supportWhatsapp: "+201000000000", maintenanceMode: false })]);
 await c.query("select public.admin_set_seller_status($1,'suspended')", [IDS.B]);
 const rows = (await o.query("select action, details from public.audit_log order by id desc limit 2")).rows;
@@ -139,7 +139,7 @@ const purge = await o.query("select public.audit_log_purge(interval '90 days')")
 suite.check("audit_log_purge still works with the allowlist", purge.rows.length === 1);
 
 // ---- 4. free plan range, SQL side
-await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2" });
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa" });
 const setLimit = (v) => expectError(c, "select public.admin_update_settings($1::jsonb)", [JSON.stringify({ platformName: "Orderly", freePlanMonthlyOrders: v, supportWhatsapp: "", maintenanceMode: false })]);
 for (const v of [limits.freePlanMonthlyOrdersMin, limits.freePlanMonthlyOrdersMax]) suite.check(`SQL accepts the boundary ${v}`, (await setLimit(v)) === null);
 for (const v of [0, -1, limits.freePlanMonthlyOrdersMax + 1, 100000, 5.5, "7", null]) {

@@ -45,11 +45,11 @@ suite.check("cannot call claim_first_admin as a user", /permission denied/.test(
 await asSvc();
 suite.check("claim_first_admin refuses when an admin already exists", (await q1("select public.claim_first_admin($1) r", [IDS.NOADMIN])).r === false);
 suite.check("plain user is not in admins after all attempts", Number((await o.query("select count(*) n from public.admins where user_id=$1", [IDS.NOADMIN])).rows[0].n) === 0);
-await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1" });
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa" });
 e = await expectError(c, "select public.admin_stats()");
 suite.check("real admin without MFA is refused", /mfa_required/.test(e ?? ""), e ?? "ALLOWED");
 // admin removed from the table: the very next call is refused, no cached state
-await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2" });
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa" });
 suite.check("admin with MFA works before removal", (await expectError(c, "select public.admin_stats()")) === null);
 await o.query("delete from public.admins where user_id=$1", [IDS.ADMIN]);
 e = await expectError(c, "select public.admin_stats()");
