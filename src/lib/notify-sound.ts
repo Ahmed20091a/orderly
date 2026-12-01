@@ -115,8 +115,8 @@ function ring(c: AudioContext): void {
       osc.start(now);
       osc.stop(now + 1);
     };
-    partial(392, 0.16, 0.6); // fundamental G4, mostly faded by ~0.4s, silent by ~0.6s
-    partial(784, 0.04, 0.35); // faint octave for the bell feel
+    partial(392, 0.24, 0.6); // fundamental G4, mostly faded by ~0.4s, silent by ~0.6s
+    partial(784, 0.06, 0.35); // faint octave for the bell feel
   } catch {
     /* never break chat over a sound */
   }
