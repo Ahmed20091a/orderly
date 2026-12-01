@@ -484,3 +484,22 @@ html.reduce-motion .wad *, html.reduce-motion .wad *::before, html.reduce-motion
    Pending rows always hold their place (visibility, never display), so the box height is
    fixed, new messages simply appear, and the page never moves. */
 
+
+/* Feedback widget: hard hex tones need explicit dark values */
+html.dark .bg-stone-100 { background-color: #1a2a32; }
+html.dark .bg-stone-200 { background-color: #22353e; }
+html.dark .bg-stone-400 { background-color: #6d827e; }
+html.dark .border-stone-100,
+html.dark .border-stone-200,
+html.dark .border-stone-300 { border-color: #1f313a; }
+html.dark .text-stone-700 { color: #d8e4e0; }
+html.dark .text-stone-400 { color: #93a7a3; }
+html.dark .text-\[\#0f1c24\] { color: #e6efec; }
+html.dark .bg-\[\#0f1c24\] { background-color: #1a2c37; }
+html.dark .fill-white { fill: #1a2a32; }
+/* Launcher + send: amber tile, dark glyph, readable on the dark page */
+html.dark .feedback-launcher,
+html.dark .feedback-send { background-color: #fbbf24; color: #0f1c24; }
+html.dark .feedback-send:hover { background-color: #f59e0b; }
+html.dark .feedback-send .lucide,
+html.dark .feedback-launcher .lucide { color: #0f1c24; }

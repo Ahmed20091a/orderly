@@ -524,6 +524,27 @@ export function HelpWidget() {
   // When support first joins, the thread says who the visitor is talking to (stable per conversation).
   const staffLabel = (server?.messages ?? []).find((m) => m.author !== "merchant" && m.label)?.label ?? null;
 
+  // A quiet conversation ends itself: after a minute without any visitor activity the
+  // conversation closes with the closing line, but only once support has actually replied
+  // and the visitor is not waiting on an answer (owner ask 2026-12-01).
+  const endChatRef = useRef<() => void>(() => {});
+  endChatRef.current = () => {
+    void endChat();
+  };
+  useEffect(() => {
+    if (!ticket || closed) return;
+    const iv = setInterval(() => {
+      if (Date.now() - activityRef.current < IDLE_CLOSE_MS) return;
+      const msgs = server?.messages ?? [];
+      const newest = msgs[msgs.length - 1];
+      const staffReplied = msgs.some((m) => m.author === "admin" || m.author === "assistant");
+      const waitingOnStaff = local.some((m) => m.pending) || newest?.author === "merchant" || !staffReplied;
+      if (waitingOnStaff) return;
+      endChatRef.current();
+    }, 10_000);
+    return () => clearInterval(iv);
+  }, [ticket, closed, server, local]);
+
   // Free-text messages go to support silently: no automatic bot reply, the widget waits
   // for a real staff answer from the admin help inbox.
 
@@ -811,8 +832,6 @@ export function HelpWidget() {
     }
   }
 
-  const endChatRef = useRef<() => void>(() => {});
-
   async function endChat() {
     if (!ticket || closed || busy) return;
     setBusy(true);
@@ -936,25 +955,7 @@ export function HelpWidget() {
     }
   }
 
-  // A quiet conversation ends itself: after a minute without any visitor activity the
-  // conversation closes with the closing line, but only once support has actually replied
-  // and the visitor is not waiting on an answer (owner ask 2026-12-01).
-  endChatRef.current = () => {
-    void endChat();
-  };
-  useEffect(() => {
-    if (!ticket || closed) return;
-    const iv = setInterval(() => {
-      if (Date.now() - activityRef.current < IDLE_CLOSE_MS) return;
-      const msgs = server?.messages ?? [];
-      const newest = msgs[msgs.length - 1];
-      const staffReplied = msgs.some((m) => m.author === "admin" || m.author === "assistant");
-      const waitingOnStaff = local.some((m) => m.pending) || newest?.author === "merchant" || !staffReplied;
-      if (waitingOnStaff) return;
-      endChatRef.current();
-    }, 10_000);
-    return () => clearInterval(iv);
-  }, [ticket, closed, server, local]);
+
 
   function optionsRow(ids: string[]) {
     const nodes = ids.map((id) => NODE_INDEX[id]).filter((n): n is TreeNode => Boolean(n));

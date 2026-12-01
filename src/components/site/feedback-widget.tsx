@@ -84,7 +84,7 @@ export function FeedbackWidget() {
               <div className="flex-1 overflow-y-auto p-4">
                 <div className="mb-2 flex items-center gap-2">
                   <span className="grid h-7 w-7 place-items-center rounded-xl bg-amber-400">
-                    <Lightbulb className="h-4 w-4 text-[#0f1c24]" aria-hidden />
+                    <Lightbulb className="h-4 w-4" style={{ color: "#0f1c24" }} aria-hidden />
                   </span>
                   <span className="text-[11px] font-bold text-[#566770]">فريق دعم Orderly</span>
                 </div>
@@ -134,7 +134,7 @@ export function FeedbackWidget() {
                   </div>
                 ) : null}
                 <div className="mt-2.5 flex items-center gap-2.5">
-                  <button type="button" onClick={() => void send()} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#0f1c24] text-[14px] font-extrabold text-white transition hover:bg-[#1a2c37]">
+                  <button type="button" onClick={() => void send()} className="feedback-send flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#0f1c24] text-[14px] font-extrabold text-white transition hover:bg-[#1a2c37]">
                     <Send className="h-4 w-4" aria-hidden />
                     ارسال
                   </button>
@@ -162,7 +162,7 @@ export function FeedbackWidget() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="قول رأيك"
-          className="fixed bottom-5 right-5 z-40 grid h-12 w-12 place-items-center rounded-2xl bg-[#0f1c24] text-amber-400 shadow-lift transition hover:scale-105"
+          className="feedback-launcher fixed bottom-5 right-5 z-40 grid h-12 w-12 place-items-center rounded-2xl bg-[#0f1c24] text-amber-400 shadow-lift transition hover:scale-105"
         >
           <Lightbulb className="h-5.5 w-5.5" aria-hidden />
         </button>
