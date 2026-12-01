@@ -999,11 +999,11 @@ export function HelpWidget() {
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center justify-between gap-2">
-                              <span className="truncate text-[13.5px] font-bold text-slate-900">{supportName}</span>
+                              <span className="truncate text-[13.5px] font-bold text-ink">{supportName}</span>
                               <span className="shrink-0 text-[10.5px] font-semibold text-slate-500">{last ? fmtTime(Date.parse(last.at)) : ""}</span>
                             </span>
                             <span className="mt-0.5 flex items-center justify-between gap-2">
-                              <span className="truncate text-[12px] font-medium text-slate-600">{last ? last.body : "محادثة مع الدعم"}</span>
+                              <span className="truncate text-[12px] font-medium text-ink-soft">{last ? last.body : "محادثة مع الدعم"}</span>
                               {isClosed ? (
                                 <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">{DONE_LINE}</span>
                               ) : isCurrent ? (
