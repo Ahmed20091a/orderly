@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
         ],
       },
       // Explicit demo builds are previews: keep them out of search engines.
-      ...(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_DEMO_MODE !== "true"
+      ...(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_DEMO_MODE !== "true" && process.env.NEXT_PUBLIC_MIRROR_BANNER !== "1"
         ? []
         : [{ source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }]),
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },

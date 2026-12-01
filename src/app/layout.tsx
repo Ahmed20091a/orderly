@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { MOTION_COOKIE, THEME_COOKIE, parseReduceMotion, parseTheme } from "@/lib/theme";
 import { JsonLd } from "@/components/site/json-ld";
 import { HelpWidgetLazy } from "@/components/site/help-widget-lazy";
+import { MirrorBanner } from "@/components/site/mirror-banner";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -104,6 +105,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="ar" dir="rtl" className={`${cairo.variable}${theme === "dark" ? " dark" : ""}${reduceMotion ? " reduce-motion" : ""}`} suppressHydrationWarning>
       <body className="font-sans">
+        {process.env.NEXT_PUBLIC_MIRROR_BANNER === "1" ? <MirrorBanner /> : null}
         <JsonLd data={structuredData} />
         <ApiProvider>
           <RoleHintProvider role={role}>
