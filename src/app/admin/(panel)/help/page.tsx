@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Inbox, Send, StickyNote } from "lucide-react";
+import { ArrowRight, Inbox, Send, StickyNote, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input, Textarea } from "@/components/ui/field";
@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { useApi } from "@/lib/api";
 import { PushToggle } from "@/components/admin/push-toggle";
 import { cn, formatDateTime } from "@/lib/utils";
+import { isSoundMuted, onSoundPreferenceChange, playMessageSound, setSoundMuted, unlockSound } from "@/lib/notify-sound";
 import type { HelpTicketStatus, HelpTicketSummary } from "@/lib/types";
 
 const WRITER_LABEL = { merchant: "تاجر", customer: "عميل مسجّل", visitor: "زائر غير مسجّل" } as const;
@@ -52,7 +53,30 @@ export default function AdminHelpPage() {
   const [kind, setKind] = useState<"admin" | "assistant">("assistant");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [muted, setMutedState] = useState(false);
+  const heardRef = useRef<number>(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  // Sound preference + autoplay-safe unlock; a new message from the person (author "merchant")
+  // plays a short tone. The counter starts at the current total so history stays silent.
+  useEffect(() => {
+    setMutedState(isSoundMuted());
+    return onSoundPreferenceChange(() => setMutedState(isSoundMuted()));
+  }, []);
+  useEffect(() => {
+    const unlock = () => unlockSound();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
+  useEffect(() => {
+    const incoming = tickets.reduce((n, t) => n + t.messages.filter((m) => m.author === "merchant").length, 0);
+    if (heardRef.current === 0) {
+      heardRef.current = incoming;
+      return;
+    }
+    if (incoming > heardRef.current) playMessageSound();
+    heardRef.current = incoming;
+  }, [tickets]);
 
 
   const load = useCallback(
@@ -214,6 +238,16 @@ export default function AdminHelpPage() {
             </Button>
           )}
           <PushToggle />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSoundMuted(!muted)}
+            aria-label={muted ? "تشغيل صوت التنبيه" : "كتم صوت التنبيه"}
+            aria-pressed={muted}
+            title={muted ? "تشغيل صوت التنبيه" : "كتم صوت التنبيه"}
+          >
+            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => load(false)} loading={busy && loading}>
             تحديث
           </Button>

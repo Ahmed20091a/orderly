@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Bot, Check, MessageCircle, Plus, Send, X } from "lucide-react";
+import { ArrowRight, Bot, Check, MessageCircle, Plus, Send, Volume2, VolumeX, X } from "lucide-react";
 import { useApi } from "@/lib/api";
 import { IS_DEMO } from "@/lib/config";
 import { supportWhatsappLink } from "@/lib/support-link";
 import { cleanHelpName, cleanHelpPhone, isDoneSignal, type HelpTopic } from "@/lib/help";
 import { cn } from "@/lib/utils";
+import { isSoundMuted, onSoundPreferenceChange, playMessageSound, setSoundMuted, unlockSound } from "@/lib/notify-sound";
 
 type ChatMsg = {
   id: string;
@@ -340,6 +341,8 @@ export function HelpWidget() {
   const [waLink, setWaLink] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [muted, setMutedState] = useState(false);
+  const lastHeardRef = useRef<string>("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -449,6 +452,31 @@ export function HelpWidget() {
   useEffect(() => {
     if (askTick > 0) botReplyRef.current?.(ASK_NAME, undefined, INTAKE_TYPING_MS);
   }, [askTick]);
+
+  // Sound preference: init from storage and follow the toggle. The context unlocks on the
+  // first real gesture (autoplay policy) and incoming staff messages play a short tone.
+  useEffect(() => {
+    setMutedState(isSoundMuted());
+    return onSoundPreferenceChange(() => setMutedState(isSoundMuted()));
+  }, []);
+  useEffect(() => {
+    const unlock = () => unlockSound();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
+  useEffect(() => {
+    const incoming = (server?.messages ?? []).filter((m) => m.author !== "merchant");
+    const latest = incoming[incoming.length - 1];
+    const latestKey = latest ? `${latest.at}:${latest.body.length}` : "";
+    if (!lastHeardRef.current) {
+      lastHeardRef.current = latestKey;
+      return;
+    }
+    if (latestKey && latestKey !== lastHeardRef.current) {
+      lastHeardRef.current = latestKey;
+      playMessageSound();
+    }
+  }, [server]);
 
   const loadThread = useCallback(async (t: Stored, silent: boolean) => {
     try {
@@ -658,6 +686,7 @@ export function HelpWidget() {
   }
 
   function openPanel() {
+    unlockSound();
     const t = readActive();
     setTicket(t);
     setUnread(0);
@@ -1024,6 +1053,16 @@ export function HelpWidget() {
                   <MessageCircle className="h-4.5 w-4.5" />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setSoundMuted(!muted)}
+                aria-label={muted ? "تشغيل صوت التنبيه" : "كتم صوت التنبيه"}
+                aria-pressed={muted}
+                title={muted ? "تشغيل صوت التنبيه" : "كتم صوت التنبيه"}
+                className="rounded-lg p-1 text-ink-mute transition hover:bg-slate-100 hover:text-ink"
+              >
+                {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+              </button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}

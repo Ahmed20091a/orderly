@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Lightbulb, Send, Star, X } from "lucide-react";
 import { IS_DEMO } from "@/lib/config";
-import { submitFeedbackAction } from "@/app/actions/feedback";
+import { rateFeedbackAction, submitFeedbackAction } from "@/app/actions/feedback";
 import { cn } from "@/lib/utils";
 
 const IDEAS = [
@@ -16,7 +16,7 @@ const IDEAS = [
   "أي فكرة جديدة حتى لو صغيرة",
 ];
 
-type Stage = "form" | "sending" | "done";
+type Stage = "form" | "sending" | "rate" | "done";
 
 /** صندوق الآراء: one short message per visitor, separate from support tickets. */
 export function FeedbackWidget() {
@@ -25,6 +25,7 @@ export function FeedbackWidget() {
   const [typed, setTyped] = useState(false);
   const [body, setBody] = useState("");
   const [rating, setRating] = useState(0);
+  const [sentId, setSentId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -45,6 +46,7 @@ export function FeedbackWidget() {
       setStage("form");
       setBody("");
       setRating(0);
+      setSentId(null);
       setError("");
     }, 250);
   }
@@ -56,6 +58,7 @@ export function FeedbackWidget() {
     }
     setError("");
     setStage("sending");
+    let id: string | null = null;
     if (!IS_DEMO) {
       const r = await submitFeedbackAction({ body, rating: rating || null, kind: "visitor", storeSlug: "" });
       if (!r.ok) {
@@ -63,9 +66,31 @@ export function FeedbackWidget() {
         setError(r.error);
         return;
       }
+      id = r.data.id;
+    }
+    setSentId(id);
+    // No rating picked while typing: ask for one as an optional follow-up step.
+    if (rating === 0) {
+      setStage("rate");
+      return;
     }
     timers.current.push(setTimeout(() => setStage("done"), 900));
     timers.current.push(setTimeout(() => close(), 3400));
+  }
+
+  async function rate(n: number) {
+    setRating(n);
+    setStage("sending");
+    if (!IS_DEMO && sentId) {
+      const r = await rateFeedbackAction(sentId, n);
+      if (!r.ok) {
+        setStage("rate");
+        setError(r.error);
+        return;
+      }
+    }
+    timers.current.push(setTimeout(() => setStage("done"), 700));
+    timers.current.push(setTimeout(() => close(), 3000));
   }
 
   return (
@@ -147,6 +172,22 @@ export function FeedbackWidget() {
                 {error ? <p className="mt-2 text-center text-[12px] font-bold text-red-600">{error}</p> : null}
               </div>
             </>
+          ) : stage === "rate" ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
+              <h2 className="text-[18px] font-black text-[#0f1c24]">وصل رأيك، شكرًا ليك</h2>
+              <p className="text-[13px] leading-6 text-stone-600">تحب تقيّم تجربتك؟ خطوة اختيارية وتاخد ثانية.</p>
+              <span className="mt-1 flex gap-1.5" dir="ltr" role="radiogroup" aria-label="قيّم تجربتك من 5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} من 5`} onClick={() => void rate(n)}>
+                    <Star className={cn("h-8 w-8", n <= rating ? "fill-amber-400 text-amber-600" : "fill-white text-amber-600")} />
+                  </button>
+                ))}
+              </span>
+              {error ? <p className="text-[12px] font-bold text-rose-600">{error}</p> : null}
+              <button type="button" onClick={() => { setStage("done"); timers.current.push(setTimeout(() => close(), 2000)); }} className="mt-1 text-[12px] font-bold text-stone-400 underline underline-offset-4 transition hover:text-stone-600">
+                تخطي
+              </button>
+            </div>
           ) : (
             <div className="flex flex-1 items-center justify-center p-10">
               {stage === "sending" ? (
