@@ -405,6 +405,9 @@ export function HelpWidget() {
 
   // Persist the local (bot + setup) segment of the active conversation so it survives reloads.
   useEffect(() => {
+    // Never persist an empty thread: on mount this effect fires before the saved chat is
+    // restored, and writing [] would clobber it.
+    if (local.length === 0) return;
     try {
       localStorage.setItem(chatKey(ticket?.id ?? null), JSON.stringify(local.filter((m) => !m.pending).slice(-60)));
     } catch {
