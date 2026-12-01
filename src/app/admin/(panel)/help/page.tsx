@@ -299,7 +299,7 @@ export default function AdminHelpPage() {
                     ابعت رسالة الترحيب
                   </Button>
                 )}
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <div className="w-32 shrink-0">
                     <label htmlFor="help-kind" className="mb-1 block text-[11.5px] font-bold text-ink-mute">بترسل كـ</label>
                     <select
@@ -316,18 +316,20 @@ export default function AdminHelpPage() {
                     <label htmlFor="help-label" className="mb-1 block text-[11.5px] font-bold text-ink-mute">الرد باسم</label>
                     <Input id="help-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="اسم الدعم" />
                   </div>
-                  <Textarea
-                    value={reply}
-                    onChange={(e) => setReply(e.target.value)}
-                    rows={1}
-                    aria-label="الرد على التاجر"
-                    placeholder="اكتب ردك للتاجر..."
-                    className="min-h-[44px] flex-1"
-                  />
-                  <Button onClick={sendReply} loading={busy} disabled={!reply.trim()} size="md" aria-label="إرسال الرد">
-                    <Send className="h-4 w-4 -scale-x-100" />
-                    رد
-                  </Button>
+                  <div className="flex min-w-full flex-1 items-end gap-2 sm:min-w-0">
+                    <Textarea
+                      value={reply}
+                      onChange={(e) => setReply(e.target.value)}
+                      rows={1}
+                      aria-label="الرد على التاجر"
+                      placeholder="اكتب ردك للتاجر..."
+                      className="min-h-[44px] flex-1"
+                    />
+                    <Button onClick={sendReply} loading={busy} disabled={!reply.trim()} size="md" aria-label="إرسال الرد">
+                      <Send className="h-4 w-4 -scale-x-100" />
+                      رد
+                    </Button>
+                  </div>
                 </div>
                 <details className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
                   <summary className="cursor-pointer text-[12.5px] font-bold text-ink-soft">ملاحظة داخلية (التاجر مش بيشوفها)</summary>
