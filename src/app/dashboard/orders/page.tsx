@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Download, Plus, Search } from "lucide-react";
 import { ordersToCsv } from "@/lib/reports";
+import { useToast } from "@/components/ui/toast";
 import { PendingOrders } from "@/components/dashboard/pending-orders";
 import { OrdersTable } from "@/components/dashboard/orders-table";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ const filters: { value: string; label: string }[] = [
 ];
 
 export default function OrdersPage() {
+  const toast = useToast();
   const api = useApi();
   const [orders, setOrders] = useState<Order[]>([]);
   const [seller, setSeller] = useState<Seller | null>(null);
@@ -72,13 +74,20 @@ export default function OrdersPage() {
         <Button
           variant="outline"
           onClick={() => {
-            const blob = new Blob([ordersToCsv(visible)], { type: "text/csv;charset=utf-8" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
+            try {
+              const blob = new Blob([ordersToCsv(visible)], { type: "text/csv;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              toast.push("تم تنزيل ملف CSV", "success");
+            } catch {
+              toast.push("تعذر تصدير الملف، جرب تاني", "error");
+            }
           }}
           disabled={visible.length === 0}
         >

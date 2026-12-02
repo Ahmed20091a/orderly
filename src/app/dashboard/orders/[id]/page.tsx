@@ -224,7 +224,9 @@ export default function OrderDetailPage() {
                 size="sm"
                 variant={order.status === status ? "primary" : "outline"}
                 disabled={busy}
-                onClick={() => patch({ status })}
+                onClick={() =>
+                  patch(status === "delivered" ? { status, deliveryStatus: "delivered" } : { status })
+                }
               >
                 {ORDER_STATUS_LABEL[status]}
               </Button>

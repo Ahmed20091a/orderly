@@ -21,6 +21,8 @@ function translateDbError(message: string) {
   if (message.includes("invalid_items")) return "بيانات الأصناف غير صالحة";
   if (message.includes("order_counted_this_month"))
     return "الطلب ده محسوب في طلبات الشهر، الغيه بدل ما تحذفه";
+  if (message.includes("order_final"))
+    return "الطلبات المدفوعة أو المستردة مش بتتحذف، دي سجلات مالية. لو محتاج تشيله من قدامك، الغيه بدل ما تحذفه";
   if (message.includes("order_pending_review"))
     return "راجع الطلب الأول (قبول أو رفض) قبل تعديل أصنافه";
   if (message.includes("order_not_found")) return "الطلب غير موجود";
