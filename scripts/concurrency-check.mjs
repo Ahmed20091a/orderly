@@ -331,6 +331,15 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   suite.check("the first dead-letter claim returns the row for its one alert", claim1.length === 1 && claim1[0].outcome === "amount_mismatch" && claim1[0].attempts === 10, JSON.stringify(claim1));
   const claim2 = (await c.query("select count(*)::int n from public.claim_failed_payment_exceptions(10)")).rows[0].n;
   suite.check("the alert is claimed exactly once (alerted_at stamped)", Number(claim2) === 0, `again=${claim2}`);
+  // round 10: the mark reports whether its UPDATE matched, and an interrupted webhook drain
+  // (row failed, no alert recorded) is recovered by the cron claim+mark path
+  const deadId = (await db.owner.query("select id from public.payment_exception_notifications where provider_txn = 't-outbox-2'")).rows[0].id;
+  const mark1 = (await db.owner.query("select public.mark_payment_exception_alert($1, true, false) r", [deadId])).rows[0].r;
+  suite.check("marking the claimed dead-letter returns true (the UPDATE matched)", mark1 === true, JSON.stringify(mark1));
+  const afterMark = (await db.owner.query("select alerted_at is not null as alerted, alert_email_at is not null as email_at, alert_next_attempt_at is null as lease_cleared from public.payment_exception_notifications where id = $1", [deadId])).rows[0];
+  suite.check("a confirmed email marks delivery and clears the retry lease", afterMark?.alerted === true && afterMark?.email_at === true && afterMark?.lease_cleared === true, JSON.stringify(afterMark ?? null));
+  const mark2 = (await db.owner.query("select public.mark_payment_exception_alert($1, true, false) r", [deadId])).rows[0].r;
+  suite.check("marking the same row again returns false (already alerted: nothing matched)", mark2 === false, JSON.stringify(mark2));
 
   await closeAll([c]);
   await db.owner.end();

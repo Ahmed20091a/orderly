@@ -146,6 +146,16 @@ await verifyEmailCode(IDS.ADMIN, S_ADMIN, "a");
 e = await expectError(c, "select public.help_list_tickets(5)");
 suite.check("break-glass: clearing require_totp lets the aal1 admin back in", e === null, e ?? "");
 
+// ---- round 10: admin_totp_enrolled is aggregate-only by design, proven with two admins.
+// Its only caller is the daily cron digest (service role, no caller session, auth.uid() null);
+// the per-admin question is answered per user via the caller's own session (listFactors).
+suite.check("two admins, one enrolled: the aggregate digest helper reads true", (await o.query("select public.admin_totp_enrolled() r")).rows[0].r === true);
+await o.query("delete from auth.mfa_factors where user_id = $1", [IDS.ADMIN]);
+suite.check("two admins, none enrolled: the aggregate digest helper reads false", (await o.query("select public.admin_totp_enrolled() r")).rows[0].r === false);
+await o.query("insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values ($1, 'auth', 'totp', 'verified')", [IDS.B]);
+suite.check("a verified factor on a non-admin never flips the helper", (await o.query("select public.admin_totp_enrolled() r")).rows[0].r === false);
+await o.query("delete from auth.mfa_factors where user_id = $1", [IDS.B]);
+
 await c.end();
 await o.end();
 await stopServer();

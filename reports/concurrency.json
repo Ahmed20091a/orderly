@@ -1,6 +1,6 @@
 {
   "suite": "concurrency",
-  "total": 57,
+  "total": 60,
   "failed": 0,
   "database": "PostgreSQL 19.0, max_connections=100",
   "results": [
@@ -288,6 +288,21 @@
       "title": "the alert is claimed exactly once (alerted_at stamped)",
       "ok": true,
       "detail": "again=0"
+    },
+    {
+      "title": "marking the claimed dead-letter returns true (the UPDATE matched)",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "title": "a confirmed email marks delivery and clears the retry lease",
+      "ok": true,
+      "detail": "{\"alerted\":true,\"email_at\":true,\"lease_cleared\":true}"
+    },
+    {
+      "title": "marking the same row again returns false (already alerted: nothing matched)",
+      "ok": true,
+      "detail": "false"
     }
   ]
 }

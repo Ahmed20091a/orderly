@@ -38,8 +38,13 @@ export async function drainPaymentExceptions(maxRows = 20) {
       return false;
     });
     const marked = await serviceRpc("mark_payment_exception_alert", { p_id: row.id, p_email: emailOk, p_push: pushOk });
-    if (marked.error) logServerError("payment-exception alert mark failed", marked.error.message ?? marked.error);
-    stats.deadLetters++;
+    if (marked.error) {
+      logServerError("payment-exception alert mark failed", marked.error.message ?? marked.error);
+      continue;
+    }
+    // counted only when the UPDATE matched: a no-op means a concurrent claim or a state
+    // change (already alerted / exhausted / recovered) handled the row, not this drain
+    if (marked.data === true) stats.deadLetters++;
   }
   return stats;
 }
