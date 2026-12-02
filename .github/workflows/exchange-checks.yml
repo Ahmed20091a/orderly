@@ -85,6 +85,8 @@ jobs:
         run: npm run test:help-audit
       - name: دورة حياة محادثات الدعم
         run: npm run test:help-lifecycle
+      - name: سجلات الاسترداد
+        run: npm run test:refund-records
       - name: اختبارات RLS
         run: npm run test:rls
       - name: اختبارات RLS بين تاجرين

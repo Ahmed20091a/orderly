@@ -56,6 +56,7 @@ const JUSTIFIED_PUBLIC = [
   // read-only predicates over the caller's own row or global config (no other user's data)
   ["seller_is_active", "auth.uid()", "boolean on the caller's own seller row"],
   ["seller_is_suspended", "auth.uid()", "boolean on the caller's own seller row"],
+  ["seller_mark_refund_state", "auth.uid()", "merchant moves only their own order's refund record (seller_id = auth.uid() check), one-way state machine"],
   ["free_plan_limit", null, "read-only plan-config number, no user data"],
   ["my_plan", "auth.uid()", "read-only: the caller's own plan/usage row (auth.uid() scoped)"],
 ];
