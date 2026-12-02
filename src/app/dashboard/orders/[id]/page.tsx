@@ -278,6 +278,11 @@ export default function OrderDetailPage() {
             <p className="text-[12px] text-ink-mute">
               الطريقة: {PAYMENT_METHOD_LABEL[order.paymentMethod]}
             </p>
+            {order.paymentStatus === "refunded" && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-[12px] leading-5 text-amber-800 ring-1 ring-amber-200">
+                ده تسجيل للاسترداد بس، مش تحويل فلوس. رجّع المبلغ للعميل بنفسك (كاش أو من لوحة Paymob للمدفوعات الإلكترونية). الإيراد بيتخصم لما الاسترداد يتأكد كمكتمل.
+              </p>
+            )}
           </CardContent>
         </Card>
 

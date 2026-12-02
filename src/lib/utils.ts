@@ -37,7 +37,7 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   unpaid: "غير مدفوع",
   partial: "مدفوع جزئيًا",
   paid: "مدفوع",
-  refunded: "مسترد",
+  refunded: "تسجيل استرداد",
 };
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
