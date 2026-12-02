@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/api";
 import { Lightbulb } from "lucide-react";
 import { IS_DEMO } from "@/lib/config";
+import { APP_VERSION } from "@/lib/version";
 import { cn } from "@/lib/utils";
 import type { Session } from "@/lib/types";
 
@@ -137,6 +138,9 @@ export function AdminShell({ children, initialSession, mfaReminder = false }: { 
               <LogOut className="h-4 w-4" />
               خروج
             </button>
+            <p className="px-1 pt-2 text-[11px] text-white/40" dir="ltr">
+              {APP_VERSION}
+            </p>
           </div>
         </aside>
 

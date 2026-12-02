@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { APP_VERSION } from "@/lib/version";
 import { Logo } from "./navbar";
 
 export function SiteFooter() {
@@ -71,7 +72,10 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-slate-200/80 py-5 text-center text-[12px] text-ink-mute">
-        © {new Date().getFullYear()} Orderly. كل الحقوق محفوظة.
+        © {new Date().getFullYear()} Orderly. كل الحقوق محفوظة.{" "}
+        <span dir="ltr" className="text-[11px] text-ink-mute/70">
+          {APP_VERSION}
+        </span>
       </div>
     </footer>
   );

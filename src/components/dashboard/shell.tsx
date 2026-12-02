@@ -24,6 +24,7 @@ import { Logo } from "@/components/site/navbar";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/api";
+import { APP_VERSION } from "@/lib/version";
 import { supportWhatsappLink } from "@/lib/support-link";
 import { IS_DEMO } from "@/lib/config";
 import { cn } from "@/lib/utils";
@@ -195,6 +196,9 @@ export function DashboardShell({ children, initialSession }: { children: React.R
               <LogOut className="h-4 w-4" />
               تسجيل الخروج
             </button>
+            <p className="px-3 pt-2 text-[11px] text-ink-mute/70" dir="ltr">
+              {APP_VERSION}
+            </p>
           </div>
         </aside>
 

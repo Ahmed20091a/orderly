@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { FieldError, Input, Label } from "@/components/ui/field";
+import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { useApi } from "@/lib/api";
 import { arDigits } from "@/lib/pricing";
@@ -34,6 +35,7 @@ export default function StorePage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
+  const [confirmProduct, setConfirmProduct] = useState<Product | null>(null);
   const [draft, setDraft] = useState({
     id: "",
     name: "",
@@ -114,6 +116,7 @@ export default function StorePage() {
       toast.push(result.error, "error");
       return;
     }
+    setConfirmProduct(null);
     toast.push("تم حذف المنتج", "success");
     load();
   }
@@ -357,7 +360,7 @@ export default function StorePage() {
                       variant="ghost"
                       type="button"
                       aria-label={`حذف ${product.name}`}
-                      onClick={() => remove(product.id)}
+                      onClick={() => setConfirmProduct(product)}
                     >
                       <Trash2 className="h-4 w-4 text-rose-600" />
                     </Button>
@@ -368,6 +371,26 @@ export default function StorePage() {
           )}
         </CardContent>
       </Card>
+
+      <Modal
+        open={confirmProduct !== null}
+        onClose={() => setConfirmProduct(null)}
+        title="حذف المنتج"
+        description={`هيتحذف "${confirmProduct?.name ?? ""}" نهائيًا ومش هيظهر في صفحة متجرك. الطلبات السابقة بتحتفظ ببياناتها. مش ممكن التراجع.`}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmProduct(null)}>
+              إلغاء
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => confirmProduct && remove(confirmProduct.id)}
+            >
+              حذف نهائي
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }
