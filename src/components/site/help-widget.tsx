@@ -394,6 +394,15 @@ export function HelpWidget() {
   const [handoffName, setHandoffName] = useState<string | null>(null);
   const [waLink, setWaLink] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
+  // the visitor's name is not kept on the device once a chat has ended (any path): the next chat asks again
+  useEffect(() => {
+    if (!closed) return;
+    try {
+      localStorage.removeItem("orderly.help.id.v1");
+    } catch {
+      /* private mode */
+    }
+  }, [closed]);
   const [unread, setUnread] = useState(0);
   const lastHeardRef = useRef<string>("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -967,12 +976,6 @@ export function HelpWidget() {
       if (res.ok) {
         // the server appends the closing line itself; we just reflect the state
         setClosed(true);
-        // the visitor's name is not kept on the device once the chat has ended: the next chat asks again
-        try {
-          localStorage.removeItem("orderly.help.id.v1");
-        } catch {
-          /* private mode */
-        }
         await loadThread(ticket, true);
       } else {
         botReply("تعذر قفل المحادثة، جرب تاني.");
