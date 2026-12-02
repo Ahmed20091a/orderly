@@ -44,3 +44,15 @@ Not exposed yet. The schema enforces one record per order with `amount <= order 
 so cumulative refunds can never exceed the captured amount by construction. When partial
 refunds ship, the creation path must validate `0 < amount <= order total` and the table
 moves to a surrogate key with a cumulative-sum check.
+
+## Known test entry: legacy refund 160.00 (order d960f466)
+
+Status: closed as a TEST entry by the owner decision of 2 Dec 2026 (WhatsApp approval relayed 14:55 EET). No money moved. Do not chase it in the weekly reconciliation.
+
+What the database shows (read-only check, 2 Dec 2026):
+- The order is on the closed paytest3 test store, source storefront, payment method cash, one test item "منتج تجريبي" (100.00 + 60.00 shipping = 160.00), customer "Audit Sync Customer".
+- It was created 2 Dec 2026 04:17 EET, between two other "Audit ..." test orders (04:01 and 04:20), during the overnight audit rounds.
+- It has no Paymob order id and no order_payments row, so no card or gateway payment existed.
+- Its payment status was set to refunded at 04:34 EET. The refund record (full, completed, created_by empty, no reason) was made at 05:11 EET by the 0109 backfill from that flag. It is a label, not a refund action by a person.
+
+Not provable: who placed the order and who set it to refunded (anonymous storefront orders keep no actor, and the change predates the refund tables). Treat it as a test order. The record is left in place because refund records are append-only by design; it is the only legacy refund in the system.
