@@ -50,6 +50,11 @@ describe("order parsing", () => {
     });
     expect(o).toMatchObject({ customer: { name: "منى علي", phone: "+201012345678" }, shipping: 30, discount: 10, items: [{ name: "قميص", quantity: 2, price: 150 }] });
   });
+  it("does not subtract a WooCommerce coupon twice (line price is already discounted)", () => {
+    const o = parseWoo({ id: 9, shipping_total: "0.00", discount_total: "10.00", line_items: [{ name: "حذاء", quantity: 1, price: 90, subtotal: "100.00", total: "90.00" }] });
+    expect(o).toMatchObject({ discount: 0, items: [{ price: 90, quantity: 1 }] });
+    expect(parseWoo({ id: 9, discount_total: "abc", line_items: [{ name: "x", quantity: 1, price: 1 }] })).toBeNull();
+  });
   it("reads a WooCommerce order", () => {
     const o = parseWoo({ id: 727, shipping_total: "20.00", discount_total: "0.00", billing: { first_name: "منى", last_name: "علي", phone: "01012345678", address_1: "شارع 1", city: "طنطا" }, line_items: [{ name: "حذاء", quantity: 1, price: 300 }] });
     expect(o).toMatchObject({ externalId: "727", shipping: 20, discount: 0, items: [{ name: "حذاء", quantity: 1, price: 300 }] });

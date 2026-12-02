@@ -93,8 +93,11 @@ export function parseWoo(body: unknown): ParsedOrder | null {
     items.push({ name: str(l.name, 120) || "منتج", quantity, price });
   }
   const shipping = body.shipping_total === undefined || body.shipping_total === "" ? 0 : money(body.shipping_total);
-  const discount = body.discount_total === undefined || body.discount_total === "" ? 0 : money(body.discount_total);
-  if (shipping === null || discount === null || items.length === 0) return null;
+  // discount_total must still be a valid amount, but it is NOT subtracted again: WooCommerce's line item `price` is already
+  // the discounted unit price (line total / quantity, before tax), so the discount is inside the prices.
+  const discountField = body.discount_total === undefined || body.discount_total === "" ? 0 : money(body.discount_total);
+  const discount = 0;
+  if (shipping === null || discountField === null || items.length === 0) return null;
   const name = joinName(ship.first_name, ship.last_name) || joinName(bill.first_name, bill.last_name);
   const phone = str(ship.phone) || str(bill.phone);
   return { externalId: id, customer: { name, phone, address: joinAddr(ship.address_1 || bill.address_1, ship.address_2 || bill.address_2, ship.city || bill.city, ship.state || bill.state) }, items, shipping, discount };
