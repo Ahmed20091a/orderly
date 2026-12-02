@@ -3,11 +3,11 @@ const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://orderly-eg.vercel.app").replace(/\/$/, "");
 const FONT = "Cairo, Tahoma, 'Segoe UI', Arial, sans-serif";
 
-function layout(title: string, inner: string, foot: string) {
+function layout(title: string, inner: string, foot: string, preheader: string = title) {
   return `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${esc(title)}</title></head>
 <body bgcolor="#0a1215" style="margin:0;padding:0;background:#0a1215;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#0a1215;">${esc(title)}</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#0a1215;">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0a1215" style="background:#0a1215;"><tr><td align="center" bgcolor="#0a1215" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
 <tr><td align="left" dir="ltr" style="padding:0 4px 20px 4px;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;">
@@ -28,7 +28,10 @@ export type MailParts = { subject: string; text: string; html: string };
 export function codeMail(code: string, purpose: "signup" | "admin" | "reset"): MailParts {
   const isAdmin = purpose === "admin";
   const isReset = purpose === "reset";
-  const subject = isAdmin ? "كود الدخول لإدارة Orderly" : isReset ? "كود استرجاع كلمة السر في Orderly" : "كود تفعيل حسابك في Orderly";
+  // The code comes first everywhere (subject, hidden preview line, first line of the text), so the
+  // inbox list and phone notification show it without opening the mail.
+  const what = isAdmin ? "كود الدخول لإدارة Orderly" : isReset ? "كود استرجاع كلمة السر في Orderly" : "كود تفعيل حسابك في Orderly";
+  const subject = `${code} هو ${what}`;
   const lead = isAdmin
     ? "اكتب الكود ده في صفحة الدخول للإدارة."
     : isReset
@@ -43,8 +46,8 @@ export function codeMail(code: string, purpose: "signup" | "admin" | "reset"): M
     : isReset
       ? "لو مش انت اللي طلبت الكود، تجاهل الرسالة. كلمة السر مش هتتغير من غير الكود."
       : "لو مش انت اللي سجّلت، تجاهل الرسالة وماحدش هيقدر يدخل بالحساب.";
-  const text = `${lead}\n\nالكود: ${code}\n\nالكود صالح 10 دقايق ويتستخدم مرة واحدة.\n${foot}`;
-  return { subject, text, html: layout(subject, inner, esc(foot)) };
+  const text = `${subject}\n\n${lead}\n\nالكود: ${code}\n\nالكود صالح 10 دقايق ويتستخدم مرة واحدة.\n${foot}`;
+  return { subject, text, html: layout(subject, inner, esc(foot), `${subject}. صالح 10 دقايق.`) };
 }
 
 export function noticeMail(subject: string, lines: [string, string][], note?: string): MailParts {
