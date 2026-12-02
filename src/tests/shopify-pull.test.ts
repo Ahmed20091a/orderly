@@ -33,6 +33,21 @@ describe("shopify pull", () => {
     expect(mapShopifyNode(node({ lineItems: { nodes: [{ title: "x", quantity: 0, originalUnitPriceSet: { shopMoney: { amount: "1" } } }] } }))).toBeNull();
     expect(mapShopifyNode(node({ legacyResourceId: "" }))).toBeNull();
   });
+  it("takes the buyer phone from the shipping address, the order, or the customer, in that order", () => {
+    expect(mapShopifyNode(node())?.customer.phone).toBe("+201001234567");
+    expect(mapShopifyNode(node({ shippingAddress: { name: "منى سعيد", phone: null, address1: "شارع 1", address2: null, city: "الزقازيق", province: "الشرقية" }, phone: "+201009998887" }))?.customer.phone).toBe("+201009998887");
+    expect(mapShopifyNode(node({ shippingAddress: { name: "منى سعيد", phone: null, address1: "شارع 1", address2: null, city: "الزقازيق", province: "الشرقية" }, customer: { firstName: "منى", lastName: "سعيد", phone: "+201005554443" } }))?.customer.phone).toBe("+201005554443");
+  });
+  it("skips an order with no buyer phone anywhere instead of importing it half-empty", () => {
+    expect(mapShopifyNode(node({ shippingAddress: { name: "منى سعيد", phone: null, address1: "شارع 1", address2: null, city: "الزقازيق", province: "الشرقية" } }))).toBeNull();
+  });
+  it("counts phoneless orders in the skipped total of a fetch", async () => {
+    const noPhone = node({ legacyResourceId: "1002", shippingAddress: { name: "منى سعيد", phone: null, address1: "شارع 1", address2: null, city: "الزقازيق", province: "الشرقية" } });
+    const f = (async () => reply([noPhone, node()])) as unknown as typeof fetch;
+    const r = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date("2026-11-30T00:00:00Z"), f);
+    expect(r).toMatchObject({ ok: true, skipped: 1 });
+    if (r.ok) expect(r.orders).toHaveLength(1);
+  });
   it("calls the fixed host with the token header, no redirects, and pages", async () => {
     const calls: { url: string; init: RequestInit }[] = [];
     const impl = (async (url: string, init: RequestInit) => {

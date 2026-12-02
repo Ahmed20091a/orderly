@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A small in-memory stand-in for the three database functions the pull uses (same rules: duplicate ids ignored, 300 per day, cursor only moves when told to).
-const db = { since: "2026-11-30T00:00:00.000Z", imported: new Set<string>(), finished: [] as { status: string; since: string | null }[], failIngestAt: -1, failFinish: false, calls: 0, sinceId: 0 };
+const db = { since: "2026-11-30T00:00:00.000Z", imported: new Set<string>(), finished: [] as { status: string; since: string | null }[], failIngestAt: -1, failFinish: false, failAdvance: false, calls: 0, sinceId: 0 };
 vi.mock("@/lib/supabase/server", () => ({
   serviceRpc: async (name: string, args: Record<string, unknown>) => {
     if (name === "get_platform_pull") return { data: { token: "ct", host: "my-store.myshopify.com", sealed: "x", since: db.since, since_id: db.sinceId }, error: null };
@@ -21,6 +21,7 @@ vi.mock("@/lib/supabase/server", () => ({
       return { data: null, error: null };
     }
     if (name === "advance_platform_pull_cursor") {
+      if (db.failAdvance) return { data: null, error: { message: "boom" } };
       db.sinceId = Math.max(db.sinceId, Number(args.p_id));
       return { data: null, error: null };
     }
@@ -131,6 +132,32 @@ describe("pull sync, whole cycle", () => {
     expect(b.duplicate).toBe(30);
     expect(db.imported.size).toBe(30);
     expect(db.since).toBe(sec(29));
+  });
+  it("a store that hides customer data ends with the pii status stored, and the next good run stores ok again", async () => {
+    const denied = (async () => new Response(JSON.stringify({ errors: [{ extensions: { code: "ACCESS_DENIED" } }] }), { status: 200 })) as unknown as typeof fetch;
+    const lean = (async (_u: string, init: RequestInit) => {
+      const q = String(JSON.parse(String(init.body)).query);
+      if (q.includes("customer")) return new Response(JSON.stringify({ errors: [{ extensions: { code: "ACCESS_DENIED" } }] }), { status: 200 });
+      return new Response(JSON.stringify({ data: { orders: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    void denied;
+    const a = await syncShopify("s", lean);
+    expect(a.status).toBe("pii");
+    expect(db.finished.at(-1)).toMatchObject({ status: "pii" });
+    const b = await syncShopify("s", shopify(mkOrders(2, sec)));
+    expect(b.status).toBe("ok");
+    expect(db.finished.at(-1)?.status).toBe("ok");
+  });
+  it("a failed finish is returned as an error, not as a clean run", async () => {
+    db.failFinish = true;
+    const a = await syncShopify("s", shopify(mkOrders(3, sec)));
+    expect(a.status).toBe("error");
+  });
+  it("a failed cursor advance is returned as an error so the run is not treated as done", async () => {
+    db.failAdvance = true;
+    const a = await syncShopify("s", shopify(mkOrders(3, sec)));
+    expect(a.status).toBe("error");
+    expect(db.sinceId).toBe(0);
   });
   it("the 300 per day limit stops the run without moving the cursor", async () => {
     const f = shopify(mkOrders(150, sec));

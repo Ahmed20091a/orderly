@@ -97,7 +97,10 @@ export function mapShopifyNode(node: unknown): ParsedOrder | null {
   const discount = amount(node.totalDiscountsSet) ?? 0;
   if (shipping === null || items.length === 0) return null;
   const name = text(ship.name, 80) || [text(cust.firstName, 40), text(cust.lastName, 40)].filter(Boolean).join(" ");
+  // minimum buyer data: a reachable phone from the shipping address, the order, or the customer record.
+  // Without one the order is skipped here and counted, never imported half-empty.
   const phone = text(ship.phone, 30) || text(node.phone, 30) || text(cust.phone, 30);
+  if (!phone) return null;
   const address = [ship.address1, ship.address2, ship.city, ship.province].map((x) => text(x, 120)).filter(Boolean).join("، ").slice(0, 300);
   return { externalId: id, customer: { name, phone, address }, items, shipping, discount };
 }
