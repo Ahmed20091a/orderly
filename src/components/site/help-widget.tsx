@@ -599,7 +599,7 @@ export function HelpWidget() {
   // and the visitor is not waiting on an answer (owner ask 2026-12-01).
   const endChatRef = useRef<() => void>(() => {});
   endChatRef.current = () => {
-    void endChat();
+    void idleClose();
   };
   useEffect(() => {
     if (!ticket || closed) return;
@@ -905,7 +905,8 @@ export function HelpWidget() {
     }
   }
 
-  async function endChat() {
+  // A quiet conversation only CLOSES itself (idle path): the visitor keeps the thread.
+  async function idleClose() {
     if (!ticket || closed || busy) return;
     setBusy(true);
     try {
@@ -927,6 +928,40 @@ export function HelpWidget() {
     }
   }
 
+  // The visitor's own end button: ends the conversation AND deletes it for good on the
+  // server (owner ask, 2 Dec 2026). No ended chats are left kept anywhere afterwards.
+  async function endChat() {
+    if (!ticket || closed || busy) return;
+    if (!window.confirm("إنهاء المحادثة هيحذفها نهائيًا؟ مش هتقدر ترجعها.")) return;
+    setBusy(true);
+    try {
+      await fetch(`/api/help/${ticket.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ claim: ticket.claim, delete: true }),
+      });
+    } catch {
+      /* offline: the server sweep still clears it; close locally either way */
+    }
+    setBusy(false);
+    dropStored(ticket.id);
+    setLocal((l) => [...l, sysMsg("تم الانتهاء من المحادثة وشكرا لتواصلك معنا")]);
+    setClosed(true);
+  }
+
+  function dropStored(id: string) {
+    setTicketList((list) => {
+      const next = list.filter((x) => x.id !== id);
+      writeList(next);
+      return next;
+    });
+    setListThreads((threads) => {
+      const next = { ...threads };
+      delete next[id];
+      return next;
+    });
+  }
+
   // The X on an ended conversation: hard-deletes it on the server (messages included)
   // and drops it from this device's list, so no ended chats are left visible anywhere.
   async function deleteThread(t: Stored) {
@@ -940,16 +975,7 @@ export function HelpWidget() {
     } catch {
       /* offline: the server sweep still clears it after retention; remove locally either way */
     }
-    setTicketList((list) => {
-      const next = list.filter((x) => x.id !== t.id);
-      writeList(next);
-      return next;
-    });
-    setListThreads((threads) => {
-      const next = { ...threads };
-      delete next[t.id];
-      return next;
-    });
+    dropStored(t.id);
   }
 
   async function send() {
