@@ -138,7 +138,12 @@ describe("use server files", () => {
 
 describe("tracking token hygiene", () => {
   it("nothing logs tokens or errors from tracking actions", () => {
-    for (const file of appFiles.filter((f) => !f.endsWith("api/client-error/route.ts"))) expect(read(file), file).not.toMatch(/console\.(log|error|warn|info|debug)/);
+    const allowed = (f: string) => f.endsWith("api/client-error/route.ts") || f === "src/lib/server-log.ts";
+    for (const file of appFiles.filter((f) => !allowed(f))) expect(read(file), file).not.toMatch(/console\.(log|error|warn|info|debug)/);
+    // the server log helper stays sanitized: fixed scope + truncated error message only
+    const slog = read("src/lib/server-log.ts");
+    expect(slog.match(/console\./g)?.length).toBe(1);
+    expect(slog).toContain("console.error(`${scope}: ${msg.slice(0, 200)}`)");
   });
 
   it("the client error route logs only the sanitized report", () => {

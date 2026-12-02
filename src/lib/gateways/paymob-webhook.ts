@@ -56,8 +56,10 @@ export interface PaymobResult {
   currency: string;
 }
 
-/** Reads the fields the app needs, after the signature has been checked. */
-export function readPaymobTransaction(obj: Record<string, unknown>, mode?: "test" | "live"): PaymobResult | null {
+/** Reads the fields the app needs, after the signature has been checked. The gateway's
+ * configured mode is REQUIRED: a live callback is only paid in live mode, a test callback
+ * only in test mode — there is no "accept either" path. */
+export function readPaymobTransaction(obj: Record<string, unknown>, mode: "test" | "live"): PaymobResult | null {
   const order = obj.order && typeof obj.order === "object" ? (obj.order as Record<string, unknown>) : {};
   const ref = typeof order.merchant_order_id === "string" ? order.merchant_order_id : "";
   const amount = Number(obj.amount_cents);
@@ -65,7 +67,10 @@ export function readPaymobTransaction(obj: Record<string, unknown>, mode?: "test
   const paymobOrderId = pick(obj, "order.id");
   // is_live must be a real boolean: a callback without it is rejected, never treated as a match
   if (typeof obj.is_live !== "boolean") return null;
+  // a callback in the wrong mode (test txn on a live gateway or the reverse) is rejected
+  // outright, never recorded as an unpaid attempt
+  if (obj.is_live !== (mode === "live")) return null;
   if (!/^[0-9a-f]{32}$/.test(ref) || !txn || !/^\d{1,20}$/.test(paymobOrderId) || !Number.isInteger(amount) || amount < 0) return null;
-  const clean = obj.success === true && obj.pending === false && obj.error_occured === false && obj.is_refunded !== true && obj.is_voided !== true && obj.is_auth !== true && obj.is_capture !== true && obj.currency === "EGP" && (mode === undefined || obj.is_live === (mode === "live"));
+  const clean = obj.success === true && obj.pending === false && obj.error_occured === false && obj.is_refunded !== true && obj.is_voided !== true && obj.is_auth !== true && obj.is_capture !== true && obj.currency === "EGP";
   return { success: clean, refPrefix: ref, txn, amountCents: amount, integrationId: pick(obj, "integration_id"), paymobOrderId, currency: pick(obj, "currency") };
 }

@@ -35,21 +35,21 @@ describe("paymob webhook", () => {
     expect(paymobHmacValid(tx, "zz".repeat(64), secret)).toBe(false);
   });
   it("reads the paid result", () => {
-    expect(readPaymobTransaction(tx)).toMatchObject({ success: true, amountCents: 31000, txn: "987654", refPrefix: "0123456789abcdef0123456789abcdef" });
+    expect(readPaymobTransaction(tx, "test")).toMatchObject({ success: true, amountCents: 31000, txn: "987654", refPrefix: "0123456789abcdef0123456789abcdef" });
   });
   it("does not treat pending, failed, voided or non-EGP as paid", () => {
     for (const patch of [{ pending: true }, { success: false }, { is_voided: true }, { is_refunded: true }, { currency: "USD" }, { error_occured: true }]) {
-      expect(readPaymobTransaction({ ...tx, ...patch })?.success).toBe(false);
+      expect(readPaymobTransaction({ ...tx, ...patch }, "test")?.success).toBe(false);
     }
   });
   it("rejects a missing or malformed order reference", () => {
-    expect(readPaymobTransaction({ ...tx, order: { id: 1, merchant_order_id: "abc" } })).toBeNull();
+    expect(readPaymobTransaction({ ...tx, order: { id: 1, merchant_order_id: "abc" } }, "test")).toBeNull();
   });
 });
 
 describe("paymob callback mapping", () => {
   it("reads the Paymob order id and compares the integration id as text", () => {
-    const r = readPaymobTransaction(tx)!;
+    const r = readPaymobTransaction(tx, "test")!;
     expect(r.paymobOrderId).toBe("555");
     // the intention sends payment_methods as JSON numbers; the callback carries a number too, the seller field is text
     expect(typeof tx.integration_id).toBe("number");
@@ -57,22 +57,23 @@ describe("paymob callback mapping", () => {
     expect("1234,5678".split(",").includes(r.integrationId)).toBe(true);
   });
   it("refuses a callback with no Paymob order id", () => {
-    expect(readPaymobTransaction({ ...tx, order: { merchant_order_id: "0123456789abcdef0123456789abcdef" } })).toBeNull();
+    expect(readPaymobTransaction({ ...tx, order: { merchant_order_id: "0123456789abcdef0123456789abcdef" } }, "test")).toBeNull();
   });
   it("success=true alone is not enough", () => {
     for (const bad of [{ pending: true }, { error_occured: true }, { is_voided: true }, { is_refunded: true }, { currency: "USD" }]) {
-      expect(readPaymobTransaction({ ...tx, ...bad })!.success).toBe(false);
+      expect(readPaymobTransaction({ ...tx, ...bad }, "test")!.success).toBe(false);
     }
   });
   it("auth-only, capture-step and wrong-mode callbacks are not payments", () => {
-    for (const bad of [{ is_auth: true }, { is_capture: true }]) expect(readPaymobTransaction({ ...tx, ...bad })!.success).toBe(false);
+    for (const bad of [{ is_auth: true }, { is_capture: true }]) expect(readPaymobTransaction({ ...tx, ...bad }, "test")!.success).toBe(false);
     const noLive: Record<string, unknown> = { ...tx };
     delete noLive.is_live;
     expect(readPaymobTransaction(noLive, "test")).toBeNull();
     expect(readPaymobTransaction({ ...tx, is_live: "false" }, "test")).toBeNull();
-    expect(readPaymobTransaction({ ...tx, is_live: true }, "test")!.success).toBe(false);
+    // wrong mode is now rejected outright (null), stronger than "not paid"
+    expect(readPaymobTransaction({ ...tx, is_live: true }, "test")).toBeNull();
     expect(readPaymobTransaction({ ...tx, is_live: false }, "test")!.success).toBe(true);
-    expect(readPaymobTransaction({ ...tx, is_live: false }, "live")!.success).toBe(false);
+    expect(readPaymobTransaction({ ...tx, is_live: false }, "live")).toBeNull();
   });
   it("the redirect handler never changes order state", () => {
     const track = fs.readdirSync("src/app/track", { recursive: true }).map(String).filter((f) => /\.(ts|tsx)$/.test(f));
@@ -92,27 +93,35 @@ describe("readPaymobTransaction malformed payloads", () => {
     integration_id: "42",
   });
   it("accepts the well-formed baseline", () => {
-    const r = readPaymobTransaction(valid() as never);
+    const r = readPaymobTransaction(valid() as never, "test");
     expect(r?.success).toBe(true);
     expect(r?.amountCents).toBe(5000);
   });
   it("rejects wrong field types", () => {
-    expect(readPaymobTransaction({ ...valid(), is_live: "true" } as never)).toBeNull();
-    expect(readPaymobTransaction({ ...valid(), amount_cents: "abc" } as never)).toBeNull();
-    expect(readPaymobTransaction({ ...valid(), order: "x" } as never)).toBeNull();
-    expect(readPaymobTransaction({ ...valid(), success: 1 } as never)?.success).not.toBe(true);
+    expect(readPaymobTransaction({ ...valid(), is_live: "true" } as never, "test")).toBeNull();
+    expect(readPaymobTransaction({ ...valid(), amount_cents: "abc" } as never, "test")).toBeNull();
+    expect(readPaymobTransaction({ ...valid(), order: "x" } as never, "test")).toBeNull();
+    expect(readPaymobTransaction({ ...valid(), success: 1 } as never, "test")?.success).not.toBe(true);
   });
   it("rejects missing fields and empty payloads", () => {
-    expect(readPaymobTransaction({} as never)).toBeNull();
-    expect(readPaymobTransaction({ is_live: false } as never)).toBeNull();
+    expect(readPaymobTransaction({} as never, "test")).toBeNull();
+    expect(readPaymobTransaction({ is_live: false } as never, "test")).toBeNull();
     const noRef = valid();
     (noRef.order as Record<string, unknown>).merchant_order_id = "not-hex";
-    expect(readPaymobTransaction(noRef as never)).toBeNull();
-    expect(readPaymobTransaction({ ...valid(), amount_cents: -5 } as never)).toBeNull();
-    expect(readPaymobTransaction({ ...valid(), amount_cents: 1.5 } as never)).toBeNull();
+    expect(readPaymobTransaction(noRef as never, "test")).toBeNull();
+    expect(readPaymobTransaction({ ...valid(), amount_cents: -5 } as never, "test")).toBeNull();
+    expect(readPaymobTransaction({ ...valid(), amount_cents: 1.5 } as never, "test")).toBeNull();
+  });
+
+  it("a live callback is only paid in live mode and a test callback only in test mode", () => {
+    expect(readPaymobTransaction({ ...valid(), is_live: true } as never, "live")?.success).toBe(true);
+    // live mode rejects a test transaction outright
+    expect(readPaymobTransaction(valid() as never, "live")).toBeNull();
+    // test mode rejects a live transaction outright
+    expect(readPaymobTransaction({ ...valid(), is_live: true } as never, "test")).toBeNull();
   });
   it("ignores unexpected extra fields", () => {
-    const r = readPaymobTransaction({ ...valid(), hacker: "drop table", nested: { a: [1, 2] } } as never);
+    const r = readPaymobTransaction({ ...valid(), hacker: "drop table", nested: { a: [1, 2] } } as never, "test");
     expect(r?.success).toBe(true);
   });
 });

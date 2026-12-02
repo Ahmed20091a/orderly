@@ -5,6 +5,7 @@ import { serviceRpc } from "@/lib/supabase/server";
 
 import { notifyOwnerPaymentException } from "@/lib/owner-notify";
 import { after } from "next/server";
+import { logServerError } from "@/lib/server-log";
 import { drainPaymentExceptions } from "@/lib/payment-exceptions";
 
 export const runtime = "nodejs";
@@ -38,7 +39,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ seller: string
   if (!row || !secrets?.hmacSecret) return reply(401);
   if (!paymobHmacValid(obj as Record<string, unknown>, hmac, secrets.hmacSecret)) return reply(401);
 
-  const tx = readPaymobTransaction(obj as Record<string, unknown>, row.mode);
+  // the gateway row must carry a configured mode: a callback without one is rejected,
+  // never guessed as live or test
+  const mode = row.mode === "live" ? "live" : row.mode === "test" ? "test" : null;
+  if (!mode) return reply(500);
+  const tx = readPaymobTransaction(obj as Record<string, unknown>, mode);
   if (!tx) return reply(400);
   if (!integrationIdAllowed(row.fields.integrationId ?? "", tx.integrationId)) return reply(400);
 
