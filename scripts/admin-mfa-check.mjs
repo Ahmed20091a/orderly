@@ -53,7 +53,7 @@ suite.check("audit rows store no email and no free-form personal data", audits.e
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
 await c.query("select public.admin_update_settings($1::jsonb)", [JSON.stringify({ freePlanMonthlyOrders: 9, platformName: "X", evil: "<script>", is_admin: true, supportWhatsapp: "+20 100-0000" })]);
 const settings = (await c.query("select public.admin_get_settings() s")).rows[0].s;
-suite.check("settings keep only allowlisted keys", Object.keys(settings).sort().join() === "freePlanMonthlyOrders,maintenanceMode,platformName,supportWhatsapp", Object.keys(settings).join());
+suite.check("settings keep only allowlisted keys", Object.keys(settings).sort().join() === "freePlanMonthlyOrders,maintenanceMode,platformName,supportAgentName,supportWelcome,supportWhatsapp", Object.keys(settings).join());
 suite.check("settings values are sanitized", settings.supportWhatsapp === "+201000000", settings.supportWhatsapp);
 let e = await expectError(c, "select public.admin_update_settings($1::jsonb)", [JSON.stringify({ freePlanMonthlyOrders: 0 })]);
 suite.check("invalid settings are rejected", (e ?? "").includes("invalid_settings"), e ?? "");
