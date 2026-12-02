@@ -31,6 +31,14 @@ export function SiteFooter() {
               className="inline-block h-auto w-full max-w-[140px] border-0"
             />
           </a>
+          <a
+            href="https://fazier.com"
+            target="_blank"
+            rel="noopener"
+            className="ms-3 inline-flex min-h-11 items-center text-[12px] text-ink-mute hover:text-ink"
+          >
+            Launched on Fazier
+          </a>
         </div>
         <div className="text-[13px]">
           <p className="mb-3 font-bold text-ink">المنصة</p>
