@@ -101,6 +101,13 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-slate-200/80 py-5 text-center text-[12px] text-ink-mute">
+        <p className="mx-auto mb-3 max-w-2xl px-4 leading-6 text-ink-mute/90">
+          Orderly منصة مجانية بتساعد البائعين على السوشيال ميديا ينظموا طلباتهم في مكان واحد: سجّل الطلب وابعت للعميل لينك تتبع. دي نسخة تجريبية وبتتطور باستمرار، فاحتفظ بنسختك الخاصة بتصدير طلباتك من لوحة التحكم. بياناتك محمية وكل تاجر بيشوف طلباته بس. الدفع بيتم مباشرة بين البائع والعميل، وOrderly مش بتستلم أي فلوس. للتواصل:{" "}
+          <a className="font-bold text-ink hover:underline" href="mailto:orderlyeg.app@gmail.com">
+            orderlyeg.app@gmail.com
+          </a>
+          . من تطوير أحمد عيد.
+        </p>
         © {new Date().getFullYear()} Orderly. كل الحقوق محفوظة.{" "}
         <span dir="ltr" className="text-[11px] text-ink-mute/70">
           {APP_VERSION}

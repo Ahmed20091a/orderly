@@ -31,6 +31,45 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
 
   const [reload, setReload] = useState(0);
+  // Weekly reminder to keep an own copy. Only this device remembers the date; nothing is sent anywhere.
+  const [lastCopy, setLastCopy] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("orderly.export.last");
+      const n = raw ? Number(raw) : NaN;
+      setLastCopy(Number.isFinite(n) ? n : null);
+    } catch {
+      setLastCopy(null);
+    }
+  }, []);
+  function downloadCsv(rows: Order[], prefix: string) {
+    const blob = new Blob([ordersToCsv(rows)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${prefix}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function fullCopy() {
+    try {
+      downloadCsv(orders, "orderly-all-orders");
+      const now = Date.now();
+      try {
+        window.localStorage.setItem("orderly.export.last", String(now));
+      } catch {
+        /* private mode */
+      }
+      setLastCopy(now);
+      toast.push("تم تنزيل نسخة كاملة من طلباتك", "success");
+    } catch {
+      toast.push("تعذر تصدير الملف، جرب تاني", "error");
+    }
+  }
+  const copyDays = lastCopy ? Math.floor((Date.now() - lastCopy) / 86400000) : null;
+  const copyDue = !loading && orders.length > 0 && lastCopy !== undefined && (lastCopy === null || (copyDays ?? 0) >= 7);
 
   useEffect(() => {
     let active = true;
@@ -103,6 +142,18 @@ export default function OrdersPage() {
         </div>
       </div>
 
+
+      {copyDue ? (
+        <div role="note" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+          <p className="min-w-0 flex-1 leading-6">
+            {lastCopy === null ? "لسه ما نزلتش نسخة من طلباتك." : `آخر نسخة نزلتها من ${formatNumber(copyDays ?? 0)} يوم.`} Orderly نسخة تجريبية، فاحتفظ بنسختك الخاصة كل أسبوع.
+          </p>
+          <Button variant="outline" onClick={fullCopy}>
+            <Download className="h-4 w-4" />
+            نزّل نسخة كاملة
+          </Button>
+        </div>
+      ) : null}
 
       <PendingOrders orders={pending} currency={seller?.currency ?? "EGP"} onChanged={() => setReload((n) => n + 1)} />
 
