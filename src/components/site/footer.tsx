@@ -31,16 +31,16 @@ export function SiteFooter() {
               className="inline-block h-auto w-full max-w-[140px] border-0"
             />
           </a>
-          <a href="https://fazier.com" target="_blank" rel="noopener" className="mt-3 block w-fit opacity-80 hover:opacity-100">
+          <a href="https://www.scrolllaunch.com/products/orderly?ref=badge" target="_blank" rel="noopener" className="mt-3 block w-fit opacity-80 hover:opacity-100">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="https://fazier.com/api/v1/public/badges/launch_badges.svg?badge_type=launched&theme=neutral"
-              alt="Launched on Fazier"
-              width={130}
-              height={40}
+              src="https://www.scrolllaunch.com/api/badge/orderly?variant=launched&theme=light"
+              alt="Orderly - Featured on ScrollLaunch"
+              width={220}
+              height={48}
               loading="lazy"
               decoding="async"
-              className="h-auto w-[130px]"
+              className="h-auto w-full max-w-[180px]"
             />
           </a>
         </div>

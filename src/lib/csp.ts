@@ -18,7 +18,7 @@ export function buildCsp(nonce: string, isDev: boolean): string {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     isDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
     isDev ? "style-src-attr 'unsafe-inline'" : "style-src-attr 'none'",
-    "img-src 'self' data: blob: https://www.codehype.ai https://fazier.com",
+    "img-src 'self' data: blob: https://www.codehype.ai https://www.scrolllaunch.com",
     "font-src 'self' data:",
     "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co",
     "frame-ancestors 'none'",
