@@ -58,7 +58,7 @@ export function ShopifyPullCard({ onChanged }: { onChanged?: () => void }) {
           {state ? <Badge tone="bg-brand-50 text-brand-700 ring-brand-200">متصل</Badge> : <Badge>غير متصل</Badge>}
         </div>
         <CardDescription>
-          بدل ما تضبط Webhook، حط عنوان متجرك ومفتاح وصول بصلاحية قراءة الطلبات بس. أورديرلي بيسحب الطلبات الجديدة كل يوم وكمان لما تدوس تحديث. المفتاح بيتخزن مشفّر على السيرفر ومبيظهرش تاني.
+          بدل ما تضبط Webhook، حط عنوان متجرك ومفتاح وصول بصلاحية قراءة الطلبات والعملاء فقط. أورديرلي بيسحب الطلبات الجديدة كل يوم وكمان لما تدوس تحديث. المفتاح بيتخزن مشفّر على السيرفر ومبيظهرش تاني.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -73,6 +73,9 @@ export function ShopifyPullCard({ onChanged }: { onChanged?: () => void }) {
             </Button>
           </div>
         ) : null}
+        <p role="note" className="rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-[12.5px] leading-6 text-ink-soft">
+          تجريبي: الربط واستيراد الطلبات اتجرّبوا على متجر تجريبي بصلاحية قراءة الطلبات بس. استيراد بيانات المشتري (الاسم والتليفون والعنوان) محتاج صلاحية read_customers ولسه مااتجرّبش على متجر حقيقي. أي طلب بياناته ناقصة بيتعدّ ومابيتسحبش، ومفيش حاجة بتتسحب نص نص.
+        </p>
         <ol className="list-decimal space-y-1 pr-5 text-[13px] leading-6 text-ink-soft">
           <li>من لوحة Shopify افتح Settings ثم Apps and sales channels ثم Develop apps وأنشئ تطبيق خاص.</li>
           <li>في صلاحيات Admin API اختار read_orders و read_customers (التانية عشان اسم المشتري ورقمه وعنوانه، بدونها الطلبات مش هتتسحب)، وثبّت التطبيق.</li>

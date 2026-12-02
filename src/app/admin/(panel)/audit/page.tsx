@@ -43,7 +43,7 @@ export default function AdminAuditPage() {
       <div>
         <h1 className="text-xl font-extrabold text-ink">سجل العمليات الإدارية</h1>
         <p className="mt-1 text-[13px] text-ink-mute">
-          كل عملية إدارية بتتسجل هنا، والسجل للقراءة فقط — مفيش تعديل أو حذف من التطبيق.
+          العمليات الإدارية الأساسية بتتسجل هنا على قدر الإمكان (مش ضمان إن كل حاجة بتتسجل)، والسجل للقراءة فقط — مفيش تعديل أو حذف من التطبيق.
         </p>
       </div>
 
