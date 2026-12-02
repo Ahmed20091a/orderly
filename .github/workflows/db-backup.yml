@@ -1,10 +1,10 @@
 name: db-backup
-# Weekly encrypted pg_dump of the production database plus an automatic restore test.
+# Daily encrypted pg_dump of the production database plus an automatic restore test.
 # Secrets used: BACKUP_DB_URL (read-only use by pg_dump), BACKUP_AGE_RECIPIENT (public key, only the owner holds the private key).
 # The plain dump exists only inside the job and is never uploaded. Only the age-encrypted file is kept as an artifact (30 days).
 on:
   schedule:
-    - cron: "17 2 * * 0"
+    - cron: "17 2 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -95,4 +95,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "Weekly DB backup FAILED $(date -u +%F)" --body "The db-backup workflow failed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID . No backup was kept for this week. Check the run log."
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "DB backup FAILED $(date -u +%F)" --body "The db-backup workflow failed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID . No backup was kept for this week. Check the run log."
