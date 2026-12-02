@@ -5,6 +5,7 @@
 -- 2. order_refunds can never hold an amount above the order total, and the money fields
 --    (order, amount, method) cannot change after the row exists. Enforced by a trigger, so it
 --    holds for owner, service role and the definer paths alike.
+-- (supported writers with triggers enabled; a superuser can disable triggers, which no in-database rule can prevent)
 -- 3. seller_mark_refund_state checks ownership BEFORE looking at the record, so a caller who does
 --    not own the order gets the same answer whether or not a record (or the order) exists.
 -- Compatible both ways with the code deployed at 0109: the merchant path behaves exactly as before.
@@ -21,11 +22,15 @@ begin
     if exists (select 1 from public.order_refunds r where r.order_id = old.id) then
       raise exception 'refund_cycle_final';
     end if;
-    if coalesce(new.total, 0) <= 0 then
+    -- a single statement may not change the total while entering 'refunded' (the record uses the order's own total)
+    if new.total is distinct from old.total then
+      raise exception 'order_total_locked_by_refund';
+    end if;
+    if coalesce(old.total, 0) <= 0 then
       raise exception 'refund_amount_invalid';
     end if;
     insert into public.order_refunds (order_id, amount, method, state, created_by)
-    values (old.id, new.total, 'full', 'pending', auth.uid())
+    values (old.id, old.total, 'full', 'pending', auth.uid())
     on conflict (order_id) do nothing;
   end if;
   return new;
@@ -77,7 +82,7 @@ declare
   r public.order_refunds%rowtype;
 begin
   if auth.uid() is null then raise exception 'not_authenticated'; end if;
-  if p_state not in ('completed', 'failed') then raise exception 'invalid_refund_state'; end if;
+  if p_state is null or p_state not in ('completed', 'failed') then raise exception 'invalid_refund_state'; end if;
   -- ownership first: an order that is not yours looks the same whether it exists or not
   if not exists (select 1 from public.orders o where o.id = p_order and o.seller_id = auth.uid()) then
     raise exception 'forbidden';

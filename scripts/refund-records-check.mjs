@@ -44,14 +44,14 @@ await actAs(c, M);
   const id = await mk(IDS.A, "paid");
   await c.query("update public.orders set payment_status='refunded' where id=$1", [id]);
   let e = await expectError(c, "select public.seller_mark_refund_state($1, 'pending', null)", [id]);
-  suite.check("back to pending refused", (e ?? "").includes("invalid_refund_state"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("back to pending refused", (e ?? "").includes("invalid_refund_state"), e ?? "no error raised (statement accepted)");
   e = await expectError(c, "select public.seller_mark_refund_state($1, 'completed', null)", ["11111111-1111-4111-8111-111111111199"]);
-  suite.check("unknown order refused with the same answer as someone else's order (forbidden)", (e ?? "").includes("forbidden"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("unknown order refused with the same answer as someone else's order (forbidden)", (e ?? "").includes("forbidden"), e ?? "no error raised (statement accepted)");
   await c.query("select public.seller_mark_refund_state($1, 'failed', 'gateway rejected')", [id]);
   let r = (await refunds(id)).rows[0] ?? {};
   suite.check("failed keeps the record with reason", r.state === "failed" && r.reason === "gateway rejected", JSON.stringify(r));
   e = await expectError(c, "select public.seller_mark_refund_state($1, 'completed', null)", [id]);
-  suite.check("failed is final", (e ?? "").includes("refund_state_final"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("failed is final", (e ?? "").includes("refund_state_final"), e ?? "no error raised (statement accepted)");
   const a = (await o.query("select action, actor_id, details from public.audit_log where action='order.refund_state' and target_id=$1", [id])).rows;
   suite.check("state change audited", a.length === 1 && a[0].actor_id === IDS.A && a[0].details?.state === "failed", JSON.stringify(a));
   // happy path: pending -> completed
@@ -61,7 +61,7 @@ await actAs(c, M);
   r = (await refunds(id2)).rows[0] ?? {};
   suite.check("pending -> completed", r.state === "completed", JSON.stringify(r));
   e = await expectError(c, "select public.seller_mark_refund_state($1, 'failed', null)", [id2]);
-  suite.check("completed is final", (e ?? "").includes("refund_state_final"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("completed is final", (e ?? "").includes("refund_state_final"), e ?? "no error raised (statement accepted)");
 }
 
 // 4. RLS: another merchant can neither read nor transition the record; audit spoofing refused
@@ -72,9 +72,9 @@ await actAs(c, M);
   let r = (await c.query("select count(*)::int n from public.order_refunds where order_id=$1", [id])).rows[0];
   suite.check("other merchant: record invisible", r.n === 0, JSON.stringify(r));
   let e = await expectError(c, "select public.seller_mark_refund_state($1, 'completed', null)", [id]);
-  suite.check("other merchant: transition refused", (e ?? "").includes("forbidden"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("other merchant: transition refused", (e ?? "").includes("forbidden"), e ?? "no error raised (statement accepted)");
   e = await expectError(c, "insert into public.audit_log (action, actor_id, target_type, target_id, details) values ('order.refund_state', $1, 'order', $2, '{\"state\":\"completed\"}')", [IDS.B, String(id)]);
-  suite.check("other merchant: audit insert refused", e !== null, "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("other merchant: audit insert refused", e !== null, e ?? "no error raised (statement accepted)");
   const unchanged = (await refunds(id)).rows[0] ?? {};
   suite.check("record untouched by other merchant", unchanged.state === "pending", JSON.stringify(unchanged));
   await actAs(c, M);
@@ -85,12 +85,12 @@ await actAs(c, M);
   const id = await mk(IDS.A, "paid");
   await c.query("update public.orders set payment_status='refunded' where id=$1", [id]);
   let e = await expectError(c, "delete from public.orders where id=$1", [id]);
-  suite.check("order delete with refund record blocked", e !== null, "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("order delete with refund record blocked", e !== null, e ?? "no error raised (statement accepted)");
   suite.check("record survives the delete attempt", (await refunds(id)).rows.length === 1, "");
   e = await expectError(c, "delete from public.order_refunds where order_id=$1", [id]);
-  suite.check("refund record: no delete path", e !== null, "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("refund record: no delete path", e !== null, e ?? "no error raised (statement accepted)");
   e = await expectError(c, "insert into public.order_refunds (order_id, amount, method) values ($1, 1, 'full')", ["11111111-1111-4111-8111-111111111198"]);
-  suite.check("refund record: no direct insert path", e !== null, "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("refund record: no direct insert path", e !== null, e ?? "no error raised (statement accepted)");
 }
 
 // 7. every writer gets a record on the refunded transition, and the invariants hold for every writer
@@ -123,17 +123,17 @@ await actAs(c, M);
   // amount above the order total is rejected for the owner writer too
   const id4 = await mk(IDS.A, "paid", 50);
   const over = await expectError(o, "insert into public.order_refunds (order_id, amount, method, state) values ($1, 51, 'partial', 'pending')", [id4]);
-  suite.check("owner insert above order total rejected (refund_exceeds_total)", (over ?? "").includes("refund_exceeds_total"), over ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("owner insert above order total rejected (refund_exceeds_total)", (over ?? "").includes("refund_exceeds_total"), over ?? "no error raised (statement accepted)");
   const exact = await expectError(o, "insert into public.order_refunds (order_id, amount, method, state) values ($1, 50, 'full', 'pending')", [id4]);
   suite.check("owner insert equal to the order total accepted", exact === null, exact ?? "");
 
   // money fields cannot change afterwards, for any writer
   const edit = await expectError(o, "update public.order_refunds set amount = 10 where order_id=$1", [id4]);
-  suite.check("amount cannot be edited after creation (refund_fields_immutable)", (edit ?? "").includes("refund_fields_immutable"), edit ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("amount cannot be edited after creation (refund_fields_immutable)", (edit ?? "").includes("refund_fields_immutable"), edit ?? "no error raised (statement accepted)");
   const raise = await expectError(o, "update public.order_refunds set amount = 5000 where order_id=$1", [id4]);
-  suite.check("amount cannot be raised above the total after creation", (raise ?? "").includes("refund_exceeds_total"), raise ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("amount cannot be raised above the total after creation", (raise ?? "").includes("refund_exceeds_total"), raise ?? "no error raised (statement accepted)");
   const meth = await expectError(o, "update public.order_refunds set method = 'partial' where order_id=$1", [id4]);
-  suite.check("method cannot be edited after creation", (meth ?? "").includes("refund_fields_immutable"), meth ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("method cannot be edited after creation", (meth ?? "").includes("refund_fields_immutable"), meth ?? "no error raised (statement accepted)");
 
   // ownership is checked before existence: a non-owner cannot tell "no record" from "not yours"
   await actAs(c, { role: "authenticated", sub: IDS.B });
@@ -155,7 +155,7 @@ await actAs(c, M);
   await actAs(c, { role: "owner" });
   // privileged writer leaving refunded is refused (no second cycle possible)
   let e = await expectError(o, "update public.orders set payment_status='paid' where id=$1", [id]);
-  suite.check("privileged writer cannot move a refunded order back (refund_cycle_final)", (e ?? "").includes("refund_cycle_final") || (e ?? "").includes("order_final") || (e ?? "").includes("invalid_payment_transition"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("privileged writer cannot move a refunded order back (refund_cycle_final)", (e ?? "").includes("refund_cycle_final") || (e ?? "").includes("order_final") || (e ?? "").includes("invalid_payment_transition"), e ?? "no error raised (statement accepted)");
   // trigger-level proof, bypassing the 0076 state machine: disable user triggers except ours is not possible,
   // so assert directly on the function through a session that skips the earlier guards
   await o.query("set session_replication_role = replica");
@@ -172,12 +172,12 @@ await actAs(c, M);
 
   // total frozen once a record exists
   e = await expectError(o, "update public.orders set total = 10 where id=$1", [id2]);
-  suite.check("order total cannot change after a refund record exists (order_total_locked_by_refund)", (e ?? "").includes("order_total_locked_by_refund") || (e ?? "").includes("order_final"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("order total cannot change after a refund record exists (order_total_locked_by_refund)", (e ?? "").includes("order_total_locked_by_refund") || (e ?? "").includes("order_final"), e ?? "no error raised (statement accepted)");
 
   // refunded with zero total, privileged writer
   const zid = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, customer_address, notes, payment_status, review_status, source) values ($1,'عميل','01011111111','عنوان','ملاحظة','partial','accepted','manual') returning id", [IDS.A])).rows[0].id;
   e = await expectError(o, "update public.orders set payment_status='refunded' where id=$1", [zid]);
-  suite.check("partial order with zero total: owner writer refunded transition rejected", (e ?? "").includes("refund_amount_invalid"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+  suite.check("partial order with zero total: owner writer refunded transition rejected", (e ?? "").includes("refund_amount_invalid"), e ?? "no error raised (statement accepted)");
 
   // concurrency: total reduction racing a refund insert; the loser must fail, never leave amount > total
   const id3 = await mk(IDS.A, "paid", 200);
@@ -191,6 +191,22 @@ await actAs(c, M);
   const fin = (await o.query("select o.total, (select amount from public.order_refunds r where r.order_id=o.id) a from public.orders o where o.id=$1", [id3])).rows[0];
   suite.check("racing total reduction and refund insert never leaves amount above total", fin.a === null || Number(fin.a) <= Number(fin.total), JSON.stringify({ fin, insErr }));
   await c1.end(); await c2.end();
+}
+
+// 9. single-statement total change + refunded, NULL state, and the record always uses the order's own total
+{
+  const id = await mk(IDS.A, "paid", 100);
+  const e = await expectError(o, "update public.orders set total = 1, payment_status = 'refunded' where id=$1", [id]);
+  const st = (await o.query("select payment_status, total from public.orders where id=$1", [id])).rows[0];
+  suite.check("single statement changing total while setting refunded is rejected, order unchanged", (e ?? "").includes("order_total_locked_by_refund") && st.payment_status === "paid" && Number(st.total) === 100, JSON.stringify({ e, st }));
+  suite.check("no refund record was created by the rejected statement", (await refunds(id)).rows.length === 0, "");
+  const id2 = await mk(IDS.A, "paid", 100);
+  await o.query("update public.orders set payment_status='refunded' where id=$1", [id2]);
+  const r = (await refunds(id2)).rows[0];
+  suite.check("record amount equals the order total at the refunded transition", Number(r.a) === 100, JSON.stringify(r));
+  await actAs(c, M);
+  const n = await expectError(c, "select public.seller_mark_refund_state($1, null, null)", [id2]);
+  suite.check("NULL state refused (invalid_refund_state)", (n ?? "").includes("invalid_refund_state"), n ?? "no error raised (statement accepted)");
 }
 
 // 6. concurrency: two clients refund the same order at once -> exactly one record

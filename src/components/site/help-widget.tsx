@@ -982,10 +982,11 @@ export function HelpWidget() {
         setClosed(true);
         await loadThread(ticket, true);
       } else {
-        botReply("تعذر قفل المحادثة، جرب تاني.");
+        // automatic close: no message to the visitor, retry quietly in ~30s
+        activityRef.current = Date.now() - IDLE_CLOSE_MS + 30_000;
       }
     } catch {
-      botReply("حصلت مشكلة في الاتصال، جرب تاني.");
+      activityRef.current = Date.now() - IDLE_CLOSE_MS + 30_000;
     } finally {
       setBusy(false);
     }
