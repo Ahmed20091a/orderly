@@ -52,7 +52,7 @@ export default function CustomerLoginPage() {
     <AuthShell
       audience="customer"
       title="دخول العميل"
-      subtitle="ادخل لحسابك عشان تشوف كل طلباتك وحالتها."
+      subtitle="ادخل لحسابك عشان تشوف كل طلباتك من كل المتاجر في مكان واحد مع حالتها ورابط التتبع. ومش لازم حساب: تقدر تتابع أي طلب من رابط التتبع اللي وصلك."
       footer={
         <p>
           معندكش حساب؟{" "}
