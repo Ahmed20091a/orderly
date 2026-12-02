@@ -1,4 +1,4 @@
-PACK: Orderly consolidated current state | PROD: https://orderly-eg.vercel.app v10.1.40 | COMMIT: c481a155ee244d16385fd4affa5e2ea4dde2a78c | DATE: 2026-12-02 22:58 EET | ROUND: 39
+PACK: Orderly consolidated current state | PROD: https://orderly-eg.vercel.app v10.1.41 | COMMIT: 4320012b9abd00587ba527cc07509a9b98ff9cf4 | DATE: 2026-12-02 23:14 EET | ROUND: 40
 
 One de-duplicated state document. Detail and evidence per release: docs/RELEASE-MANIFEST.md and addenda A1-A6.
 
@@ -20,7 +20,7 @@ One de-duplicated state document. Detail and evidence per release: docs/RELEASE-
 - Reset and code mails can land in spam (sender reputation); a hint is shown. Not solved.
 - Prod mail-cap alert and forced-500 behaviour were proven on staging only.
 - Shopify: connection proven on a real dev store; full order import with buyer data not proven (needs read_customers).
-- Real backup restore not done. Audit trigger is best-effort. No independent third-party verification.
+- Real backup restore not done. Audit trigger on order edit and delete now fails closed (migration 0116, round 40): a failed audit write aborts the order change. No independent third-party verification.
 
 ## Open owner items (none block customers)
 Uptime monitor account, custom mail domain (declined, no spend), revoke two Google app passwords (needs the owner's phone), security.txt (on hold), a Shopify token with read_customers.

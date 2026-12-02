@@ -1,12 +1,13 @@
 # Orderly release manifest
 
-One table that maps each state to its commit, database changes, deployments and evidence. Updated 2026-12-02 22:58 EET.
+One table that maps each state to its commit, database changes, deployments and evidence. Updated 2026-12-02 23:14 EET.
 No secrets here.
 
 | Release | Full commit | Vercel deployment | Cloudflare Worker |
 |---|---|---|---|
-| v10.1.40 (prod now, 22:57 EET) | c481a155ee244d16385fd4affa5e2ea4dde2a78c | orderly-817x5ptml-ahmed-eid4.vercel.app | not rebuilt yet (mirror still v10.1.39) |
-| v10.1.39 (rollback target) | 756b9579e504cab40d3b46b9d03d58c6dd3ccafc | orderly-d1eczsx1h-ahmed-eid4.vercel.app | b9e57de1-17f3-4843-ab4a-46a070df4898 |
+| v10.1.41 (prod now, 23:11 EET) | 4320012b9abd00587ba527cc07509a9b98ff9cf4 | orderly-rxp5wsl38-ahmed-eid4.vercel.app | not rebuilt (mirror still v10.1.39); DB migration 0116 applied to prod |
+| v10.1.40 (rollback target, 22:57 EET) | c481a155ee244d16385fd4affa5e2ea4dde2a78c | orderly-817x5ptml-ahmed-eid4.vercel.app | not rebuilt yet (mirror still v10.1.39) |
+| v10.1.39 | 756b9579e504cab40d3b46b9d03d58c6dd3ccafc | orderly-d1eczsx1h-ahmed-eid4.vercel.app | b9e57de1-17f3-4843-ab4a-46a070df4898 |
 | v10.1.38 | ff604a3 | orderly-2tkeyet8s-ahmed-eid4.vercel.app | n/a |
 
 | State | Commit | Where it runs | Database changes | Rollback | Evidence |
