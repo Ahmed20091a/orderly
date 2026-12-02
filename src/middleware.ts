@@ -54,6 +54,7 @@ export async function middleware(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("x-pathname", request.nextUrl.pathname);
   requestHeaders.set("content-security-policy", csp);
 
   // The session cookie is HttpOnly, so the browser cannot refresh it. Refresh it here: getSession only talks to Supabase
