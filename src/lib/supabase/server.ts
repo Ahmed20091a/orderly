@@ -7,6 +7,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 export async function supabaseServer() {
   const cookieStore = await cookies();
   return createServerClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    cookieOptions: { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" },
     cookies: {
       getAll() {
         return cookieStore.getAll();
