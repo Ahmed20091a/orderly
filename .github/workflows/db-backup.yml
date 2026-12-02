@@ -59,8 +59,14 @@ jobs:
           psql $R -At -F'|' -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
           cat restored-checks.txt
           diff prod-checks.txt restored-checks.txt && echo "RESTORE CHECK OK: restored copy matches production"
-          psql $R -At -d restoretest -c "select count(*) from public.order_refunds" | grep -qE '^[1-9]' || { echo "refund data missing"; exit 1; }
-          psql $R -At -d restoretest -c "delete from public.order_refunds" 2>&1 | grep -q refund_records_are_permanent || { echo "refund guard missing"; exit 1; }
+          N=$(psql $R -At -d restoretest -c "select count(*) from public.order_refunds")
+          echo "order_refunds rows in restored copy: $N"
+          [ "$N" -ge 1 ] || { echo "refund data missing"; exit 1; }
+          set +e
+          OUT=$(psql $R -At -d restoretest -c "delete from public.order_refunds" 2>&1)
+          set -e
+          echo "delete attempt on restored order_refunds: $OUT"
+          case "$OUT" in *refund_records_are_permanent*) echo "REFUND GUARD OK";; *) echo "refund guard missing"; exit 1;; esac
       - name: Encrypt (only the owner's private key can open it)
         env:
           BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
