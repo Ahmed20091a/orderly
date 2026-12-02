@@ -653,6 +653,8 @@ export function HelpWidget() {
   // A quiet conversation ends itself: after a minute without any visitor activity the
   // conversation closes with the closing line, but only once support has actually replied
   // and the visitor is not waiting on an answer (owner ask 2026-12-01).
+  const draftRef = useRef("");
+  draftRef.current = draft;
   const endChatRef = useRef<() => void>(() => {});
   endChatRef.current = () => {
     void idleClose();
@@ -661,6 +663,8 @@ export function HelpWidget() {
     if (!ticket || closed) return;
     const iv = setInterval(() => {
       if (Date.now() - activityRef.current < IDLE_CLOSE_MS) return;
+      // a half-typed message means the visitor is still there: never close under a draft
+      if (draftRef.current.trim()) return;
       const msgs = server?.messages ?? [];
       const newest = msgs[msgs.length - 1];
       const staffReplied = msgs.some((m) => m.author === "admin" || m.author === "assistant");
