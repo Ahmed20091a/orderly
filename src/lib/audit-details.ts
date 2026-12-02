@@ -53,6 +53,22 @@ export const AUDIT_ALLOWLIST: Record<string, { targetTypes: string[]; keys: Reco
     },
   },
   "order.refund_state": { targetTypes: ["order"], keys: { state: oneOf("completed", "failed") } },
+  "order.deleted": {
+    targetTypes: ["order"],
+    keys: {
+      seller: isStr(36, 36),
+      status: oneOf("new", "confirmed", "preparing", "shipped", "delivered", "cancelled", "returned"),
+      total: (v) => typeof v === "number" && v >= 0,
+    },
+  },
+  "order.edited": {
+    targetTypes: ["order"],
+    keys: {
+      seller: isStr(36, 36),
+      fields: (v) =>
+        Array.isArray(v) && v.length >= 1 && v.length <= 4 && v.every((x) => ["customer_name", "customer_phone", "customer_address", "total"].includes(x as string)),
+    },
+  },
 };
 
 /** Returns only allowlisted keys with valid values, or null when the action is unknown or nothing valid is left. */

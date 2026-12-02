@@ -6,7 +6,7 @@ import { AUDIT_ALLOWLIST } from "@/lib/audit-details";
 // Adding one is deliberate: add it to this list in the same change.
 const REFERENCE = [
   "admin.bootstrap", "admin.signed_in", "audit.purged", "google.rotation_failed", "help.admin_note", "help.admin_reply", "help.staff_reply",
-  "help.ticket_status", "help_ticket.deleted", "order.paid_cancelled", "order.payment_transition", "order.refund_state", "order.replacement_created", "payment.exception_reviewed", "seller.status_changed", "seller_plan.activated", "seller_plan.revoked", "settings.updated",
+  "help.ticket_status", "help_ticket.deleted", "order.deleted", "order.edited", "order.paid_cancelled", "order.payment_transition", "order.refund_state", "order.replacement_created", "payment.exception_reviewed", "seller.status_changed", "seller_plan.activated", "seller_plan.revoked", "settings.updated",
 ];
 
 describe("audit allowlist snapshot", () => {
