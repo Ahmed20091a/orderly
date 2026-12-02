@@ -55,7 +55,7 @@ const PROBE_PATHS: RegExp[] = [
   /^\/\.ssh/i,
   /^\/\.npm/i,
   /^\/\.composer/i,
-  /^\/\.well-known\/(?!acme-challenge\/).*/i, // ACME (TLS renewals) must stay reachable
+  /^\/\.well-known\/(?!acme-challenge\/|security\.txt$).*/i, // ACME (TLS renewals) and security.txt must stay reachable
   /^\/wp-(admin|login|content|includes|config)/i,
   /^\/wordpress/i,
   /^\/xmlrpc\.php/i,

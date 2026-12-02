@@ -79,6 +79,7 @@ describe("bot guard", () => {
       "/og.png",
       "/icon.svg",
       "/.well-known/acme-challenge/token123",
+      "/.well-known/security.txt",
     ]) {
       expect(isProbePath(p), p).toBe(false);
     }
