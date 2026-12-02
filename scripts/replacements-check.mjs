@@ -101,5 +101,7 @@ let rep;
   suite.check("anon is refused", (e2 ?? "").length > 0, e2 ?? "allowed!");
 }
 
+await c.end();
+await o.end();
 await stopServer(info);
 suite.finish();

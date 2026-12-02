@@ -247,5 +247,8 @@ suite.check("free text in that audit action is rejected", (e ?? "").includes("au
   suite.check("empty currency on a success: currency_mismatch", r3 === "currency_mismatch", r3);
 }
 
+await c.end();
+await c2.end();
+await o.end();
 await stopServer(info);
 suite.finish();
