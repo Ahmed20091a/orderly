@@ -56,7 +56,13 @@ export default function ProductsPage() {
       return;
     }
     setProductErrors({});
-    const result = await api.saveProduct(parsed.data);
+    let result;
+    try {
+      result = await api.saveProduct(parsed.data);
+    } catch {
+      setProductErrors({ name: "حصل خطأ في الاتصال. حدّث الصفحة وحاول تاني." });
+      return;
+    }
     if (!result.ok) {
       setProductErrors({ name: result.error });
       return;
@@ -67,7 +73,13 @@ export default function ProductsPage() {
   }
 
   async function remove(id: string) {
-    const result = await api.deleteProduct(id);
+    let result;
+    try {
+      result = await api.deleteProduct(id);
+    } catch {
+      toast.push("حصل خطأ في الاتصال. حدّث الصفحة وحاول تاني.", "error");
+      return;
+    }
     if (!result.ok) {
       toast.push(result.error, "error");
       return;

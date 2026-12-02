@@ -300,8 +300,14 @@ export async function deleteProductAction(id: string): Promise<Result<null>> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
-  const { error } = await supabase.from("products").delete().eq("id", id).eq("seller_id", user.id);
+  const { data: removed, error } = await supabase
+    .from("products")
+    .delete()
+    .eq("id", id)
+    .eq("seller_id", user.id)
+    .select("id");
   if (error) return { ok: false, error: translateStoreError(error.message) };
+  if (!removed || removed.length === 0) return { ok: false, error: "تعذر حذف المنتج" };
   revalidatePath("/dashboard/products");
   return { ok: true, data: null };
 }

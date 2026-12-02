@@ -52,7 +52,14 @@ export default function StorePage() {
     }
     setErrors({});
     setSaving(true);
-    const result = await api.setStore(parsed.data);
+    let result;
+    try {
+      result = await api.setStore(parsed.data);
+    } catch {
+      setSaving(false);
+      setErrors({ slug: "حصل خطأ في الاتصال. حدّث الصفحة وحاول تاني." });
+      return;
+    }
     setSaving(false);
     if (!result.ok) {
       setErrors({ slug: result.error });
