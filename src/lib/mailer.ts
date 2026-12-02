@@ -50,9 +50,19 @@ export function buildMessage(from: string, to: string, subject: string, body: st
   ].join("\r\n");
 }
 
-export async function sendMail(to: string, subject: string, body: string, env: NodeJS.ProcessEnv = process.env, html?: string): Promise<boolean> {
+export async function sendMail(to: string, subject: string, body: string, env: NodeJS.ProcessEnv = process.env, html?: string, uncounted = false): Promise<boolean> {
   if (!mailerConfigured(env)) return false;
-  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) return false;
+  const sent = await sendRaw(to, subject, body, env, html);
+  // Counted for the Brevo daily-cap alert (src/lib/mail-budget.ts); the alert mail itself is not counted.
+  if (sent && !uncounted && env === process.env) {
+    const { trackMailSent } = await import("@/lib/mail-budget");
+    await trackMailSent(env);
+  }
+  return sent;
+}
+
+function sendRaw(to: string, subject: string, body: string, env: NodeJS.ProcessEnv, html?: string): Promise<boolean> {
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) return Promise.resolve(false);
   const host = env.SMTP_HOST as string;
   const port = Number(env.SMTP_PORT ?? 465);
   const fromHeader = env.MAIL_FROM as string;
