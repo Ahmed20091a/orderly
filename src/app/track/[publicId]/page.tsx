@@ -35,11 +35,24 @@ export default function TrackOrderPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.getPublicOrder(params.publicId).then((result) => {
-      if (result.ok) setOrder(result.data);
-      else setError(result.error);
-      setLoading(false);
-    });
+    let alive = true;
+    api
+      .getPublicOrder(params.publicId)
+      .then((result) => {
+        if (!alive) return;
+        if (result.ok) setOrder(result.data);
+        else setError(result.error);
+        setLoading(false);
+      })
+      .catch(() => {
+        // A failed or dropped action call must never leave the spinner running forever.
+        if (!alive) return;
+        setError("تعذر تحميل الطلب، جرب تاني");
+        setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
   }, [api, params.publicId]);
 
   if (loading) {

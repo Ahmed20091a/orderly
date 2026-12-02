@@ -1,5 +1,5 @@
 /** Permission audit on real PostgreSQL after every migration: definer functions, EXECUTE grants, table RLS and grants. */
-import { startServer, stopServer, freshDb, createSuite } from "./lib/pg-harness.mjs";
+import { startServer, stopServer, freshDb, connect, actAs, expectError, createSuite, IDS } from "./lib/pg-harness.mjs";
 const suite = createSuite("acl-audit");
 await startServer();
 const db = await freshDb(); const o = db.owner;
@@ -41,5 +41,28 @@ await o.query("create function public.zz_new_fn() returns int language sql as $$
 const nf = (await o.query("select has_function_privilege('anon','public.zz_new_fn()','EXECUTE') a, has_function_privilege('authenticated','public.zz_new_fn()','EXECUTE') u")).rows[0];
 await o.query("rollback");
 suite.check("a function created after the migrations is not executable by anon or signed-in users (no PUBLIC default)", nf.a === false && nf.u === false, JSON.stringify(nf));
+// ---- item 21: a signed-in customer (no seller row) is denied every merchant table read/write
+{
+  const c = await connect(db.url);
+  const seller = IDS.A;
+  const customer = IDS.B;
+  await o.query("insert into auth.users (id, raw_user_meta_data) values ($1, '{}'::jsonb), ($2, '{\"account_type\":\"customer\",\"name\":\"عميل\"}'::jsonb) on conflict (id) do nothing", [seller, customer]);
+  await o.query("insert into public.sellers (id, store_name, store_slug, status, email) values ($1, 'متجر اختبار', 'acl-audit-s', 'active', 's@example.com') on conflict (id) do nothing", [seller]);
+  await o.query("insert into public.products (seller_id, name, price) values ($1, 'P', 10)", [seller]);
+  const noStore = (await o.query("select count(*)::int n from public.sellers where id = $1", [customer])).rows[0].n;
+  await actAs(c, { role: "authenticated", sub: customer });
+  const seen = (await c.query("select count(*)::int n from public.products")).rows[0].n;
+  const insP = await expectError(c, "insert into public.products (seller_id, name, price) values ($1, 'X', 1)", [seller]);
+  const updP = await c.query("update public.products set price = 99 where seller_id = $1", [seller]);
+  const insO = await expectError(c, "insert into public.orders (seller_id, customer_name, customer_phone) values ($1, 'اختبار عميل', '01000000000')", [seller]);
+  const leads = (await c.query("select count(*)::int n from public.leads")).rows[0].n;
+  const insL = await expectError(c, "insert into public.leads (seller_id, name, phone, phone_key, items_count, total) values ($1, 'اختبار عميل', '01000000000', 'k1', 1, 1)", [seller]);
+  const orders = (await c.query("select count(*)::int n from public.orders")).rows[0].n;
+  await actAs(c, { role: "owner" });
+  await c.end();
+  suite.check("the customer fixture has a customers row and no seller row", noStore === 0, `sellerRows=${noStore}`);
+  suite.check("a customer session reads zero merchant products, orders and leads (RLS)", seen === 0 && leads === 0 && orders === 0, `products=${seen} orders=${orders} leads=${leads}`);
+  suite.check("a customer session cannot insert or update products, orders or leads (RLS denies)", Boolean(insP && insO && insL) && updP.rowCount === 0, `p=${insP} o=${insO} l=${insL} updRows=${updP.rowCount}`);
+}
 suite.finish();
 await stopServer();

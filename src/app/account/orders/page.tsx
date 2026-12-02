@@ -71,18 +71,18 @@ export default function CustomerOrdersPage() {
   return (
     <div className="min-h-screen bg-sand-50">
       <div className="mx-auto max-w-2xl px-4 py-8">
-        <header className="flex items-center justify-between">
+        <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
           <Link href="/" aria-label="Orderly" className="inline-flex min-h-11 items-center">
             <Logo />
           </Link>
           <div className="flex items-center gap-1">
             <ThemeToggle />
-            <Link href="/stores" className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink">
+            <Link href="/stores" className="hidden rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink min-[420px]:inline">
               المتاجر
             </Link>
-            <Button variant="ghost" size="sm" onClick={signOut}>
+            <Button variant="ghost" size="sm" onClick={signOut} aria-label="خروج">
               <LogOut className="h-4 w-4" />
-              خروج
+              <span className="hidden min-[420px]:inline">خروج</span>
             </Button>
           </div>
         </header>

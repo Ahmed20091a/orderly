@@ -99,6 +99,8 @@ export interface Session {
   confirmToken?: string;
   /** Customer account (store buyer), not a seller. */
   isCustomer?: boolean;
+  /** The user has a seller row (merchant). Absent means false. */
+  hasStore?: boolean;
 }
 
 export interface Product {

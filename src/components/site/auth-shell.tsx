@@ -78,7 +78,7 @@ export function AuthShell({
           {footer ? <div className="mt-6 text-[13px] text-ink-mute">{footer}</div> : null}
         </div>
 
-        <div className="flex justify-center pb-5"><SupportWhatsapp inline /></div>
+        <div className="hidden justify-center pb-5 min-[480px]:flex"><SupportWhatsapp inline /></div>
         <p className="text-center text-[11.5px] text-ink-mute">Orderly، إدارة طلبات المتاجر من مكان واحد</p>
       </div>
 

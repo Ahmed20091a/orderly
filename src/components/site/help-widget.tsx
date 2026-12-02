@@ -147,6 +147,7 @@ const store = (): Storage | null => {
     return null;
   }
 };
+const OWNER_KEY = "orderly.help.owner.v1";
 const LIST_KEY = "orderly.help.list.v1";
 const ACTIVE_KEY = "orderly.help.v1";
 const CHAT_NEW_KEY = "orderly.help.chat.new";
@@ -363,6 +364,39 @@ export function HelpWidget() {
   const [askTick, setAskTick] = useState(0);
   const activityRef = useRef(0);
   const intakeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Account switch (item 13): conversations saved in this browser belong to the account
+  // (or anonymous visitor) that started them. When the signed-in user changes, wipe the
+  // previous owner's chats so nobody sees another account's conversations.
+  useEffect(() => {
+    let alive = true;
+    api.getSession().then((session) => {
+      if (!alive) return;
+      const st = store();
+      if (!st) return;
+      const owner = session?.userId ?? "anon";
+      const prev = st.getItem(OWNER_KEY);
+      if (prev === owner) return;
+      st.setItem(OWNER_KEY, owner);
+      st.removeItem(LIST_KEY);
+      st.removeItem(ACTIVE_KEY);
+      st.removeItem(CHAT_NEW_KEY);
+      const doomed: string[] = [];
+      for (let i = 0; i < st.length; i++) {
+        const k = st.key(i);
+        if (k && k.startsWith("orderly.help.chat.")) doomed.push(k);
+      }
+      doomed.forEach((k) => st.removeItem(k));
+      setTicketList([]);
+      setTicket(null);
+      setLocal([]);
+      setServer(null);
+      setOpen(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [api]);
 
   useEffect(() => {
     // Migrate the single-ticket storage into the conversations list.

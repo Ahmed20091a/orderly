@@ -190,6 +190,7 @@ export async function signInAction(email: string, password: string, audience?: s
       storeName: seller?.store_name ?? "",
       isAdmin,
       ...(isCustomer ? { isCustomer: true } : {}),
+    hasStore: Boolean(seller),
     },
   };
 }

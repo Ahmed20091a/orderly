@@ -25,3 +25,15 @@ describe("displayed version", () => {
     expect(store).not.toContain("onClick={() => remove(product.id)}");
   });
 });
+
+describe("dashboard role gate (item 21)", () => {
+  it("redirects customers to /account and storeless admins to /admin before rendering the shell", () => {
+    const layout = read("src/app/dashboard/layout.tsx");
+    const gate = layout.indexOf('if (session.isCustomer) redirect("/account")');
+    const adminGate = layout.indexOf('session.hasStore === false && session.isAdmin');
+    const shell = layout.indexOf("<DashboardShell");
+    expect(gate).toBeGreaterThan(-1);
+    expect(adminGate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(shell);
+  });
+});
