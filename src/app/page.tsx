@@ -43,7 +43,7 @@ const features = [
   { icon: CalendarDays, title: "ملخص يومي", body: "عدد الطلبات الجديدة والإيراد في لمحة، من غير ما تحسب بإيدك." },
   { icon: Wallet, title: "دفع يدوي في الأول", body: "إنستاباي أو فودافون كاش أو كاش عند الاستلام. تسجّل إن العميل دفع، والبوابة تجي بعدين." },
   { icon: History, title: "سجل حالات الطلب", body: "كل تغيير في حالة الطلب متسجل، فتعرف إيه اللي حصل ومتى." },
-  { icon: ShieldCheck, title: "بياناتك معزولة", body: "كل بائع بيشوف طلباته فقط. الصلاحيات متطبقة على مستوى قاعدة البيانات مش على مستوى الواجهة." },
+  { icon: ShieldCheck, title: "بياناتك معزولة", body: "كل بائع بيشوف طلباته هو بس. محدش غيرك يقدر يفتح طلباتك أو بيانات عملائك." },
 ];
 
 const steps = [
@@ -80,7 +80,7 @@ const faqs = [
   },
   {
     q: "هل رابط الطلب قابل للتخمين؟",
-    a: "لأ. كل طلب بياخد معرّف عشوائي طويل (192 بت، 48 خانة هيكس)، مش رقم متسلسل، فمحدش يقدر يشوف طلبات غيره.",
+    a: "لأ. كل طلب بياخد رابط طويل وعشوائي مش بيتخمن، مش رقم متسلسل. محدش يقدر يوصل لطلب غير اللي معاه الرابط بتاعه.",
   },
   {
     q: "الدفع إزاي؟",
@@ -290,7 +290,7 @@ export default function LandingPage() {
             <p className="text-[12px] font-bold tracking-wide text-brand-700">المميزات</p>
             <h2 className="mt-2 text-3xl font-extrabold text-ink">مبنية لحاجة البائع الحقيقية</h2>
             <p className="mt-3 text-[14.5px] leading-7 text-ink-soft">
-              مش نظام ERP ومش منصة متاجر كاملة. أدوات بسيطة تغطي رحلة الطلب من الرسالة لحد التسليم.
+              أدوات بسيطة وواضحة تغطي رحلة الطلب من الرسالة لحد التسليم، من غير تعقيد.
             </p>
           </Reveal>
           <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -321,7 +321,7 @@ export default function LandingPage() {
                 <h2 id="trk" className="mt-2 text-3xl font-extrabold leading-[1.3] text-white">العميل يعرف طلبه وصل فين من غير ما يسألك</h2>
                 <ul className="mt-6 space-y-3 text-[14px] leading-7 text-white/75">
                   {[
-                    "رابط لكل طلب بمعرّف عشوائي طوله 192 بت، مش رقم متسلسل",
+                    "رابط خاص لكل طلب، طويل وعشوائي ومش بيتخمن",
                     "الصفحة بتفتح من غير تسجيل ولا كلمة سر",
                     "العميل يشوف حالة طلبه والأصناف والإجمالي",
                     "انت اللي بتحدّث الحالة من لوحتك",
@@ -371,7 +371,7 @@ export default function LandingPage() {
             <p className="text-[12px] font-bold tracking-wide text-brand-700">الأسعار</p>
             <h2 className="mt-2 text-3xl font-extrabold text-ink">ابدأ ببلاش، وقرر بعدين</h2>
             <p className="mt-3 text-[14.5px] leading-7 text-ink-soft">
-              الخطة المجانية كافية لتجربة المنصة على شغل حقيقي. الحد بيتحدد من إعدادات المنصة.
+              الخطة المجانية فيها حتى 50 طلب في الشهر حالياً، وتكفي تجرب المنصة على شغل حقيقي.
             </p>
           </div>
 
@@ -427,7 +427,7 @@ export default function LandingPage() {
             <h2 id="facts" className="text-xl font-extrabold text-ink">حاجات تقدر تتأكد منها بنفسك</h2>
             <dl className="mt-6 grid gap-4 sm:grid-cols-3">
               {[
-                { k: "192 بت", v: "طول معرّف رابط التتبع، مش رقم متسلسل" },
+                { k: "رابط خاص", v: "لكل طلب رابط طويل وعشوائي مش بيتخمن" },
                 { k: "3 حالات", v: "طلب ودفع وتوصيل، كل واحدة منفصلة" },
                 { k: "بدون حساب", v: "العميل يفتح رابط الطلب من غير تسجيل" },
               ].map((f, fi) => (

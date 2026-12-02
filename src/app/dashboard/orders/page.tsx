@@ -146,7 +146,7 @@ export default function OrdersPage() {
       {copyDue ? (
         <div role="note" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
           <p className="min-w-0 flex-1 leading-6">
-            {lastCopy === null ? "لسه ما نزلتش نسخة من طلباتك." : `آخر نسخة نزلتها من ${formatNumber(copyDays ?? 0)} يوم.`} Orderly نسخة تجريبية، فاحتفظ بنسختك الخاصة كل أسبوع.
+            {lastCopy === null ? "لسه ما نزلتش نسخة من طلباتك." : `آخر نسخة نزلتها من ${formatNumber(copyDays ?? 0)} يوم.`} Orderly في تطوير مستمر، فخلي عندك نسخة من طلباتك كل أسبوع.
           </p>
           <Button variant="outline" onClick={fullCopy}>
             <Download className="h-4 w-4" />
