@@ -26,7 +26,7 @@ const PLATFORMS: Info[] = [
   {
     id: "shopify",
     label: "Shopify",
-    tested: true,
+    tested: false,
     secretLabel: "المفتاح السري للتطبيق (Client secret)",
     steps: [
       "من لوحة Shopify افتح Settings ثم Notifications ثم Webhooks، أو من تطبيقك الخاص (Custom app).",
@@ -37,7 +37,7 @@ const PLATFORMS: Info[] = [
   {
     id: "woocommerce",
     label: "WooCommerce",
-    tested: true,
+    tested: false,
     secretLabel: "السر اللي كتبته في الـ Webhook",
     steps: [
       "من لوحة ووردبريس افتح WooCommerce ثم Settings ثم Advanced ثم Webhooks ثم Add webhook.",

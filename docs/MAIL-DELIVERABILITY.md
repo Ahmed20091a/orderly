@@ -1,0 +1,21 @@
+# Mail deliverability (free measures only)
+
+Written 2026-12-02 (v10.1.42). No domain is owned, so no custom SPF, DKIM or DMARC can be published. Nothing here is a guarantee of inbox delivery.
+
+## What is true today
+- Mail goes through Brevo's SMTP relay from a shared Brevo sender domain (12961246.brevosend.com). Brevo signs it (DKIM) and its SPF/DMARC (p=reject) pass for that domain. The domain is shared, so its reputation is shared.
+- Live test 2026-12-02 23:29 EET: the exact reset-code format, a version without the time stamp in the subject, and a plain-text-only version were each sent to two other Gmail inboxes. All 6 landed in the INBOX (Updates or Primary). Small sample, Gmail only. Outlook and Yahoo were not tested.
+- The mails that landed in SPAM were sent from orderlyeg.app@gmail.com to the same address orderlyeg.app@gmail.com. Gmail treats that as a spoofed self-send. Real customers have other addresses, so this case is a test artifact, not what users see.
+
+## Free measures applied (v10.1.42)
+- Date header now present; Auto-Submitted: auto-generated and X-Auto-Response-Suppress headers added (marks the mail as a system mail, stops auto-replies).
+- Already in place: sender name "Orderly", Reply-To set, multipart/alternative with a real plain-text part, UTF-8 base64, unique Message-ID, code first in the subject, no links or attachments in code mails, short and clear body.
+- The pages tell users the mail can take a minute and to check Spam (no claim of inbox delivery).
+
+## Not possible without a domain (needs a decision by the owner, no spend needed to decide)
+1. Own sending domain with SPF, DKIM and DMARC on it. A domain costs money, so it is not done. Free subdomain services exist but are unreliable and often blocked by mail providers.
+2. Brevo "authenticated domain" requires that domain too.
+3. Until then: shared-sender reputation can change. If Gmail starts filing codes in Spam, the user is already told to check Spam.
+
+## Checking placement again
+Send the reset-code mail to a Gmail address that is not orderlyeg.app@gmail.com and read the labels (INBOX or SPAM). Do not test by sending to the sender address itself.

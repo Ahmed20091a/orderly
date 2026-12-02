@@ -74,7 +74,7 @@ export function ShopifyPullCard({ onChanged }: { onChanged?: () => void }) {
           </div>
         ) : null}
         <p role="note" className="rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-[12.5px] leading-6 text-ink-soft">
-          تجريبي: الربط واستيراد الطلبات اتجرّبوا على متجر تجريبي بصلاحية قراءة الطلبات بس. استيراد بيانات المشتري (الاسم والتليفون والعنوان) محتاج صلاحية read_customers ولسه مااتجرّبش على متجر حقيقي. أي طلب بياناته ناقصة بيتعدّ ومابيتسحبش، ومفيش حاجة بتتسحب نص نص.
+          تجريبي: الربط لسه ما اتجرّبش على متجر حقيقي. اتجرّب على متجر تجريبي بصلاحية قراءة الطلبات بس، ومفيش ضمان إنه يشتغل مع كل المتاجر. لو ما اشتغلش سجّل طلباتك يدويًا. استيراد بيانات المشتري (الاسم والتليفون والعنوان) محتاج صلاحية read_customers ولسه مااتجرّبش على متجر حقيقي. أي طلب بياناته ناقصة بيتعدّ ومابيتسحبش، ومفيش حاجة بتتسحب نص نص.
         </p>
         <ol className="list-decimal space-y-1 pr-5 text-[13px] leading-6 text-ink-soft">
           <li>من لوحة Shopify افتح Settings ثم Apps and sales channels ثم Develop apps وأنشئ تطبيق خاص.</li>
