@@ -26,6 +26,7 @@ const EXEMPTIONS = [
   ["admin_email_verified", "admin_session_id", "read-only check bound to the caller's own login session"],
   ["admin_issue_email_code", "not_authenticated", "the email-MFA path itself (must run at aal1); guards with not_authenticated + forbidden"],
   ["admin_verify_email_code", "forbidden", "the email-MFA path itself (must run at aal1); guards with not_authenticated + forbidden"],
+  ["admin_totp_enrolled", null, "service-role-only digest/banner helper; runs from the daily cron with no caller session, returns only whether any verified TOTP factor exists"],
 ];
 
 // SECURITY DEFINER functions intentionally callable by anon/authenticated. These are the
