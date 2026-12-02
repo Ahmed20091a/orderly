@@ -1,11 +1,12 @@
 # Orderly release manifest
 
-One table that maps each state to its commit, database changes, deployments and evidence. Updated 2026-12-02 20:25 EET.
+One table that maps each state to its commit, database changes, deployments and evidence. Updated 2026-12-02 21:20 EET.
 No secrets here.
 
 | State | Commit | Where it runs | Database changes | Rollback | Evidence |
 |---|---|---|---|---|---|
-| v10.1.37 (LIVE since 2026-12-02 19:59 EET) | 36fbaa3 on main (docs-only commits after it do not change the build) | https://orderly-eg.vercel.app, deployment orderly-j2evu0519-ahmed-eid4.vercel.app (Vercel API: production, READY, created 2026-12-02 17:58:51 UTC) | none new (still up to 0114) | `npx vercel alias set orderly-eycamn49k-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.36, 43ba88c) | addenda A1-A5 |
+| v10.1.38 (LIVE since 2026-12-02 21:01 EET) | ff604a3 on main | https://orderly-eg.vercel.app, deployment orderly-2tkeyet8s-ahmed-eid4.vercel.app (Vercel API: production, READY, created 2026-12-02 19:01:40 UTC). Mirror: https://orderly-mirror.ahmedahmed2009ar.workers.dev, Worker version 43e6b9ec-4b9d-4077-8a03-0a6ee96eb6d5 (same source, deployment only) | 0115 (search_path of audit_order_change, applied to staging and prod, compatible with old and new code) | `npx vercel alias set orderly-j2evu0519-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.37, 36fbaa3) | addenda A1-A6, CI exchange-checks green on ff604a3 (run 46949445977) |
+| v10.1.37 (previous live, 19:59 to 21:01 EET) | 36fbaa3 on main (docs-only commits after it do not change the build) | https://orderly-eg.vercel.app, deployment orderly-j2evu0519-ahmed-eid4.vercel.app (Vercel API: production, READY, created 2026-12-02 17:58:51 UTC) | none new (still up to 0114) | `npx vercel alias set orderly-eycamn49k-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.36, 43ba88c) | addenda A1-A5 |
 | v10.1.36 (previous live, 19:50 to 19:59 EET) | 43ba88c | deployment orderly-eycamn49k-ahmed-eid4.vercel.app | up to 0114 | `npx vercel alias set orderly-pmpwd6ph4-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.35, 0e46df2) | addenda A1-A4 |
 | v10.1.35 (previous live) | 0e46df2 | deployment orderly-pmpwd6ph4-ahmed-eid4.vercel.app | up to 0113 | `npx vercel alias set orderly-2ui6q5l5e-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.34) | review pack v10.1.35 FULL |
 | Cloudflare mirror (fallback only) | same as live | https://orderly-mirror.ahmedahmed2009ar.workers.dev, Worker version 6962c861-c473-4f94-955f-4b4d57d89ae0 | shared prod DB | previous Worker version 93f8a8f6-dd05-43b3-b26d-60bcdbfacc9f | A1, A2 |
@@ -49,3 +50,10 @@ The Vercel free limit is a rolling 24 hour window, not a fixed reset time. It al
 - Paymob: a callback is accepted only when its is_live flag matches the saved gateway mode, and the integration id must match (14 tests pass).
 - Admin TOTP (staging, throwaway admin with a real authenticator factor): password then /admin/mfa; a wrong code is refused; /admin stays closed; the right code opens the panel. Cookies HttpOnly and Secure.
 - Backup: the newest real artifact (run 46913907398, 15:24 UTC) has a valid age header, checksum OK, and the 33-table check file. Not decrypted: only the owner holds the key.
+
+## v10.1.38 changes (2026-12-02 21:00 EET)
+- Contact page: email card, WhatsApp card only when the support WhatsApp setting exists, a card that opens the help chat, no promised hours or reply times.
+- Privacy and terms: visitor notice, cookies and local storage, providers, backups kept about 30 days, refunds are a record only, account closure, changes to the terms.
+- Customer login line. Merchant return to the asked dashboard page (plain /dashboard paths only; tests cover attack strings; staging login test on phone and PC).
+- /admin: noindex header already served, TOTP on; path rename declined (obscurity, risk of lockout).
+- CI fix: migration 0115. Round-12 check 'every SECURITY DEFINER function pins search_path with pg_temp last' failed for audit_order_change since 0114.
