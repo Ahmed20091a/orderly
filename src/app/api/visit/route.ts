@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { trackMailSent } from "@/lib/mail-budget";
 import { logServerError } from "@/lib/server-log";
 import { enforceClientLimit, enforceRateLimit } from "@/lib/rate-limit";
 import { DAILY_CAP, VISITOR_COOKIE, buildVisitorMail, cleanPath, deviceType, isBot, referrerHost, skipPath } from "@/lib/visitor-notify";
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
     });
     const transport = nodemailer.createTransport({ host: process.env.SMTP_HOST ?? "smtp-relay.brevo.com", port: 465, secure: true, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, connectionTimeout: 8000, socketTimeout: 8000 });
     await transport.sendMail({ from: `Orderly <${process.env.SMTP_FROM ?? "ahmedahmed2009ar@gmail.com"}>`, to: process.env.VISITOR_NOTIFY_TO ?? "ahmedahmed2009ar@gmail.com", subject: mail.subject, text: mail.text });
+    await trackMailSent(); // this mail uses its own transport, so it is counted here for the Brevo daily-cap alert
   } catch (e) {
     logServerError("visit-notify", e);
   }

@@ -32,6 +32,8 @@ export async function notifyOwnerHelpTicket(topic: string, message: string): Pro
   if (!to || !mailerConfigured()) return;
   const hourly = await enforceRateLimit("help-notify", "all", 30, 60 * 60 * 1000);
   if (!hourly.ok) return;
+  const daily = await enforceRateLimit("help-notify-day", "all", 60, 24 * 60 * 60 * 1000);
+  if (!daily.ok) return;
   const mail = noticeMail("تذكرة دعم جديدة على Orderly", [
     ["الموضوع", topic.slice(0, 60)],
     ["الرسالة", message.replace(/[\r\n]+/g, " ").slice(0, 300)],
@@ -47,6 +49,8 @@ export async function notifyOwnerHelpMessage(message: string): Promise<void> {
   if (!to || !mailerConfigured()) return;
   const hourly = await enforceRateLimit("help-notify", "all", 30, 60 * 60 * 1000);
   if (!hourly.ok) return;
+  const daily = await enforceRateLimit("help-notify-day", "all", 60, 24 * 60 * 60 * 1000);
+  if (!daily.ok) return;
   const mail = noticeMail("رسالة جديدة في تذكرة دعم على Orderly", [
     ["الرسالة", message.replace(/[\r\n]+/g, " ").slice(0, 300)],
     ["الوقت", cairoTime()],
@@ -115,6 +119,8 @@ export async function notifyOwnerPaymentException(kind: string, amountCents: num
   if (!to || !mailerConfigured()) return false;
   const hourly = await enforceRateLimit("payment-exception-notify", "all", 30, 60 * 60 * 1000);
   if (!hourly.ok) return false;
+  const daily = await enforceRateLimit("payment-exception-notify-day", "all", 60, 24 * 60 * 60 * 1000);
+  if (!daily.ok) return false;
   const mail = noticeMail("دفع محتاج مراجعة على Orderly", [
     ["الحالة", EXCEPTION_LABEL[kind] ?? kind],
     ["المبلغ (جنيه)", (amountCents / 100).toFixed(2)],
@@ -130,6 +136,8 @@ export async function notifyOwnerPaymentExceptionDeadLetter(kind: string, amount
   if (!to || !mailerConfigured()) return false;
   const hourly = await enforceRateLimit("payment-exception-deadletter", "all", 30, 60 * 60 * 1000);
   if (!hourly.ok) return false;
+  const daily = await enforceRateLimit("payment-exception-deadletter-day", "all", 60, 24 * 60 * 60 * 1000);
+  if (!daily.ok) return false;
   const mail = noticeMail("تنبيه دفع لم يصل بعد كل المحاولات على Orderly", [
     ["الحالة", EXCEPTION_LABEL[kind] ?? kind],
     ["المبلغ (جنيه)", (amountCents / 100).toFixed(2)],
