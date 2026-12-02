@@ -1,11 +1,12 @@
 # Orderly release manifest
 
-One table that maps each state to its commit, database changes, deployments and evidence. Updated 2026-12-02 19:45 EET.
+One table that maps each state to its commit, database changes, deployments and evidence. Updated 2026-12-02 20:25 EET.
 No secrets here.
 
 | State | Commit | Where it runs | Database changes | Rollback | Evidence |
 |---|---|---|---|---|---|
-| v10.1.37 (LIVE since 2026-12-02 19:50 EET) | 43ba88c on main (docs-only commits after it do not change the build) | https://orderly-eg.vercel.app, deployment orderly-eycamn49k-ahmed-eid4.vercel.app | up to 0114 | `npx vercel alias set orderly-pmpwd6ph4-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.35, 0e46df2) | addenda A1-A4 |
+| v10.1.37 (LIVE since 2026-12-02 19:59 EET) | 36fbaa3 on main (docs-only commits after it do not change the build) | https://orderly-eg.vercel.app, deployment orderly-j2evu0519-ahmed-eid4.vercel.app (Vercel API: production, READY, created 2026-12-02 17:58:51 UTC) | none new (still up to 0114) | `npx vercel alias set orderly-eycamn49k-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.36, 43ba88c) | addenda A1-A5 |
+| v10.1.36 (previous live, 19:50 to 19:59 EET) | 43ba88c | deployment orderly-eycamn49k-ahmed-eid4.vercel.app | up to 0114 | `npx vercel alias set orderly-pmpwd6ph4-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.35, 0e46df2) | addenda A1-A4 |
 | v10.1.35 (previous live) | 0e46df2 | deployment orderly-pmpwd6ph4-ahmed-eid4.vercel.app | up to 0113 | `npx vercel alias set orderly-2ui6q5l5e-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.34) | review pack v10.1.35 FULL |
 | Cloudflare mirror (fallback only) | same as live | https://orderly-mirror.ahmedahmed2009ar.workers.dev, Worker version 6962c861-c473-4f94-955f-4b4d57d89ae0 | shared prod DB | previous Worker version 93f8a8f6-dd05-43b3-b26d-60bcdbfacc9f | A1, A2 |
 
@@ -26,8 +27,25 @@ The Vercel free limit is a rolling 24 hour window, not a fixed reset time. It al
 ## Shopify cursor (answer to review round 35, B2)
 - The pull already uses a composite cursor: orders created at or after the saved time AND id above the saved id, sorted by id (migration 0045, `advance_platform_pull_cursor`, code in src/lib/platforms/shopify-pull.ts and pull-sync.ts).
 - Tests in src/tests/shopify-pull.test.ts (13 pass): same-second inclusive, id sort and id-above query, and "a burst of 500 orders in one single second is taken 200 at a time across runs without loss".
-- Not tested against a real Shopify store (no store connected).
+- Real store test: see section "Real Shopify dev store test" below.
 
 ## Backup (answer to review round 35, B1)
 - The "no identity matched" line is the deliberate wrong-key negative test, explained in section B1 of the v10.1.35 pack.
 - Not proven: a fresh decrypt of the newest artifact with the real owner key (only the owner holds the key; the builder deleted its temporary copy after the earlier proof).
+
+## Real Shopify dev store test (2026-12-02 20:16, prod, throwaway merchant, removed afterwards)
+- Connected the real dev store orderly-test-4hsdlotb.myshopify.com through the live connection screen. The connect probe reached the real Shopify GraphQL API and the token was stored sealed.
+- The store has 2 orders, none with a buyer phone or shipping address. The stored token has only read_orders and read_all_orders (no read_customers).
+- Pull with the saved time set back to 2020: status "auth" and the screen said the store rejected the key and to reconnect. 0 orders were imported, as designed (orders without buyer phone are never half-imported).
+- Not proven: a full import of an order with buyer data. That needs a token with read_customers on that store, which only the store owner can issue.
+- Throwaway merchant, its pull and connection rows removed. Prod counts afterwards: 9 sellers, 11 auth users, 0 pull rows.
+
+## Release evidence added after v10.1.37 (2026-12-02 20:00 to 20:25 EET)
+- npm audit (full and production-only) on the v10.1.37 tree: 0 vulnerabilities.
+- Live JS bundle (28 static files from 9 pages of orderly-eg.vercel.app): no secret values (all vault secret files compared by value), only the public anon key (decoded role anon, project wtbsaufjnfgscoczeksm). One client chunk holds the env variable NAME "SUPABASE_SERVICE_ROLE_KEY" inside a config check message, no value.
+- Raw cookie capture on prod (throwaway merchant): sb-...-auth-token and orderly_role are both set with Secure; HttpOnly; SameSite=lax. document.cookie in the page returns an empty string.
+- Redirects: every redirect target is a fixed path or the configured site address plus a fixed path. No next= or url= parameter is read anywhere.
+- Outbound requests from the server: Supabase, the visitor mail, Shopify (host must match name.myshopify.com, redirect: error), and fixed payment provider hosts.
+- Paymob: a callback is accepted only when its is_live flag matches the saved gateway mode, and the integration id must match (14 tests pass).
+- Admin TOTP (staging, throwaway admin with a real authenticator factor): password then /admin/mfa; a wrong code is refused; /admin stays closed; the right code opens the panel. Cookies HttpOnly and Secure.
+- Backup: the newest real artifact (run 46913907398, 15:24 UTC) has a valid age header, checksum OK, and the 33-table check file. Not decrypted: only the owner holds the key.
