@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  async rewrites() {
+    return [{ source: "/.well-known/security.txt", destination: "/security-txt" }];
+  },
   async headers() {
     return [
       {
