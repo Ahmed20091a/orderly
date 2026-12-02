@@ -57,6 +57,7 @@ const JUSTIFIED_PUBLIC = [
   ["seller_is_active", "auth.uid()", "boolean on the caller's own seller row"],
   ["seller_is_suspended", "auth.uid()", "boolean on the caller's own seller row"],
   ["free_plan_limit", null, "read-only plan-config number, no user data"],
+  ["my_plan", "auth.uid()", "read-only: the caller's own plan/usage row (auth.uid() scoped)"],
 ];
 
 const all = await db.owner.query(`
