@@ -437,6 +437,21 @@ export function HelpWidget() {
   // Account switch (item 13): conversations saved in this browser belong to the account
   // (or anonymous visitor) that started them. When the signed-in user changes, wipe the
   // previous owner's chats so nobody sees another account's conversations.
+  // Owner ask (2 Dec 2026): any identity change (login, logout, signup, session switch or expiry)
+  // restarts the chat as first time. The check runs on mount, on every route change (login and logout
+  // navigate) and when the tab regains focus (expiry or a switch made in another tab).
+  const [authTick, setAuthTick] = useState(0);
+  useEffect(() => {
+    const bump = () => {
+      if (document.visibilityState === "visible") setAuthTick((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", bump);
+    window.addEventListener("focus", bump);
+    return () => {
+      document.removeEventListener("visibilitychange", bump);
+      window.removeEventListener("focus", bump);
+    };
+  }, []);
   useEffect(() => {
     let alive = true;
     api.getSession().then((session) => {
@@ -457,16 +472,22 @@ export function HelpWidget() {
       }
       doomed.forEach((k) => st.removeItem(k));
       st.removeItem(INTAKE_KEY);
+      st.removeItem("orderly.help.id.v1");
+      st.removeItem(SUPPORT_NAME_KEY);
+      chatStore()?.removeItem(INTAKE_KEY);
       setTicketList([]);
       setTicket(null);
       setLocal([]);
       setServer(null);
       setOpen(false);
+      setAwaiting(null);
+      setIntake(false);
+      setClosed(false);
     });
     return () => {
       alive = false;
     };
-  }, [api]);
+  }, [api, pathname, authTick]);
 
   // Owner spec (2 Dec 2026): a page change or a click outside the panel only hides the panel (the
   // launcher shows again). The conversation stays saved; opening the launcher shows the same chat.
