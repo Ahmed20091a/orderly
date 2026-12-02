@@ -251,7 +251,8 @@ export default function OffersPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-[1fr_130px_110px_130px_auto]">
+          {/* items-end keeps the inputs on one line even when a label hint wraps to two lines */}
+          <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <Label htmlFor="ccode">الكود</Label>
               <Input id="ccode" dir="ltr" maxLength={20} value={coupon.code} onChange={(e) => setCoupon({ ...coupon, code: e.target.value })} />

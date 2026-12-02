@@ -18,8 +18,9 @@ describe("displayed version", () => {
   });
 
   it("the product delete goes through a confirmation dialog", () => {
-    const store = read("src/app/dashboard/store/page.tsx");
+    const store = read("src/app/dashboard/products/page.tsx");
     expect(store).toContain("setConfirmProduct(product)");
+    expect(read("src/app/dashboard/store/page.tsx")).toContain("dashboard/products");
     expect(store).toContain("حذف نهائي");
     expect(store).not.toContain("onClick={() => remove(product.id)}");
   });

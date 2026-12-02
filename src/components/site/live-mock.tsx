@@ -87,7 +87,7 @@ export function LiveDashboardMock() {
             <MessageCircle className="h-3.5 w-3.5 text-brand-300" />
             رابط تتبع العميل جاهز
           </span>
-          <span className="rounded-md bg-white/10 px-2 py-1 text-[10px]">orderly/track/3f9c…</span>
+          <span className="rounded-md bg-white/10 px-2 py-1 text-[10px]">orderly/track/…</span>
         </div>
       </div>
 

@@ -33,8 +33,8 @@ import type { Session } from "@/lib/types";
 const nav = [
   { href: "/dashboard", label: "نظرة عامة", icon: LayoutDashboard },
   { href: "/dashboard/orders", label: "الطلبات", icon: ClipboardList },
-  { href: "/dashboard/store#products", label: "المنتجات", icon: Package },
-    { href: "/dashboard/store", label: "المتجر والمنتجات", icon: Store },
+  { href: "/dashboard/products", label: "المنتجات", icon: Package },
+    { href: "/dashboard/store", label: "المتجر", icon: Store },
   { href: "/dashboard/offers", label: "الشحن والعروض", icon: Tag },
   { href: "/dashboard/setup", label: "إعداد المتجر", icon: ListChecks },
   { href: "/dashboard/connections", label: "واتساب والربط", icon: Link2 },
