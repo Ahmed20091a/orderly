@@ -14,6 +14,23 @@ export function SiteFooter() {
             منصة عربية لإدارة طلبات البائعين على واتساب وفيسبوك وإنستجرام. سجّل الطلب، حدّث حالته،
             وابعت للعميل رابط يتابع منه بدون حساب.
           </p>
+          <a
+            href="https://www.codehype.ai/product/orderly?utm_source=codehype_badge"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-block opacity-80 hover:opacity-100"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="https://www.codehype.ai/badges/orderly.svg?variant=find-us&v=20"
+              alt="Featured on CodeHype"
+              width={180}
+              height={65}
+              loading="lazy"
+              decoding="async"
+              className="inline-block h-auto w-full max-w-[140px] border-0"
+            />
+          </a>
         </div>
         <div className="text-[13px]">
           <p className="mb-3 font-bold text-ink">المنصة</p>
