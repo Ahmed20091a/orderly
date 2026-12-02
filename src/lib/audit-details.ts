@@ -21,7 +21,7 @@ export const AUDIT_ALLOWLIST: Record<string, { targetTypes: string[]; keys: Reco
   },
   "seller.status_changed": { targetTypes: ["seller"], keys: { status: oneOf("active", "suspended") } },
   "audit.purged": { targetTypes: ["audit_log"], keys: { removed: isInt(0, Number.MAX_SAFE_INTEGER) } },
-  "help_ticket.deleted": { targetTypes: ["help_tickets"], keys: { name: isStr(0, 80), messages: isInt(0, 9999999999) } },
+  "help_ticket.deleted": { targetTypes: ["help_tickets"], keys: { name: isStr(0, 80), messages: isInt(0, 9999999999), final: isStr(1, 200) } },
   "help.staff_reply": { targetTypes: ["help_ticket"], keys: { label: isStr(2, 60) } },
   "help.admin_reply": { targetTypes: ["help_ticket"], keys: { author: oneOf("admin", "assistant") } },
   "help.admin_note": { targetTypes: ["help_ticket"], keys: { length: isInt(1, 2000) } },
@@ -32,6 +32,11 @@ export const AUDIT_ALLOWLIST: Record<string, { targetTypes: string[]; keys: Reco
     targetTypes: ["order"],
     keys: { reason: oneOf("wrong_order", "wrong_tracking", "damaged", "other"), original: isStr(8, 8) },
   },
+  "seller_plan.activated": {
+    targetTypes: ["sellers"],
+    keys: { monthly_limit: isInt(1, 100000), expires_at: (v) => v === null || isStr(0, 40)(v) },
+  },
+  "seller_plan.revoked": { targetTypes: ["sellers"], keys: { revoked: (v) => v === true } },
   "order.paid_cancelled": {
     targetTypes: ["order"],
     keys: {
