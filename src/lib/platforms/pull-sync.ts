@@ -24,7 +24,8 @@ export async function syncShopify(sellerId: string, fetchImpl: typeof fetch = fe
   const sinceId = Number(row.since_id ?? 0);
   const pulled = await fetchShopifyOrders(row.host, secrets.token, since, fetchImpl, Number.isSafeInteger(sinceId) && sinceId > 0 ? sinceId : 0);
   if (!pulled.ok) {
-    await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: pulled.reason === "pii" ? "auth" : pulled.reason, p_since: null });
+    // keep "pii" as its own stored status: reconnecting can never fix a store that hides customer data, so it must not read as "auth"
+    await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: pulled.reason, p_since: null });
     return { ...out, status: pulled.reason };
   }
   let status: SyncSummary["status"] = "ok";

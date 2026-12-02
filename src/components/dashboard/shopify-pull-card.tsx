@@ -12,6 +12,7 @@ import { connectShopifyPullAction, listPullAction, syncNowAction, type PullState
 const STATUS: Record<string, string> = {
   ok: "آخر تحديث تمام",
   auth: "المتجر رفض المفتاح، اربطه من جديد",
+  pii: "المتجر مش بيسمح ببيانات العملاء، فعّل read_customers أو رقّي باقة المتجر",
   error: "آخر تحديث فشل، هيتعاد تلقائي",
   limit: "وصلت للحد اليومي للطلبات",
 };
@@ -74,11 +75,11 @@ export function ShopifyPullCard({ onChanged }: { onChanged?: () => void }) {
           </div>
         ) : null}
         <p role="note" className="rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-[12.5px] leading-6 text-ink-soft">
-          تجريبي: الربط لسه ما اتجرّبش على متجر حقيقي. اتجرّب على متجر تجريبي بصلاحية قراءة الطلبات بس، ومفيش ضمان إنه يشتغل مع كل المتاجر. لو ما اشتغلش سجّل طلباتك يدويًا. استيراد بيانات المشتري (الاسم والتليفون والعنوان) محتاج صلاحية read_customers ولسه مااتجرّبش على متجر حقيقي. أي طلب بياناته ناقصة بيتعدّ ومابيتسحبش، ومفيش حاجة بتتسحب نص نص.
+          تجريبي: الربط لسه ما اتجرّبش على متجر حقيقي. اتجرّب على متجر تجريبي، ومفيش ضمان إنه يشتغل مع كل المتاجر. لو ما اشتغلش سجّل طلباتك يدويًا. استيراد بيانات المشتري (الاسم والتليفون والعنوان) محتاج صلاحية read_customers وباقة متجر بتسمح بالوصول لبيانات العملاء. أي طلب بياناته ناقصة بيتعدّ ومابيتسحبش، ومفيش حاجة بتتسحب نص نص.
         </p>
         <ol className="list-decimal space-y-1 pr-5 text-[13px] leading-6 text-ink-soft">
-          <li>من لوحة Shopify افتح Settings ثم Apps and sales channels ثم Develop apps وأنشئ تطبيق خاص.</li>
-          <li>في صلاحيات Admin API اختار read_orders و read_customers (التانية عشان اسم المشتري ورقمه وعنوانه، بدونها الطلبات مش هتتسحب)، وثبّت التطبيق.</li>
+          <li>من Dev Dashboard في Shopify (dev.shopify.com) أنشئ تطبيق جديد وربّطه بمتجرك.</li>
+          <li>ضيف صلاحيات Admin API: read_orders و read_customers (التانية عشان اسم المشتري ورقمه وعنوانه، بدونها الطلبات مش هتتسحب)، وثبّت التطبيق على المتجر.</li>
           <li>انسخ Admin API access token وحطه هنا مع عنوان متجرك (name.myshopify.com).</li>
         </ol>
         <div className="grid gap-3 sm:grid-cols-2">
