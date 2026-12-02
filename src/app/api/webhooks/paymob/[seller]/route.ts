@@ -2,6 +2,7 @@ import { paymobHmacValid, readPaymobTransaction } from "@/lib/gateways/paymob-we
 import { unseal } from "@/lib/gateways/seal";
 import { integrationIdAllowed } from "@/lib/integration-ids";
 import { serviceRpc } from "@/lib/supabase/server";
+import { limited } from "@/app/api/gateways/guard";
 
 import { notifyOwnerPaymentException } from "@/lib/owner-notify";
 import { after } from "next/server";
@@ -21,6 +22,9 @@ const reply = (status: number, body: Record<string, unknown> = {}) =>
 export async function POST(req: Request, ctx: { params: Promise<{ seller: string }> }) {
   const { seller } = await ctx.params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(seller)) return reply(400);
+  // Generous per-client ceiling, checked before any database lookup: Paymob sends a handful of
+  // callbacks per payment, so this only ever stops floods of unauthenticated requests.
+  if (await limited(req, "paymob-webhook", 300)) return reply(429);
   const hmac = new URL(req.url).searchParams.get("hmac") ?? "";
   const text = await req.text();
   if (text.length > 20000) return reply(413);

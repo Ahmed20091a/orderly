@@ -2,6 +2,9 @@ import type { MetadataRoute } from "next";
 import { IS_DEMO } from "@/lib/config";
 import { serviceRpc } from "@/lib/supabase/server";
 
+// Rebuilt at most every 5 minutes so a closed store leaves the sitemap without a deploy.
+export const revalidate = 300;
+
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://orderly.app";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

@@ -2,7 +2,7 @@ import { serviceRpc } from "@/lib/supabase/server";
 import { cleanHelpBody, isClaim } from "@/lib/help";
 import { notifyOwnerHelpMessage } from "@/lib/owner-notify";
 import { notifyAdmins } from "@/lib/push";
-import { json, limited, readBody } from "../../gateways/guard";
+import { json, limited, readBody, sameOrigin } from "../../gateways/guard";
 
 export const runtime = "nodejs";
 
@@ -24,6 +24,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
 /** Adds a message from the merchant to their own ticket. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  // Same-origin only, like opening a ticket: a page on another site can never drive these writes.
+  if (!sameOrigin(req)) return json({ error: "طلب غير مسموح" }, 403);
   const { id } = await params;
   const body = await readBody(req);
   const claim = body && typeof body.claim === "string" ? body.claim : "";

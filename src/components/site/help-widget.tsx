@@ -147,6 +147,45 @@ const store = (): Storage | null => {
     return null;
   }
 };
+// Conversation text (bot lines, the visitor's own lines) is kept in sessionStorage only: it
+// is gone when the tab closes. The real conversation lives on the server and is reloaded
+// with the ticket id + claim, which are the only identity kept on the device (plus the name).
+const chatStore = (): Storage | null => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
+// The device identity (ticket id + claim secret, name) expires after 30 days without use.
+const IDENTITY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const TOUCHED_KEY = "orderly.help.touched.v1";
+function touchIdentity() {
+  try {
+    store()?.setItem(TOUCHED_KEY, String(Date.now()));
+  } catch {
+    /* private mode */
+  }
+}
+/** Clears an expired device identity and any legacy chat text an older build left in localStorage. */
+function expireIdentity() {
+  try {
+    const st = store();
+    if (!st) return;
+    const doomed: string[] = [];
+    for (let i = 0; i < st.length; i++) {
+      const k = st.key(i);
+      if (k && k.startsWith("orderly.help.chat.")) doomed.push(k);
+    }
+    doomed.forEach((k) => st.removeItem(k));
+    const touched = Number(st.getItem(TOUCHED_KEY) ?? 0);
+    if (touched && Date.now() - touched > IDENTITY_TTL_MS) {
+      [LIST_KEY, ACTIVE_KEY, "orderly.help.id.v1", SUPPORT_NAME_KEY, TOUCHED_KEY].forEach((k) => st.removeItem(k));
+    }
+  } catch {
+    /* non-critical */
+  }
+}
 const OWNER_KEY = "orderly.help.owner.v1";
 const LIST_KEY = "orderly.help.list.v1";
 const ACTIVE_KEY = "orderly.help.v1";
@@ -190,6 +229,7 @@ function supportNameFor(ticketId: string): string {
 const optionsMsg = (): ChatMsg => botMsg("اختار موضوع من دول:", TREE.map((n) => n.id));
 
 function readList(): Stored[] {
+  expireIdentity();
   try {
     const st = store();
     let raw = st?.getItem(LIST_KEY) ?? null;
@@ -217,7 +257,8 @@ function readVisitorId(): VisitorId | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as VisitorId;
     if (!parsed || typeof parsed.name !== "string" || !parsed.name.trim()) return null;
-    return { name: parsed.name, phone: typeof parsed.phone === "string" ? parsed.phone : "" };
+    // the phone number is never kept on the device: it is asked again for a new conversation
+    return { name: parsed.name, phone: "" };
   } catch {
     return null;
   }
@@ -225,7 +266,8 @@ function readVisitorId(): VisitorId | null {
 
 function writeVisitorId(id: VisitorId) {
   try {
-    localStorage.setItem("orderly.help.id.v1", JSON.stringify(id));
+    localStorage.setItem("orderly.help.id.v1", JSON.stringify({ name: id.name }));
+    touchIdentity();
   } catch {
     /* private mode */
   }
@@ -261,13 +303,15 @@ function writeSupportName(ticketId: string, name: string) {
 
 function writeList(list: Stored[]) {
   try {
-    store()?.setItem(LIST_KEY, JSON.stringify(list.slice(-20)));
+    store()?.setItem(LIST_KEY, JSON.stringify(list.slice(-20).map(({ id, claim, name }) => ({ id, claim, name }))));
+    touchIdentity();
   } catch {
     /* private mode: list just is not persisted */
   }
 }
 
 function readActive(): Stored | null {
+  expireIdentity();
   // The active pointer is the old single-ticket key so existing visitors keep their thread.
   try {
     let raw = store()?.getItem(ACTIVE_KEY) ?? null;
@@ -287,7 +331,10 @@ function readActive(): Stored | null {
 
 function writeActive(t: Stored | null) {
   try {
-    if (t) store()?.setItem(ACTIVE_KEY, JSON.stringify(t));
+    if (t) {
+      store()?.setItem(ACTIVE_KEY, JSON.stringify({ id: t.id, claim: t.claim, name: t.name }));
+      touchIdentity();
+    }
     else store()?.removeItem(ACTIVE_KEY);
   } catch {
     /* non-critical */
@@ -296,7 +343,7 @@ function writeActive(t: Stored | null) {
 
 function readLocalChat(ticketId: string | null): ChatMsg[] {
   try {
-    const raw = store()?.getItem(chatKey(ticketId)) ?? null;
+    const raw = chatStore()?.getItem(chatKey(ticketId)) ?? null;
     if (!raw) return [];
     const parsed = JSON.parse(raw) as ChatMsg[];
     if (!Array.isArray(parsed)) return [];
@@ -380,7 +427,7 @@ export function HelpWidget() {
       st.setItem(OWNER_KEY, owner);
       st.removeItem(LIST_KEY);
       st.removeItem(ACTIVE_KEY);
-      st.removeItem(CHAT_NEW_KEY);
+      chatStore()?.removeItem(CHAT_NEW_KEY);
       const doomed: string[] = [];
       for (let i = 0; i < st.length; i++) {
         const k = st.key(i);
@@ -463,7 +510,7 @@ export function HelpWidget() {
     // restored, and writing [] would clobber it.
     if (local.length === 0) return;
     try {
-      store()?.setItem(chatKey(ticket?.id ?? null), JSON.stringify(local.filter((m) => !m.pending).slice(-60)));
+      chatStore()?.setItem(chatKey(ticket?.id ?? null), JSON.stringify(local.filter((m) => !m.pending).slice(-60)));
     } catch {
       /* private mode: chat just is not persisted */
     }
@@ -526,7 +573,7 @@ export function HelpWidget() {
           return next;
         });
         try {
-          store()?.removeItem(chatKey(t.id));
+          chatStore()?.removeItem(chatKey(t.id));
         } catch {
           /* non-critical */
         }
@@ -777,7 +824,7 @@ export function HelpWidget() {
   function startNew() {
     // A new conversation opens exactly like the first time: no leftover draft state.
     try {
-      store()?.removeItem(CHAT_NEW_KEY);
+      chatStore()?.removeItem(CHAT_NEW_KEY);
     } catch {
       /* non-critical */
     }
@@ -886,7 +933,7 @@ export function HelpWidget() {
       writeActive(t);
       // The intake segment moved into the ticket's own thread: a later "new chat" must start empty.
       try {
-        store()?.removeItem(CHAT_NEW_KEY);
+        chatStore()?.removeItem(CHAT_NEW_KEY);
       } catch {
         /* non-critical */
       }
