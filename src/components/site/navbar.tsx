@@ -125,13 +125,13 @@ export function SiteNavbar() {
             </>
           ) : (
             <>
-              <Link href="/login">
+              <Link href="/login" className="hidden sm:inline-flex">
                 <Button size="sm" variant="ghost">
                   تسجيل الدخول
                 </Button>
               </Link>
-              <Link href="/join">
-                <Button size="sm">إنشاء حساب مجاني</Button>
+              <Link href="/join" className="max-w-[46vw] sm:max-w-none">
+                <Button size="sm" className="w-full truncate">إنشاء حساب مجاني</Button>
               </Link>
             </>
           )}
@@ -162,6 +162,16 @@ export function SiteNavbar() {
               </a>
             ))}
           </nav>
+          {!role ? (
+            <div className="mt-3 flex flex-col gap-1">
+              <Link href="/login" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-ink-soft hover:bg-white">
+                تسجيل الدخول
+              </Link>
+              <Link href="/join" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm font-bold text-brand-700 hover:bg-white">
+                إنشاء حساب مجاني
+              </Link>
+            </div>
+          ) : null}
           <div className="mt-3 flex items-center justify-between rounded-lg px-3 py-1.5 text-sm font-medium text-ink-soft">
             <span>المظهر</span>
             <ThemeToggle />
