@@ -1,16 +1,17 @@
 import { enforceClientLimit } from "@/lib/rate-limit";
+import { originMatchesHost } from "@/lib/api-guard";
 
+/** Full-origin check: scheme AND host (with port) must match the request; unparsable or missing is a refusal. */
 export function sameOrigin(req: Request): boolean {
-  const origin = req.headers.get("origin");
-  const host = req.headers.get("host");
-  if (!origin || !host) return false;
   const site = req.headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return false;
+  let proto: string;
   try {
-    return new URL(origin).host === host;
+    proto = new URL(req.url).protocol;
   } catch {
     return false;
   }
+  return originMatchesHost(req.headers.get("origin"), req.headers.get("host"), proto);
 }
 
 /** Shared limit kept in the database, so every server instance counts the same requests. */
