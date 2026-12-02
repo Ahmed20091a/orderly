@@ -23,8 +23,8 @@ export async function drainPaymentExceptions(maxRows = 20) {
     if (row.provider_txn) await serviceRpc("record_payment_exception_attempt", { p_txn: row.provider_txn, p_sent: ok });
     if (ok) stats.sent++;
   }
-  // one alert per dead-lettered row, marked ONLY after confirmed delivery through EITHER
-  // channel (email or push, each tracked on its own column): the claim takes a short lease
+  // one alert per dead-lettered row, marked ONLY after confirmation through EITHER channel
+  // (email sent, or push accepted by the push service; each tracked on its own column): the claim takes a short lease
   // and works by notification id, so rows without a provider_txn are covered; a row that
   // exhausts its 10 attempts is flagged alert_exhausted_at, never marked as delivered
   const failed = await serviceRpc("claim_failed_payment_exceptions", { p_limit: 20 });

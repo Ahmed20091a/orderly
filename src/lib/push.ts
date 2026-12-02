@@ -40,7 +40,8 @@ export async function notifyAdmins(title: string, body: string): Promise<boolean
   }
   if (subs.error || !Array.isArray(subs.data)) return false;
   const payload = JSON.stringify({ title, body, url: "/admin/help" });
-  // true when at least one device confirmed the send; callers may treat that as delivered
+  // true when at least one subscription was ACCEPTED by the push service (a 2xx from the
+  // endpoint), not delivered to or read on the device; callers may treat that as delivered
   const results = await Promise.allSettled(
     (subs.data as Sub[]).map(async (s) => {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 300 });

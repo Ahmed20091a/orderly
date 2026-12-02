@@ -23,6 +23,21 @@ describe("logServerError", () => {
     }
   });
 
+  it("redacts JSON-quoted keys and JWTs", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const jwt = `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJVadQssw5c`;
+      logServerError("scope", new Error(`payload {"token":"abc123"} failed; jwt ${jwt}`));
+      const line = String(spy.mock.calls[0][0]);
+      expect(line).not.toContain("abc123");
+      expect(line).not.toContain("eyJhbGciOiJIUzI1NiJ9");
+      expect(line).not.toContain("SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJVadQssw5c");
+      expect(line).toContain("[redacted]");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("keeps ordinary messages intact", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
