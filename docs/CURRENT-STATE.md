@@ -1,4 +1,4 @@
-PACK: Orderly consolidated current state | PROD: https://orderly-eg.vercel.app v10.1.38 | COMMIT: ff604a3 | DATE: 2026-12-02 21:20 EET | ROUND: 6
+PACK: Orderly consolidated current state | PROD: https://orderly-eg.vercel.app v10.1.40 | COMMIT: c481a155ee244d16385fd4affa5e2ea4dde2a78c | DATE: 2026-12-02 22:58 EET | ROUND: 39
 
 One de-duplicated state document. Detail and evidence per release: docs/RELEASE-MANIFEST.md and addenda A1-A6.
 
