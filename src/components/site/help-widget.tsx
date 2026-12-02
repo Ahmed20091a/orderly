@@ -468,28 +468,33 @@ export function HelpWidget() {
     };
   }, [api]);
 
-  // Keep the panel open across page loads (signup, login, any full navigation): the open flag lives
-  // in sessionStorage next to the chat text, so it is gone when the tab closes. A client-side route
-  // change never remounts this component (it sits in the root layout).
-  const openPanelRef = useRef<(() => void) | null>(null);
-  openPanelRef.current = openPanel;
-  const openRestored = useRef(false);
+  // Owner spec (2 Dec 2026): a page change or a click outside the panel only hides the panel (the
+  // launcher shows again). The conversation stays saved; opening the launcher shows the same chat.
+  // Only End then X deletes it (startNew). The pre-v10.1.25 open flag is cleared, never restored.
+  const panelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     try {
-      if (window.sessionStorage.getItem(OPEN_KEY) === "1") openPanelRef.current?.();
+      window.sessionStorage.removeItem(OPEN_KEY);
     } catch {
-      /* storage blocked: stay closed */
+      /* storage blocked */
     }
-    openRestored.current = true;
   }, []);
   useEffect(() => {
-    if (!openRestored.current) return;
-    try {
-      if (open) window.sessionStorage.setItem(OPEN_KEY, "1");
-      else window.sessionStorage.removeItem(OPEN_KEY);
-    } catch {
-      /* non-critical */
-    }
+    setOpen(false);
+  }, [pathname]);
+  // Intake persistence starts only after the panel was opened once, so the first mount cannot wipe it.
+  const openRestored = useRef(false);
+  useEffect(() => {
+    if (open) openRestored.current = true;
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: Event) => {
+      const el = panelRef.current;
+      if (el && e.target instanceof Node && !el.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
   useEffect(() => {
@@ -1238,6 +1243,7 @@ export function HelpWidget() {
     <>
       {open ? (
         <div
+          ref={panelRef}
           role="dialog"
           aria-label="دعم Orderly"
           className="fixed bottom-3 left-3 right-3 z-50 sm:bottom-24 sm:left-5 sm:right-auto sm:w-[380px]"
