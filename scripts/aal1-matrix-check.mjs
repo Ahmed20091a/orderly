@@ -45,6 +45,8 @@ const CALLS = (ticket, tag, orderCode) => ({
   admin_list_sellers: ["select public.admin_list_sellers()", []],
   admin_save_push_subscription: ["select public.admin_save_push_subscription($1,$2,$3)", [`https://fcm.googleapis.com/${tag}`, "B".repeat(40), "a".repeat(12)]],
   admin_review_payment_exception: ["select public.admin_review_payment_exception($1, 'kept')", ["00000000-0000-4000-8000-000000000000"]],
+  admin_revoke_seller_plan: ["select public.admin_revoke_seller_plan($1)", [IDS.B]],
+  admin_set_seller_plan: ["select public.admin_set_seller_plan($1, 300, null, null)", [IDS.B]],
   admin_set_feedback_state: ["select public.admin_set_feedback_state($1, 'read')", ["00000000-0000-4000-8000-000000000000"]],
   admin_set_seller_status: ["select public.admin_set_seller_status($1, 'suspended')", [IDS.B]],
   admin_create_replacement: ["select public.admin_create_replacement($1, 'damaged')", [orderCode]],
@@ -88,6 +90,7 @@ const verifyEmailCode = (userId, sid, ch) =>
 
 // ---- scenario 1: switch off (break-glass), emailed code verified - the email recovery path works
 await o.query("update public.admin_security set require_totp = false");
+await o.query("insert into public.seller_plans (seller_id, monthly_limit) values ($1, 300) on conflict (seller_id) do nothing", [IDS.B]);
 await verifyEmailCode(IDS.ADMIN, S_ADMIN, "a");
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
 let tk = await tickets();
