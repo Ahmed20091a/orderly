@@ -676,7 +676,9 @@ export function HelpWidget() {
     if (optionsTimer.current) clearTimeout(optionsTimer.current);
   }, []);
 
-  if (IS_DEMO || pathname.startsWith("/admin") || pathname.startsWith("/s/") || pathname.startsWith("/track/")) {
+  // The bubble is on every page, storefronts included (owner ask, 2 Dec 2026); only
+  // the admin board and the customer tracking page stay without it.
+  if (IS_DEMO || pathname.startsWith("/admin") || pathname.startsWith("/track/")) {
     return null;
   }
 
@@ -916,6 +918,7 @@ export function HelpWidget() {
         body: JSON.stringify({ claim: ticket.claim, close: true }),
       });
       if (res.ok) {
+        setLocal((l) => [...l, sysMsg("تم إنهاء المحادثة. لو احتجتنا تاني، ابدأ محادثة جديدة.")]);
         setClosed(true);
         await loadThread(ticket, true);
       } else {
@@ -928,25 +931,29 @@ export function HelpWidget() {
     }
   }
 
-  // The visitor's own end button: ends the conversation AND deletes it for good on the
-  // server (owner ask, 2 Dec 2026). No ended chats are left kept anywhere afterwards.
+  // The visitor's own end button: a normal close, nothing more (owner ask, 2 Dec 2026).
+  // The thread stays visible on this device; the daily retention sweep clears it server-side.
   async function endChat() {
     if (!ticket || closed || busy) return;
-    if (!window.confirm("إنهاء المحادثة هيحذفها نهائيًا؟ مش هتقدر ترجعها.")) return;
     setBusy(true);
     try {
-      await fetch(`/api/help/${ticket.id}`, {
+      const res = await fetch(`/api/help/${ticket.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ claim: ticket.claim, delete: true }),
+        body: JSON.stringify({ claim: ticket.claim, close: true }),
       });
+      if (res.ok) {
+        setLocal((l) => [...l, sysMsg("تم إنهاء المحادثة. لو احتجتنا تاني، ابدأ محادثة جديدة.")]);
+        setClosed(true);
+        await loadThread(ticket, true);
+      } else {
+        botReply("تعذر إنهاء المحادثة، جرب تاني.");
+      }
     } catch {
-      /* offline: the server sweep still clears it; close locally either way */
+      botReply("حصلت مشكلة في الاتصال، جرب تاني.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
-    dropStored(ticket.id);
-    setLocal((l) => [...l, sysMsg("تم الانتهاء من المحادثة وشكرا لتواصلك معنا")]);
-    setClosed(true);
   }
 
   function dropStored(id: string) {
@@ -1126,14 +1133,15 @@ export function HelpWidget() {
               )}
               {view === "chat" && <OrderlyAvatar className="h-7 w-7" />}
               <p className="flex-1 text-sm font-bold text-ink">{view === "list" ? "محادثاتك" : (staffLabel ?? handoffName ?? readSupportName(ticket?.id) ?? "دعم Orderly")}</p>
-              {view === "chat" && ticket && !closed && (
+              {ticket && !closed && (
                 <button
                   type="button"
                   onClick={endChat}
                   disabled={busy}
+                  title="إنهاء المحادثة"
                   className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11.5px] font-bold text-ink-mute transition hover:bg-slate-100 hover:text-ink disabled:opacity-50"
                 >
-                  إنهاء المحادثة
+                  إنهاء
                 </button>
               )}
               {view === "list" && (
@@ -1149,7 +1157,15 @@ export function HelpWidget() {
               )}
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  // After an ended conversation, X resets to a fresh empty chat
+                  // (owner ask, 2 Dec 2026); during an open one it just closes the panel.
+                  if (view === "chat" && closed) {
+                    startNew();
+                  } else {
+                    setOpen(false);
+                  }
+                }}
                 aria-label="إغلاق"
                 className="rounded-lg p-1 text-ink-mute transition hover:bg-slate-100 hover:text-ink"
               >
