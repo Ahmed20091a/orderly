@@ -25,6 +25,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
+      - uses: actions/checkout@v4
       - name: Install pg_dump 17 and age
         run: |
           sudo apt-get install -y curl ca-certificates gnupg lsb-release >/dev/null
