@@ -1113,7 +1113,7 @@ export function HelpWidget() {
           <div className="flex h-[min(85dvh,620px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_48px_-16px_rgba(15,23,42,.30),0_6px_18px_-8px_rgba(15,23,42,.16)] sm:h-[min(600px,80vh)]">
             {/* Header: the support name replaces the title once support actually replies. */}
             <div className="flex items-center gap-2 border-b border-slate-100 bg-white px-4 py-3">
-              {view === "chat" && ticketList.length > 0 ? (
+              {view === "chat" && ticketList.length > 0 && (
                 <button
                   type="button"
                   onClick={openList}
@@ -1123,8 +1123,6 @@ export function HelpWidget() {
                 >
                   <ArrowRight className="h-5 w-5" />
                 </button>
-              ) : (
-                <OrderlyAvatar className="h-7 w-7" />
               )}
               {view === "chat" && <OrderlyAvatar className="h-7 w-7" />}
               <p className="flex-1 text-sm font-bold text-ink">{view === "list" ? "محادثاتك" : (staffLabel ?? handoffName ?? readSupportName(ticket?.id) ?? "دعم Orderly")}</p>
