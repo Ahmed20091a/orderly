@@ -16,7 +16,8 @@ export const isHelpTopic = (v: unknown): v is HelpTopic => typeof v === "string"
 /** Name: 2-80 characters, no line breaks. */
 export function cleanHelpName(v: unknown): string | null {
   if (typeof v !== "string") return null;
-  const name = v.replace(/[\r\n\t]+/g, " ").trim();
+  // angle brackets never belong in a name: markup is stripped at the source (rendering is escaped anyway)
+  const name = v.replace(/[<>]/g, "").replace(/[\r\n\t]+/g, " ").trim();
   return name.length >= 2 && name.length <= 80 ? name : null;
 }
 

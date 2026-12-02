@@ -75,3 +75,12 @@ describe("isClaim", () => {
     expect(isClaim(null)).toBe(false);
   });
 });
+
+import { cleanHelpName as cleanName2 } from "@/lib/help";
+describe("help name markup", () => {
+  it("strips angle brackets and rejects names that are only markup", () => {
+    expect(cleanName2('<img src=x onerror="a">')).toBe('img src=x onerror="a"');
+    expect(cleanName2("<>")).toBeNull();
+    expect(cleanName2("أحمد <b>")).toBe("أحمد b");
+  });
+});
