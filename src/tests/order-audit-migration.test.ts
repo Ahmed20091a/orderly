@@ -15,11 +15,31 @@ describe("order edit/delete audit (migration 0114, source guards; the live check
     for (const b of builds) expect(b).not.toMatch(/customer_(name|phone|address)\s*[,)]/);
     expect(body).toContain("array_append(changed, 'customer_phone')");
   });
-  it("only a signed-in actor's edit is logged, and an audit failure never blocks the seller", () => {
+  it("only a signed-in actor's edit is logged", () => {
     expect(sql).toContain("if actor is not null and array_length(changed, 1) is not null then");
-    expect(sql).toMatch(/exception when others then\s*null;/);
   });
   it("adds exactly the two actions to the sanitizer", () => {
     expect(sql).toContain("'order.deleted', 'order.edited'");
+  });
+});
+
+const fix = readFileSync("supabase/migrations/0116_audit_order_change_fail_closed.sql", "utf8");
+describe("round 40: a failed audit write aborts the order change (migration 0116)", () => {
+  const body = fix.slice(fix.indexOf("create or replace function"));
+  it("no exception handler swallows an audit failure", () => {
+    expect(body).not.toMatch(/exception\s+when/i);
+    expect(body).not.toMatch(/\bnull;\s*--/);
+  });
+  it("still writes the same two audit actions and keeps the pinned search_path", () => {
+    expect(body).toContain("'order.deleted'");
+    expect(body).toContain("'order.edited'");
+    expect(body).toMatch(/security definer\s+set search_path = pg_catalog, public, pg_temp/);
+  });
+  it("the live failure test script exists and checks both an edit and a delete", () => {
+    const t = readFileSync("scripts/audit-fail-closed-test.sql", "utf8");
+    expect(t).toContain("forced_audit_failure");
+    expect(t).toContain("update public.orders");
+    expect(t).toContain("delete from public.orders");
+    expect(t).toMatch(/rollback;\s*\\echo/);
   });
 });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { trackMailSent } from "@/lib/mail-budget";
+import { reserveMail } from "@/lib/mail-gate";
 import { logServerError } from "@/lib/server-log";
 import { enforceClientLimit, enforceRateLimit } from "@/lib/rate-limit";
 import { DAILY_CAP, VISITOR_COOKIE, buildVisitorMail, cleanPath, deviceType, isBot, referrerHost, skipPath } from "@/lib/visitor-notify";
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
   try {
     if (!(await enforceClientLimit("visit", 3, 60 * 60 * 1000)).ok) return res;
     if (!(await enforceRateLimit("visit-day", "all", DAILY_CAP, 24 * 60 * 60 * 1000)).ok) return res; // at most DAILY_CAP emails per rolling day
+    if (!(await reserveMail("notice"))) return res; // shared daily Brevo budget
     const mail = buildVisitorMail({
       path,
       referrer: referrerHost(body?.referrer, req.headers.get("host")),

@@ -9,7 +9,7 @@ type Limiter = typeof enforceRateLimit;
 
 /**
  * Free Brevo plan: 300 mails a day. Every mail the app sends counts once toward two shared counters
- * (250 and 290, 24h window). The first send that finds a counter full tells the owner once per window.
+ * (230 and 270, 24h window; the hard budget is 285, see mail-gate.ts). The first send that finds a counter full tells the owner once per window.
  * Built on the existing rate limiter, so there is no new table or database function. Best effort:
  * it never throws and never blocks or fails the mail that was just sent.
  */
@@ -20,7 +20,7 @@ export async function trackMailSent(
 ): Promise<void> {
   try {
     const to = env.OWNER_NOTIFY_EMAIL;
-    for (const level of [250, 290] as const) {
+    for (const level of [230, 270] as const) {
       const used = await limiter(`mail-sent-${level}`, "all", level, DAY_MS);
       if (used.ok || used.reason !== "limited") continue;
       const first = await limiter(`mail-alert-${level}`, "all", 1, DAY_MS);

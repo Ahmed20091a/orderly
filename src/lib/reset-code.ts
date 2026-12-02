@@ -28,7 +28,7 @@ export async function sendResetCode(email: string): Promise<{ ok: true } | Fail>
     const issued = await serviceRpc("issue_reset_code", { p_user: userId, p_hash: hashCode(code, userId, SID, process.env.ADMIN_CODE_PEPPER as string) });
     if (issued.data === "ok") {
       const mail = codeMail(code, "reset");
-      await sendMail(key, mail.subject, mail.text, process.env, mail.html).catch(() => false);
+      await sendMail(key, mail.subject, mail.text, process.env, mail.html, false, "code").catch(() => false);
     }
   }
   return { ok: true };

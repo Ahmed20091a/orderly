@@ -50,8 +50,13 @@ export function buildMessage(from: string, to: string, subject: string, body: st
   ].join("\r\n");
 }
 
-export async function sendMail(to: string, subject: string, body: string, env: NodeJS.ProcessEnv = process.env, html?: string, uncounted = false): Promise<boolean> {
+export async function sendMail(to: string, subject: string, body: string, env: NodeJS.ProcessEnv = process.env, html?: string, uncounted = false, kind: "code" | "notice" = "notice"): Promise<boolean> {
   if (!mailerConfigured(env)) return false;
+  // Shared daily budget, reserved before sending. The cap-alert mail itself (uncounted) is exempt: 2 a day at most.
+  if (!uncounted && env === process.env) {
+    const { reserveMail } = await import("@/lib/mail-gate");
+    if (!(await reserveMail(kind))) return false;
+  }
   const sent = await sendRaw(to, subject, body, env, html);
   // Counted for the Brevo daily-cap alert (src/lib/mail-budget.ts); the alert mail itself is not counted.
   if (sent && !uncounted && env === process.env) {

@@ -13,7 +13,7 @@ function fake(counts: Record<string, number>, limits: Record<string, number>) {
 const env = { OWNER_NOTIFY_EMAIL: "owner@example.test" } as unknown as NodeJS.ProcessEnv;
 
 describe("Brevo cap alert", () => {
-  it("alerts once at 250 and once at 290, never before", async () => {
+  it("alerts once at 230 and once at 270, never before", async () => {
     const counts: Record<string, number> = {};
     const limits: Record<string, number> = {};
     const sent: string[] = [];
@@ -22,16 +22,16 @@ describe("Brevo cap alert", () => {
       return true;
     }) as never;
     const lim = fake(counts, limits) as never;
-    for (let i = 0; i < 250; i++) await trackMailSent(env, lim, notify);
+    for (let i = 0; i < 230; i++) await trackMailSent(env, lim, notify);
     expect(sent.length).toBe(0);
     for (let i = 0; i < 5; i++) await trackMailSent(env, lim, notify);
     expect(sent.length).toBe(1);
-    expect(sent[0]).toContain("250");
+    expect(sent[0]).toContain("230");
     for (let i = 0; i < 40; i++) await trackMailSent(env, lim, notify);
     expect(sent.length).toBe(2);
-    expect(sent[1]).toContain("290");
-    expect(limits["mail-sent-250"]).toBe(250);
-    expect(limits["mail-sent-290"]).toBe(290);
+    expect(sent[1]).toContain("270");
+    expect(limits["mail-sent-230"]).toBe(230);
+    expect(limits["mail-sent-270"]).toBe(270);
   });
   it("never throws and sends nothing without an owner address or when the limiter is down", async () => {
     const sent: string[] = [];

@@ -346,7 +346,7 @@ export async function sendAdminCodeAction(): Promise<Result<null>> {
   if (error) return { ok: false, error: "تعذر إرسال الكود" };
   if (data !== "ok") return { ok: false, error: CODE_ERRORS[String(data)] ?? "تعذر إرسال الكود" };
   const mail = codeMail(code, "admin");
-  const sent = await sendMail(user.email, mail.subject, mail.text, process.env, mail.html);
+  const sent = await sendMail(user.email, mail.subject, mail.text, process.env, mail.html, false, "code");
   if (!sent) return { ok: false, error: "تعذر إرسال البريد، جرب تاني بعد شوية" };
   return { ok: true, data: null };
 }

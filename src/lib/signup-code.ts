@@ -24,7 +24,7 @@ export async function sendSignupCode(userId: string, email: string): Promise<{ o
   if (issued.data === "cooldown") return { ok: false, error: "استنى 10 ثواني قبل ما تطلب كود جديد" };
   if (issued.error || issued.data !== "ok") return { ok: false, error: "تعذر إرسال الكود، جرب تاني" };
   const mail = codeMail(code, "signup");
-  const sent = await sendMail(email, mail.subject, mail.text, process.env, mail.html);
+  const sent = await sendMail(email, mail.subject, mail.text, process.env, mail.html, false, "code");
   return sent ? { ok: true } : { ok: false, error: "تعذر إرسال البريد، جرب تاني بعد شوية" };
 }
 
