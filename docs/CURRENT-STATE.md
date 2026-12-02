@@ -7,7 +7,7 @@ One de-duplicated state document. Detail and evidence per release: docs/RELEASE-
 - Fallback mirror on Cloudflare (same source, same prod database, noindex): https://orderly-mirror.ahmedahmed2009ar.workers.dev. Unused unless the main host fails. Free-tier CPU limits are unmeasured.
 - Staging: separate Supabase project and Vercel alias, behind Vercel login (SSO), used for tests only.
 - Database: Supabase, migrations up to 0115. Mail: Brevo (free cap 300 a day, owner alert at 250 and 290).
-- Backups: encrypted daily, 30-day retention, weekly self-test. Only the owner holds the key; a real restore was not run.
+- Backups: encrypted daily, 30-day retention, weekly self-test. Only the owner holds the key; a real restore was not run.  Recovery steps: docs/RECOVERY.md.
 
 ## Security posture (what is proven, and where)
 - Admin: one admin, TOTP required (proven on staging with a real factor; not on prod), noindex, no extra path hiding by choice.
