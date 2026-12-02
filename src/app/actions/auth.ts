@@ -261,6 +261,19 @@ export async function isAdminAction(): Promise<AdminAccess> {
   return { admin: true, mfa: "required" };
 }
 
+/** True when the signed-in admin already enrolled a verified authenticator (TOTP) factor. */
+export async function adminTotpEnrolledAction(): Promise<boolean> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+  const access = await readAccess(supabase);
+  if (!access.admin) return false;
+  const { data } = await supabase.auth.mfa.listFactors();
+  return Boolean(data?.totp?.some((factor) => factor.status === "verified"));
+}
+
 const CODE_ERRORS: Record<string, string> = {
   too_soon: "استنى حوالي دقيقة قبل ما تطلب كود جديد",
   too_many: "طلبت كودات كتير، جرب بعد ساعة",

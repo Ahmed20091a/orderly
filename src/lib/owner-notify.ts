@@ -60,10 +60,13 @@ type Digest = {
   payments_paid: number; payment_problems: number; total_sellers: number; total_orders: number;
 };
 
-export function digestMail(d: Digest) {
+export function digestMail(d: Digest, totpEnrolled: boolean | null = null) {
   return noticeMail(
     "ملخص Orderly لآخر 24 ساعة",
     [
+      ...(totpEnrolled === false
+        ? [["المصادقة بخطوتين", "تطبيق المصادقة (TOTP) لسه مش مفعّل لحساب الإدارة — فعّله من لوحة الإدارة؛ مقترح إنه يبقى إلزامي ابتداءً من 16 ديسمبر 2026"]]
+        : []),
       ["تسجيلات تجار جديدة", String(d.new_sellers)],
       ["حسابات عملاء جديدة", String(d.new_customers)],
       ["طلبات جديدة", `${d.orders} (${d.orders_value} جنيه)`],

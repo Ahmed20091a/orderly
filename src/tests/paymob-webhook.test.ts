@@ -79,3 +79,40 @@ describe("paymob callback mapping", () => {
     for (const f of track) expect(fs.readFileSync(`src/app/track/${f}`, "utf8")).not.toMatch(/record_gateway_payment|payment_status\s*[:=]/);
   });
 });
+describe("readPaymobTransaction malformed payloads", () => {
+  const valid = () => ({
+    order: { merchant_order_id: "a".repeat(32), id: 123456 },
+    id: "98765",
+    amount_cents: 5000,
+    is_live: false,
+    success: true,
+    pending: false,
+    error_occured: false,
+    currency: "EGP",
+    integration_id: "42",
+  });
+  it("accepts the well-formed baseline", () => {
+    const r = readPaymobTransaction(valid() as never);
+    expect(r?.success).toBe(true);
+    expect(r?.amountCents).toBe(5000);
+  });
+  it("rejects wrong field types", () => {
+    expect(readPaymobTransaction({ ...valid(), is_live: "true" } as never)).toBeNull();
+    expect(readPaymobTransaction({ ...valid(), amount_cents: "abc" } as never)).toBeNull();
+    expect(readPaymobTransaction({ ...valid(), order: "x" } as never)).toBeNull();
+    expect(readPaymobTransaction({ ...valid(), success: 1 } as never)?.success).not.toBe(true);
+  });
+  it("rejects missing fields and empty payloads", () => {
+    expect(readPaymobTransaction({} as never)).toBeNull();
+    expect(readPaymobTransaction({ is_live: false } as never)).toBeNull();
+    const noRef = valid();
+    (noRef.order as Record<string, unknown>).merchant_order_id = "not-hex";
+    expect(readPaymobTransaction(noRef as never)).toBeNull();
+    expect(readPaymobTransaction({ ...valid(), amount_cents: -5 } as never)).toBeNull();
+    expect(readPaymobTransaction({ ...valid(), amount_cents: 1.5 } as never)).toBeNull();
+  });
+  it("ignores unexpected extra fields", () => {
+    const r = readPaymobTransaction({ ...valid(), hacker: "drop table", nested: { a: [1, 2] } } as never);
+    expect(r?.success).toBe(true);
+  });
+});

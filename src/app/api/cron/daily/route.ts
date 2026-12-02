@@ -65,7 +65,9 @@ export async function GET(request: Request) {
   // is the durable record, every attempt is written back to it, bounded backoff is enforced
   // by list_pending_payment_exceptions, and dead-lettered rows alert the owner once
   const exceptions = await drainPaymentExceptions();
-  const mail = digestMail(data as never);
+  // MFA reminder (round-8 reviewer item): one digest line while the admin has no TOTP factor
+  const totp = await serviceRpc("admin_totp_enrolled", {});
+  const mail = digestMail(data as never, totp.data === true ? true : totp.data === false ? false : null);
   const sent = await sendMail(to, "ملخص Orderly اليومي", mail.text, process.env, mail.html);
   const healthy = sent && rotations.failed === 0;
   return NextResponse.json({ ok: healthy, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok", pulls, rotations, exceptions }, { status: healthy ? 200 : 502 });

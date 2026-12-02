@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { IS_DEMO } from "@/lib/config";
-import { getSessionAction, isAdminAction } from "@/app/actions/auth";
+import { adminTotpEnrolledAction, getSessionAction, isAdminAction } from "@/app/actions/auth";
 import { AdminShell } from "@/components/admin/shell";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -12,5 +12,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     if (access.mfa === "enroll") redirect("/admin/mfa?mode=enroll");
     if (access.mfa === "required") redirect("/admin/mfa?mode=verify");
   }
-  return <AdminShell initialSession={session}>{children}</AdminShell>;
+  // reminder only (round-8 reviewer item): enrollment stays optional until the owner
+  // approves the proposed enforcement date; a lookup failure never nags
+  const totpEnrolled = IS_DEMO ? true : await adminTotpEnrolledAction().catch(() => true);
+  return <AdminShell initialSession={session} mfaReminder={!totpEnrolled}>{children}</AdminShell>;
 }
