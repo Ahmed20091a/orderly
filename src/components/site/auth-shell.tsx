@@ -34,7 +34,7 @@ export function AuthShell({
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <BotDebug />
-      <div className="flex flex-col px-5 py-6 sm:px-10 lg:px-16">
+      <main id="main" className="flex flex-col px-5 py-6 sm:px-10 lg:px-16">
         <div className="flex items-center justify-between">
           <Link href="/" aria-label="Orderly" className="inline-flex min-h-11 items-center">
             <Logo />
@@ -80,7 +80,7 @@ export function AuthShell({
 
         <div className="hidden justify-center pb-5 min-[480px]:flex"><SupportWhatsapp inline /></div>
         <p className="text-center text-[11.5px] text-ink-mute">Orderly، إدارة طلبات المتاجر من مكان واحد</p>
-      </div>
+      </main>
 
       <aside className="relative hidden flex-col overflow-hidden bg-[#0e1311] px-14 py-8 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:justify-center">
         <div className="auth-grid pointer-events-none absolute inset-0" aria-hidden />

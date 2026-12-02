@@ -25,7 +25,6 @@ function ThemeButton({ className }: { className?: string }) {
       type="button"
       onClick={toggle}
       aria-pressed={theme === "dark"}
-      aria-label={theme === "dark" ? "التبديل للوضع الفاتح" : "التبديل للوضع الداكن"}
       title={theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}
       className={cn(
         "inline-flex min-h-11 items-center justify-center gap-1.5 px-2.5 rounded-lg text-ink-soft ring-1 ring-slate-200 transition hover:bg-white hover:text-ink",
@@ -33,7 +32,7 @@ function ThemeButton({ className }: { className?: string }) {
       )}
     >
       {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-      <span className="text-xs font-semibold">{theme === "dark" ? "فاتح" : "داكن"}</span>
+      <span className="text-xs font-semibold">{theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}</span>
     </button>
   );
 }

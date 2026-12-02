@@ -45,7 +45,8 @@ export function CountUp({ value, format, duration = 900 }: CountUpProps) {
   }, [safeValue, safeDuration]);
 
   return (
-    <span aria-label={format(safeValue)} className={popped ? "value-pop" : undefined} onAnimationEnd={() => setPopped(false)}>
+    <span className={popped ? "value-pop" : undefined} onAnimationEnd={() => setPopped(false)}>
+      <span className="sr-only">{format(safeValue)}</span>
       <span aria-hidden="true">{format(shown)}</span>
     </span>
   );

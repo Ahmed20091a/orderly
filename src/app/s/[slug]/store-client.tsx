@@ -185,7 +185,7 @@ export default function StoreClient() {
 
   const shell = (children: React.ReactNode) => (
     <div className="min-h-screen bg-sand-50">
-      <div className="mx-auto max-w-2xl px-4 py-8">{children}</div>
+      <main id="main" className="mx-auto max-w-2xl px-4 py-8">{children}</main>
     </div>
   );
 
