@@ -5,7 +5,7 @@ No secrets here.
 
 | State | Commit | Where it runs | Database changes | Rollback | Evidence |
 |---|---|---|---|---|---|
-| v10.1.36 (LIVE since 2026-12-02 19:50 EET) | 43ba88c on main (docs-only commits after it do not change the build) | https://orderly-eg.vercel.app, deployment orderly-eycamn49k-ahmed-eid4.vercel.app | up to 0114 | `npx vercel alias set orderly-pmpwd6ph4-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.35, 0e46df2) | addenda A1-A4 |
+| v10.1.37 (LIVE since 2026-12-02 19:50 EET) | 43ba88c on main (docs-only commits after it do not change the build) | https://orderly-eg.vercel.app, deployment orderly-eycamn49k-ahmed-eid4.vercel.app | up to 0114 | `npx vercel alias set orderly-pmpwd6ph4-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.35, 0e46df2) | addenda A1-A4 |
 | v10.1.35 (previous live) | 0e46df2 | deployment orderly-pmpwd6ph4-ahmed-eid4.vercel.app | up to 0113 | `npx vercel alias set orderly-2ui6q5l5e-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.34) | review pack v10.1.35 FULL |
 | Cloudflare mirror (fallback only) | same as live | https://orderly-mirror.ahmedahmed2009ar.workers.dev, Worker version 6962c861-c473-4f94-955f-4b4d57d89ae0 | shared prod DB | previous Worker version 93f8a8f6-dd05-43b3-b26d-60bcdbfacc9f | A1, A2 |
 
