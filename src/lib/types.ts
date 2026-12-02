@@ -173,6 +173,10 @@ export interface PlatformSettings {
   freePlanMonthlyOrders: number;
   supportWhatsapp: string;
   maintenanceMode: boolean;
+  /** Optional: fixed support agent name for the help widget (empty = rotating names). */
+  supportAgentName?: string;
+  /** Optional: welcome line for the help widget (empty = built-in text). */
+  supportWelcome?: string;
 }
 
 export const REPLACEMENT_REASONS = {

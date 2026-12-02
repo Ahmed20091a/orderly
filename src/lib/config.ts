@@ -18,4 +18,6 @@ export const DEFAULT_SETTINGS = {
   freePlanMonthlyOrders: 50,
   supportWhatsapp: "",
   maintenanceMode: false,
+  supportAgentName: "",
+  supportWelcome: "",
 };

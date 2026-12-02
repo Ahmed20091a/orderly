@@ -129,6 +129,8 @@ export const platformSettingsSchema = z.object({
     .max(FREE_PLAN_MAX, `الحد الأقصى ${FREE_PLAN_MAX}`),
   supportWhatsapp: z.string().trim().max(20),
   maintenanceMode: z.boolean(),
+  supportAgentName: z.string().trim().max(30, "الاسم لحد 30 حرف").optional(),
+  supportWelcome: z.string().trim().max(300, "الترحيب لحد 300 حرف").optional(),
 });
 
 export const sellerStatusSchema = z.object({ status: z.enum(["active", "suspended"]) });

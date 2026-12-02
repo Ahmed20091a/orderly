@@ -19,6 +19,8 @@ export default function AdminSettingsPage() {
     freePlanMonthlyOrders: 50,
     supportWhatsapp: "",
     maintenanceMode: false,
+    supportAgentName: "",
+    supportWelcome: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -115,6 +117,30 @@ export default function AdminSettingsPage() {
                 disabled={loading}
               />
               <FieldError>{errors.supportWhatsapp}</FieldError>
+            </div>
+            <div>
+              <Label htmlFor="supportAgentName">اسم موظف الدعم في الشات</Label>
+              <Input
+                id="supportAgentName"
+                value={form.supportAgentName ?? ""}
+                onChange={(event) => setForm({ ...form, supportAgentName: event.target.value })}
+                placeholder="سيبه فاضي لأسماء عشوائية"
+                maxLength={30}
+                disabled={loading}
+              />
+              <FieldError>{errors.supportAgentName}</FieldError>
+            </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor="supportWelcome">رسالة الترحيب في الدعم</Label>
+              <Input
+                id="supportWelcome"
+                value={form.supportWelcome ?? ""}
+                onChange={(event) => setForm({ ...form, supportWelcome: event.target.value })}
+                placeholder="سيبه فاضي للترحيب الافتراضي"
+                maxLength={300}
+                disabled={loading}
+              />
+              <FieldError>{errors.supportWelcome}</FieldError>
             </div>
             <label className="flex items-start gap-2 rounded-xl bg-sand-50 p-3 sm:col-span-2">
               <input

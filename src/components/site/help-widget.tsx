@@ -392,6 +392,16 @@ export function HelpWidget() {
   const [pendingPhone, setPendingPhone] = useState("");
   // Support name shown in the header from the moment of handoff, before the first staff reply.
   const [handoffName, setHandoffName] = useState<string | null>(null);
+  // Admin-set support name and welcome line (empty = rotating names and the built-in greeting).
+  const brandRef = useRef<{ name: string; welcome: string }>({ name: "", welcome: "" });
+  useEffect(() => {
+    fetch("/api/help/config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c: { name?: unknown; welcome?: unknown } | null) => {
+        if (c) brandRef.current = { name: typeof c.name === "string" ? c.name : "", welcome: typeof c.welcome === "string" ? c.welcome : "" };
+      })
+      .catch(() => {});
+  }, []);
   const [waLink, setWaLink] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   // the visitor's name is not kept on the device once a chat has ended (any path): the next chat asks again
@@ -881,7 +891,7 @@ export function HelpWidget() {
         if (pending.length > 0) {
           void createTicket(name, phone, pending[pending.length - 1]);
         } else {
-          welcomeWithOptions(`تمام يا ${name.split(/\s+/)[0].slice(0, 30)}! ${GREETING}`, INTAKE_TYPING_MS);
+          welcomeWithOptions(`تمام يا ${name.split(/\s+/)[0].slice(0, 30)}! ${brandRef.current.welcome || GREETING}`, INTAKE_TYPING_MS);
         }
         return;
       }
@@ -954,7 +964,7 @@ export function HelpWidget() {
       setTicket(t);
       setServer(null);
       setClosed(false);
-      const supportName = supportNameFor(t.id);
+      const supportName = brandRef.current.name || supportNameFor(t.id);
       setLocal((l) => [...l.map((m) => (m.pending ? { ...m, pending: false } : m)), sysMsg(`تم تحويل لـ ${supportName} من الدعم`)]);
       setHandoffName(supportName);
       writeSupportName(t.id, supportName);
@@ -1086,7 +1096,7 @@ export function HelpWidget() {
         if (pending.length > 0) {
           await createTicket(name, phone, pending[pending.length - 1]);
         } else {
-          welcomeWithOptions(`تمام يا ${name}! ${GREETING}`);
+          welcomeWithOptions(`تمام يا ${name}! ${brandRef.current.welcome || GREETING}`);
         }
         return;
       }
