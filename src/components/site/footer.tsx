@@ -31,13 +31,17 @@ export function SiteFooter() {
               className="inline-block h-auto w-full max-w-[140px] border-0"
             />
           </a>
-          <a
-            href="https://fazier.com"
-            target="_blank"
-            rel="noopener"
-            className="ms-3 inline-flex min-h-11 items-center text-[12px] text-ink-mute hover:text-ink"
-          >
-            Launched on Fazier
+          <a href="https://fazier.com" target="_blank" rel="noopener" className="mt-3 block w-fit opacity-80 hover:opacity-100">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="https://fazier.com/api/v1/public/badges/launch_badges.svg?badge_type=launched&theme=neutral"
+              alt="Launched on Fazier"
+              width={130}
+              height={40}
+              loading="lazy"
+              decoding="async"
+              className="h-auto w-[130px]"
+            />
           </a>
         </div>
         <div className="text-[13px]">
