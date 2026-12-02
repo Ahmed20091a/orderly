@@ -3,7 +3,7 @@
 import { cleanBrand } from "@/lib/brand-text";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Bot, Check, MessageCircle, Plus, Send, X } from "lucide-react";
+import { ArrowRight, Bot, Check, MessageCircle, Send, X } from "lucide-react";
 import { useApi } from "@/lib/api";
 import { IS_DEMO } from "@/lib/config";
 import { supportWhatsappLink } from "@/lib/support-link";
@@ -200,7 +200,6 @@ const INTAKE_KEY = "orderly.help.intake";
 const TYPING_MS = 1000;
 // Intake steps reply a little slower so the two-step form feels like a person reading it.
 const INTAKE_TYPING_MS = 2000;
-const NEW_CHAT_LOCKED_NOTE = "لازم تنهي المحادثة الحالية الأول عشان تبدأ محادثة جديدة.";
 const DEFAULT_TOPIC: HelpTopic = "حاجة تانية";
 
 const GREETING = "أهلاً بيك في دعم Orderly 👋 اختار موضوع من دول ورد عليك فورًا، أو اكتب سؤالك وأنا هجاوبك على طول.";
@@ -491,8 +490,9 @@ export function HelpWidget() {
 
   // Owner spec (2 Dec 2026): a page change or a click outside the panel only hides the panel (the
   // launcher shows again). The conversation stays saved; opening the launcher shows the same chat.
-  // Only End then X deletes it (startNew). The pre-v10.1.25 open flag is cleared, never restored.
+  // The X (or a tap outside) now wipes it, see clearAllLocal. The pre-v10.1.25 open flag is cleared, never restored.
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const clearAllRef = useRef<() => void>(() => {});
   useEffect(() => {
     try {
       window.sessionStorage.removeItem(OPEN_KEY);
@@ -512,7 +512,7 @@ export function HelpWidget() {
     if (!open) return;
     const onDown = (e: Event) => {
       const el = panelRef.current;
-      if (el && e.target instanceof Node && !el.contains(e.target)) setOpen(false);
+      if (el && e.target instanceof Node && !el.contains(e.target)) clearAllRef.current();
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
@@ -869,6 +869,57 @@ export function HelpWidget() {
     requestAnimationFrame(() => composerRef.current?.focus());
   }
 
+  // Owner spec (2 Dec 2026, 16:34): the X, or a tap outside the panel, wipes every conversation from
+  // this screen and device, as if closed for good. Nothing is sent to the server and no ticket is
+  // closed or deleted: staff still see it. The next open starts a fresh empty chat.
+  function clearAllLocal() {
+    const st = store();
+    if (st) {
+      st.removeItem(LIST_KEY);
+      st.removeItem(ACTIVE_KEY);
+      st.removeItem(INTAKE_KEY);
+      st.removeItem("orderly.help.id.v1");
+      st.removeItem(SUPPORT_NAME_KEY);
+      const doomed: string[] = [];
+      for (let i = 0; i < st.length; i++) {
+        const k = st.key(i);
+        if (k && k.startsWith("orderly.help.chat.")) doomed.push(k);
+      }
+      doomed.forEach((k) => st.removeItem(k));
+    }
+    try {
+      chatStore()?.removeItem(CHAT_NEW_KEY);
+      chatStore()?.removeItem(INTAKE_KEY);
+      const cs = chatStore();
+      if (cs) {
+        const gone: string[] = [];
+        for (let i = 0; i < cs.length; i++) {
+          const k = cs.key(i);
+          if (k && k.startsWith("orderly.help.chat.")) gone.push(k);
+        }
+        gone.forEach((k) => cs.removeItem(k));
+      }
+    } catch {
+      /* storage blocked */
+    }
+    setTicketList([]);
+    setListThreads({});
+    setTicket(null);
+    setLocal([]);
+    setServer(null);
+    setDraft("");
+    setAwaiting(null);
+    setIntake(false);
+    setIntakeDraft("");
+    setPendingName("");
+    setPendingPhone("");
+    setHandoffName(null);
+    setClosed(false);
+    setView("chat");
+    setOpen(false);
+  }
+  clearAllRef.current = clearAllLocal;
+
   function openPanel() {
     unlockSound();
     const t = readActive();
@@ -922,16 +973,6 @@ export function HelpWidget() {
     const map: Record<string, ServerThread> = {};
     for (const e of entries) if (e) map[e[0]] = e[1];
     setListThreads(map);
-  }
-
-  function startNew() {
-    // A new conversation opens exactly like the first time: no leftover draft state.
-    try {
-      chatStore()?.removeItem(CHAT_NEW_KEY);
-    } catch {
-      /* non-critical */
-    }
-    activate(null);
   }
 
   // Dedicated intake steps: one input + its own confirm button per step (name, then registered
@@ -1309,15 +1350,7 @@ export function HelpWidget() {
               )}
               <button
                 type="button"
-                onClick={() => {
-                  // After an ended conversation, X resets to a fresh empty chat
-                  // (owner ask, 2 Dec 2026); during an open one it just closes the panel.
-                  if (view === "chat" && closed) {
-                    startNew();
-                  } else {
-                    setOpen(false);
-                  }
-                }}
+                onClick={clearAllLocal}
                 aria-label="إغلاق"
                 className="rounded-lg p-1 text-ink-mute transition hover:bg-slate-100 hover:text-ink"
               >
@@ -1391,23 +1424,6 @@ export function HelpWidget() {
                       );
                     })
                 )}
-                {/* New conversation, like WhatsApp's green plus. Locked while a conversation is
-                    still open: the visitor ends it first, then starts a new one. */}
-                {ticket && !closed && (
-                  <span className="absolute bottom-[4.75rem] left-4 max-w-[230px] rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] font-bold leading-4 text-ink-mute shadow">
-                    {NEW_CHAT_LOCKED_NOTE}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={startNew}
-                  disabled={Boolean(ticket && !closed)}
-                  aria-label="محادثة جديدة"
-                  title="محادثة جديدة"
-                  className="absolute bottom-4 left-4 grid h-12 w-12 place-items-center rounded-full bg-[#157f3c] text-white shadow-lift transition hover:scale-[1.05] hover:bg-[#0f6a31] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
-                >
-                  <Plus className="h-6 w-6" />
-                </button>
                 {waLink && (
                   <a
                     href={waLink}
@@ -1538,17 +1554,7 @@ export function HelpWidget() {
                 {/* A closed conversation is over for good: no composer, just the way into a
                     fresh conversation. During intake the bottom bar disappears too - the
                     question's field lives inside the thread itself, not in the composer. */}
-                {closed ? (
-                  <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                    <button
-                      type="button"
-                      onClick={startNew}
-                      className="h-11 w-full rounded-xl bg-brand-600 text-sm font-bold text-white transition hover:bg-brand-700"
-                    >
-                      ابدأ محادثة جديدة
-                    </button>
-                  </div>
-                ) : awaiting === "name" || awaiting === "phone" ? null : (
+                {closed ? null : awaiting === "name" || awaiting === "phone" ? null : (
                 <div className="border-t border-slate-100 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                   <div className="flex items-end gap-2">
                     <textarea
