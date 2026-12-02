@@ -195,6 +195,8 @@ const chatKey = (ticketId: string | null) => (ticketId ? `orderly.help.chat.${ti
 const POLL_MS = 15_000;
 const POLL_IDLE_MS = 60_000;
 const IDLE_CLOSE_MS = 60_000;
+const OPEN_KEY = "orderly.help.open";
+const INTAKE_KEY = "orderly.help.intake";
 const TYPING_MS = 1000;
 // Intake steps reply a little slower so the two-step form feels like a person reading it.
 const INTAKE_TYPING_MS = 2000;
@@ -454,6 +456,7 @@ export function HelpWidget() {
         if (k && k.startsWith("orderly.help.chat.")) doomed.push(k);
       }
       doomed.forEach((k) => st.removeItem(k));
+      st.removeItem(INTAKE_KEY);
       setTicketList([]);
       setTicket(null);
       setLocal([]);
@@ -464,6 +467,30 @@ export function HelpWidget() {
       alive = false;
     };
   }, [api]);
+
+  // Keep the panel open across page loads (signup, login, any full navigation): the open flag lives
+  // in sessionStorage next to the chat text, so it is gone when the tab closes. A client-side route
+  // change never remounts this component (it sits in the root layout).
+  const openPanelRef = useRef<(() => void) | null>(null);
+  openPanelRef.current = openPanel;
+  const openRestored = useRef(false);
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem(OPEN_KEY) === "1") openPanelRef.current?.();
+    } catch {
+      /* storage blocked: stay closed */
+    }
+    openRestored.current = true;
+  }, []);
+  useEffect(() => {
+    if (!openRestored.current) return;
+    try {
+      if (open) window.sessionStorage.setItem(OPEN_KEY, "1");
+      else window.sessionStorage.removeItem(OPEN_KEY);
+    } catch {
+      /* non-critical */
+    }
+  }, [open]);
 
   useEffect(() => {
     // Migrate the single-ticket storage into the conversations list.
@@ -523,6 +550,20 @@ export function HelpWidget() {
       active = false;
     };
   }, [api]);
+
+  // The intake step (name box, phone box) is part of the saved conversation: a full page load
+  // (signup, login) must put the visitor back on the same step, not at the first question.
+  useEffect(() => {
+    if (!openRestored.current || ticket) return;
+    try {
+      const store = chatStore();
+      if (!store) return;
+      if (awaiting) store.setItem(INTAKE_KEY, JSON.stringify({ awaiting, intake, name: pendingName, phone: pendingPhone }));
+      else store.removeItem(INTAKE_KEY);
+    } catch {
+      /* non-critical */
+    }
+  }, [awaiting, intake, pendingName, pendingPhone, ticket]);
 
   // Persist the local (bot + setup) segment of the active conversation so it survives reloads.
   useEffect(() => {
@@ -815,6 +856,18 @@ export function HelpWidget() {
     let chat = readLocalChat(t?.id ?? null);
     if (chat.length === 0 && !t) {
       chat = startFresh();
+    } else if (!t) {
+      try {
+        const saved = JSON.parse(chatStore()?.getItem(INTAKE_KEY) ?? "null") as { awaiting?: unknown; intake?: unknown; name?: unknown; phone?: unknown } | null;
+        if (saved && (saved.awaiting === "name" || saved.awaiting === "phone")) {
+          setAwaiting(saved.awaiting);
+          setIntake(saved.intake === true);
+          if (typeof saved.name === "string") setPendingName(saved.name.slice(0, 60));
+          if (typeof saved.phone === "string") setPendingPhone(saved.phone.slice(0, 30));
+        }
+      } catch {
+        /* unreadable: the visitor can still use the chat options */
+      }
     }
     if (t?.name) setPendingName(t.name);
     if (t?.phone) setPendingPhone(t.phone);

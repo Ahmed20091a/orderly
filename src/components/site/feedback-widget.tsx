@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Lightbulb, Send, Star, X } from "lucide-react";
 import { IS_DEMO } from "@/lib/config";
 import { rateFeedbackAction, submitFeedbackAction } from "@/app/actions/feedback";
@@ -20,6 +21,7 @@ type Stage = "form" | "sending" | "rate" | "done";
 
 /** صندوق الآراء: one short message per visitor, separate from support tickets. */
 export function FeedbackWidget() {
+  const pathname = usePathname() ?? "";
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<Stage>("form");
   const [typed, setTyped] = useState(false);
@@ -95,6 +97,9 @@ export function FeedbackWidget() {
     timers.current.push(setTimeout(() => setStage("done"), 700));
     timers.current.push(setTimeout(() => close(), 3000));
   }
+
+  // Owner ask (2 Dec 2026): no feedback box inside the admin area.
+  if (pathname.startsWith("/admin")) return null;
 
   return (
     <>
