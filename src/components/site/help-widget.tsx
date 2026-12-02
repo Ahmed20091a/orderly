@@ -918,7 +918,7 @@ export function HelpWidget() {
         body: JSON.stringify({ claim: ticket.claim, close: true }),
       });
       if (res.ok) {
-        setLocal((l) => [...l, sysMsg("تم إنهاء المحادثة. لو احتجتنا تاني، ابدأ محادثة جديدة.")]);
+        // the server appends the closing line itself; we just reflect the state
         setClosed(true);
         await loadThread(ticket, true);
       } else {
@@ -943,7 +943,7 @@ export function HelpWidget() {
         body: JSON.stringify({ claim: ticket.claim, close: true }),
       });
       if (res.ok) {
-        setLocal((l) => [...l, sysMsg("تم إنهاء المحادثة. لو احتجتنا تاني، ابدأ محادثة جديدة.")]);
+        // the server appends the closing line itself; we just reflect the state
         setClosed(true);
         await loadThread(ticket, true);
       } else {
