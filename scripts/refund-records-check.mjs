@@ -109,5 +109,6 @@ await actAs(c, M);
   await c2.end();
 }
 
+await c.end();
 await stopServer(info);
 suite.finish();
