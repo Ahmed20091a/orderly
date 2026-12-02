@@ -20,7 +20,7 @@
 -- their meaning, so an older app build keeps working against this schema.
 
 create or replace function public.assert_admin_aal2()
-returns void language plpgsql stable security definer set search_path = public as $$
+returns void language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
   v_sid text := coalesce(auth.jwt() ->> 'session_id', '');
   v_aal text := coalesce(auth.jwt() ->> 'aal', 'aal1');
