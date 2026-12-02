@@ -73,7 +73,8 @@ jobs:
           sha256sum -c demo.dump.sha256
           R="-h localhost -U postgres"
           psql $R -q -d postgres -c "create database restoredb"
-          pg_restore $R --no-owner -d restoredb demo.dump
+          pg_restore $R --no-owner -d restoredb demo.dump 2> restore.log || true
+          grep 'error:' restore.log | grep -v 'schema "public" already exists' && { echo 'unexpected restore errors'; exit 1; } || true
           psql $R -At -d restoredb -c "select 'orders', count(*), md5(string_agg(note, ',' order by id)) from public.orders_demo union all select 'refunds', count(*), md5(string_agg(amount::text, ',' order by id)) from public.refunds_demo" > restored-checks.txt
           cat restored-checks.txt
           diff src-checks.txt restored-checks.txt
