@@ -490,9 +490,11 @@ export function HelpWidget() {
 
   // Owner spec (2 Dec 2026): a page change or a click outside the panel only hides the panel (the
   // launcher shows again). The conversation stays saved; opening the launcher shows the same chat.
-  // The X (or a tap outside) now wipes it, see clearAllLocal. The pre-v10.1.25 open flag is cleared, never restored.
+  // After End, the X (or a tap outside) wipes it, see clearAllLocal. The pre-v10.1.25 open flag is cleared, never restored.
   const panelRef = useRef<HTMLDivElement | null>(null);
   const clearAllRef = useRef<() => void>(() => {});
+  const closedRef = useRef(false);
+  closedRef.current = closed;
   useEffect(() => {
     try {
       window.sessionStorage.removeItem(OPEN_KEY);
@@ -512,7 +514,10 @@ export function HelpWidget() {
     if (!open) return;
     const onDown = (e: Event) => {
       const el = panelRef.current;
-      if (el && e.target instanceof Node && !el.contains(e.target)) clearAllRef.current();
+      if (el && e.target instanceof Node && !el.contains(e.target)) {
+        if (closedRef.current) clearAllRef.current();
+        else setOpen(false);
+      }
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
@@ -869,8 +874,9 @@ export function HelpWidget() {
     requestAnimationFrame(() => composerRef.current?.focus());
   }
 
-  // Owner spec (2 Dec 2026, 16:34): the X, or a tap outside the panel, wipes every conversation from
-  // this screen and device, as if closed for good. Nothing is sent to the server and no ticket is
+  // Owner spec (2 Dec 2026, 16:41): once the visitor pressed End, the X or a tap outside the panel wipes
+  // every conversation from this screen and device, as if closed for good. Without End, X and an
+  // outside tap only hide the panel and the chat stays. Nothing is sent to the server and no ticket is
   // closed or deleted: staff still see it. The next open starts a fresh empty chat.
   function clearAllLocal() {
     const st = store();
@@ -1350,7 +1356,7 @@ export function HelpWidget() {
               )}
               <button
                 type="button"
-                onClick={clearAllLocal}
+                onClick={() => (closed ? clearAllLocal() : setOpen(false))}
                 aria-label="إغلاق"
                 className="rounded-lg p-1 text-ink-mute transition hover:bg-slate-100 hover:text-ink"
               >

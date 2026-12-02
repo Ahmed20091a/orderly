@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 const src = readFileSync("src/components/site/help-widget.tsx", "utf8");
 
 describe("help widget dismiss (owner spec 2 Dec 2026)", () => {
-  it("X and outside tap wipe the local conversations", () => {
-    expect(src).toContain("onClick={clearAllLocal}");
-    expect(src).toContain("clearAllRef.current()");
+  it("after End, X and outside tap wipe the local conversations", () => {
+    expect(src).toContain("closed ? clearAllLocal() : setOpen(false)");
+    expect(src).toContain("if (closedRef.current) clearAllRef.current();");
     expect(src).toContain('removeItem(ACTIVE_KEY)');
     expect(src).toContain('removeItem(LIST_KEY)');
   });
