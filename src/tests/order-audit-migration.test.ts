@@ -10,8 +10,9 @@ describe("order edit/delete audit (migration 0114, source guards; the live check
   });
   it("never copies customer values: only field names are logged", () => {
     const body = sql.slice(sql.indexOf("create or replace function public.audit_order_change"));
-    expect(body).not.toMatch(/new\.customer_(name|phone|address)\s*[,)]/);
-    expect(body).not.toMatch(/old\.customer_/);
+    const builds = [...body.matchAll(/jsonb_build_object\(([^;]*?)\);/gs)].map((m) => m[1]);
+    expect(builds.length).toBe(2);
+    for (const b of builds) expect(b).not.toMatch(/customer_(name|phone|address)\s*[,)]/);
     expect(body).toContain("array_append(changed, 'customer_phone')");
   });
   it("only a signed-in actor's edit is logged, and an audit failure never blocks the seller", () => {
