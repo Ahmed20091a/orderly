@@ -145,6 +145,54 @@ await actAs(c, M);
   await actAs(c, M);
 }
 
+// 8. one refund cycle, frozen total, privileged writers on refunded orders
+{
+  const id = await mk(IDS.A, "paid", 120);
+  await o.query("update public.orders set payment_status='refunded' where id=$1", [id]);
+  await o.query("select public.seller_mark_refund_state($1,'completed',null)", [id]).catch(() => {});
+  await actAs(c, M);
+  await c.query("select public.seller_mark_refund_state($1,'completed',null)", [id]);
+  await actAs(c, { role: "owner" });
+  // privileged writer leaving refunded is refused (no second cycle possible)
+  let e = await expectError(o, "update public.orders set payment_status='paid' where id=$1", [id]);
+  suite.check("privileged writer cannot move a refunded order back (refund_cycle_final)", (e ?? "").includes("refund_cycle_final") || (e ?? "").includes("order_final") || (e ?? "").includes("invalid_payment_transition"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+  // trigger-level proof, bypassing the 0076 state machine: disable user triggers except ours is not possible,
+  // so assert directly on the function through a session that skips the earlier guards
+  await o.query("set session_replication_role = replica");
+  await o.query("update public.orders set payment_status='paid' where id=$1", [id]);
+  await o.query("set session_replication_role = origin");
+  e = await expectError(o, "update public.orders set payment_status='refunded' where id=$1", [id]);
+  const r = (await refunds(id)).rows[0];
+  suite.check("second paid->refunded cycle rejected, final record untouched", (e ?? "").includes("refund_cycle_final") && r.state === "completed", `${e} ${JSON.stringify(r)}`);
+  // privileged writer re-labelling an already refunded order to refunded is a no-op, record unchanged
+  const id2 = await mk(IDS.A, "paid", 60);
+  await o.query("update public.orders set payment_status='refunded' where id=$1", [id2]);
+  await o.query("update public.orders set payment_status='refunded', notes='x' where id=$1", [id2]);
+  suite.check("privileged update of an already refunded order keeps exactly one record", (await refunds(id2)).rows.length === 1, "");
+
+  // total frozen once a record exists
+  e = await expectError(o, "update public.orders set total = 10 where id=$1", [id2]);
+  suite.check("order total cannot change after a refund record exists (order_total_locked_by_refund)", (e ?? "").includes("order_total_locked_by_refund") || (e ?? "").includes("order_final"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+
+  // refunded with zero total, privileged writer
+  const zid = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, customer_address, notes, payment_status, review_status, source) values ($1,'عميل','01011111111','عنوان','ملاحظة','partial','accepted','manual') returning id", [IDS.A])).rows[0].id;
+  e = await expectError(o, "update public.orders set payment_status='refunded' where id=$1", [zid]);
+  suite.check("partial order with zero total: owner writer refunded transition rejected", (e ?? "").includes("refund_amount_invalid"), e ?? "NOT REJECTED: the forbidden attempt succeeded");
+
+  // concurrency: total reduction racing a refund insert; the loser must fail, never leave amount > total
+  const id3 = await mk(IDS.A, "paid", 200);
+  const c1 = await connect(db.url), c2 = await connect(db.url);
+  await c1.query("begin");
+  await c1.query("update public.orders set total = 100 where id=$1", [id3]).catch(() => {});
+  const pIns = c2.query("insert into public.order_refunds (order_id, amount, method, state) values ($1, 150, 'partial', 'pending')", [id3]).then(() => null, (x) => x.message);
+  await new Promise((r2) => setTimeout(r2, 300));
+  await c1.query("commit");
+  const insErr = await pIns;
+  const fin = (await o.query("select o.total, (select amount from public.order_refunds r where r.order_id=o.id) a from public.orders o where o.id=$1", [id3])).rows[0];
+  suite.check("racing total reduction and refund insert never leaves amount above total", fin.a === null || Number(fin.a) <= Number(fin.total), JSON.stringify({ fin, insErr }));
+  await c1.end(); await c2.end();
+}
+
 // 6. concurrency: two clients refund the same order at once -> exactly one record
 {
   const id = await mk(IDS.A, "paid", 60);

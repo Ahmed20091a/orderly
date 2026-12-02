@@ -12,7 +12,15 @@
 create or replace function public.orders_refund_record() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
+  -- one refund cycle per order: once a record exists, the order can neither leave 'refunded'
+  -- nor enter it a second time (that would keep a stale final record and create no new one)
+  if old.payment_status = 'refunded' and new.payment_status is distinct from 'refunded' then
+    raise exception 'refund_cycle_final';
+  end if;
   if new.payment_status = 'refunded' and old.payment_status is distinct from 'refunded' then
+    if exists (select 1 from public.order_refunds r where r.order_id = old.id) then
+      raise exception 'refund_cycle_final';
+    end if;
     if coalesce(new.total, 0) <= 0 then
       raise exception 'refund_amount_invalid';
     end if;
@@ -29,7 +37,8 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   t numeric;
 begin
-  select o.total into t from public.orders o where o.id = new.order_id;
+  -- FOR SHARE: a concurrent total change on the same order waits for this insert to commit
+  select o.total into t from public.orders o where o.id = new.order_id for share;
   if t is null then raise exception 'refund_not_found'; end if;
   if new.amount > t then raise exception 'refund_exceeds_total'; end if;
   if tg_op = 'UPDATE' and (new.order_id is distinct from old.order_id
@@ -45,6 +54,21 @@ drop trigger if exists order_refunds_guard on public.order_refunds;
 create trigger order_refunds_guard
   before insert or update on public.order_refunds
   for each row execute function public.order_refunds_guard();
+
+-- 4. The order total is frozen once a refund record exists (a lower total could otherwise drop below the refunded amount).
+create or replace function public.orders_total_refund_lock() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.total is distinct from old.total and exists (select 1 from public.order_refunds r where r.order_id = old.id) then
+    raise exception 'order_total_locked_by_refund';
+  end if;
+  return new;
+end $$;
+revoke all on function public.orders_total_refund_lock() from public, anon, authenticated;
+drop trigger if exists orders_total_refund_lock on public.orders;
+create trigger orders_total_refund_lock
+  before update of total on public.orders
+  for each row execute function public.orders_total_refund_lock();
 
 create or replace function public.seller_mark_refund_state(p_order uuid, p_state text, p_reason text default null)
 returns jsonb
