@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
     }
     setSent(true);
     setWait(WAIT_SECONDS);
-    setMessage("لو البريد مسجل عندنا، هيوصلك كود من 6 أرقام. الكود صالح 10 دقايق.");
+    setMessage("لو البريد مسجل عندنا، هيوصلك كود من 6 أرقام. الكود صالح 10 دقايق. لو مش لاقيه راجع الـ Spam.");
   }
 
   async function save(event: React.FormEvent) {

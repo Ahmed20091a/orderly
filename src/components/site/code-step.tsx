@@ -42,7 +42,7 @@ export function CodeStep({
       wait.fromError(result.error);
       return;
     }
-    setInfo("بعتنا كود جديد على بريدك.");
+    setInfo("بعتنا كود جديد على بريدك. لو مش لاقيه راجع الـ Spam.");
     wait.start(RESEND_WAIT);
   }
 
