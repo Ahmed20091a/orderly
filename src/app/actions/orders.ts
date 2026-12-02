@@ -23,6 +23,8 @@ function translateDbError(message: string) {
     return "الطلب ده محسوب في طلبات الشهر، الغيه بدل ما تحذفه";
   if (message.includes("order_final"))
     return "الطلبات المدفوعة أو المستردة مش بتتحذف، دي سجلات مالية. لو محتاج تشيله من قدامك، الغيه بدل ما تحذفه";
+  if (message.includes("invalid_payment_transition"))
+    return "الطلب المدفوع مش بيرجع لغير مدفوع. لو الفلوس اترجعت للعميل اختار مستردة";
   if (message.includes("order_pending_review"))
     return "راجع الطلب الأول (قبول أو رفض) قبل تعديل أصنافه";
   if (message.includes("order_not_found")) return "الطلب غير موجود";

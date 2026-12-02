@@ -427,15 +427,28 @@ export default function AdminHelpPage() {
                     size="sm"
                     loading={busy}
                     onClick={async () => {
+                      if (selected.status === "closed") {
+                        setBusy(true);
+                        const r = await api.adminSetHelpTicketStatus(selected.id, "answered");
+                        setBusy(false);
+                        if (!r.ok) {
+                          toast.push(r.error, "error");
+                          return;
+                        }
+                        toast.push("المحادثة اتجددت", "success");
+                        await load(true);
+                        return;
+                      }
+                      if (!window.confirm("قفل المحادثة هيحذفها نهائيًا فورًا، زي ما العميل بيقفلها. متأكد؟")) return;
                       setBusy(true);
-                      const next = selected.status === "closed" ? "answered" : "closed";
-                      const r = await api.adminSetHelpTicketStatus(selected.id, next);
+                      const r = await api.adminDeleteHelpTicket(selected.id);
                       setBusy(false);
                       if (!r.ok) {
                         toast.push(r.error, "error");
                         return;
                       }
-                      toast.push(next === "closed" ? "المحادثة اتقفلت" : "المحادثة اتجددت", "success");
+                      toast.push("المحادثة اتقفلت واتمسحت نهائيًا", "success");
+                      setSelectedId(null);
                       await load(true);
                     }}
                   >

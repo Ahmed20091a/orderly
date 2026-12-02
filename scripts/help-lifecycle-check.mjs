@@ -2,7 +2,7 @@
  * (claim-proved, any status), and the daily sweep auto-ends after a quiet window and
  * permanently deletes every ended conversation in the same run, audited, nothing left.
  */
-import { startServer, stopServer, freshDb, connect, actAs, expectError, createSuite } from "./lib/pg-harness.mjs";
+import { startServer, stopServer, freshDb, connect, actAs, expectError, createSuite, IDS } from "./lib/pg-harness.mjs";
 import { seed } from "./lib/seed.mjs";
 
 const suite = createSuite("help-lifecycle");
@@ -38,6 +38,25 @@ suite.check("the ended ticket and its messages are gone", (await thread(tk)) ===
 await actAs(c, { role: "authenticated", sub: "11111111-1111-4111-8111-111111111111", aal: "aal2", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaa5" });
 e = await expectError(c, "select public.help_visitor_delete($1, $2)", [tk, CLAIM]);
 suite.check("signed-in users cannot call the visitor delete", /permission denied/.test(e ?? ""), e ?? "allowed");
+
+// ---- the admin's end: the closing word is kept in the audit record, the conversation is gone at once
+const S_ADMIN = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaab";
+tk = await openTicket("كريم");
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
+const adminAuditBefore = Number((await o.query("select count(*) n from public.audit_log")).rows[0].n);
+e = await expectError(c, "select public.help_admin_end($1, 'اتفضّل، قفلنا المحادثة')", [tk]);
+suite.check("the admin's end succeeds", e === null, e ?? "");
+suite.check("the ended conversation is permanently deleted at once", (await thread(tk)) === undefined);
+const adminAudits = (await o.query("select action, actor_id, target_type, target_id, details from public.audit_log where id > $1", [adminAuditBefore])).rows;
+suite.check(
+  "the admin end is audited with the closing word and no thread left",
+  adminAudits.length === 1 && adminAudits[0].action === "help_ticket.deleted" && adminAudits[0].target_id === tk
+    && typeof adminAudits[0].details.name === "string" && typeof adminAudits[0].details.messages === "number"
+    && adminAudits[0].details.final === "اتفضّل، قفلنا المحادثة",
+  JSON.stringify(adminAudits),
+);
+e = await expectError(c, "select public.help_admin_end($1, 'تاني')", [tk]);
+suite.check("ending an already-deleted ticket fails as not_found", (e ?? "").includes("not_found"), e ?? "allowed");
 
 // ---- the sweep: auto-end after 24 quiet hours on an answered conversation, then gone
 tk = await openTicket("مريم");
