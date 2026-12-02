@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { GoogleButton } from "@/components/site/google-button";
 import { FieldError, Input, Label, PasswordInput } from "@/components/ui/field";
 import { useApi } from "@/lib/api";
-import { safeNext } from "@/lib/safe-next";
+import { safeDashboardNext, safeNext } from "@/lib/safe-next";
 import { CodeStep } from "@/components/site/code-step";
 import { ResetNotice } from "@/components/site/reset-notice";
 import { IS_DEMO } from "@/lib/config";
@@ -26,7 +26,7 @@ export default function LoginPage() {
   function landing(s: { isAdmin?: boolean; isCustomer?: boolean }) {
     // admins never reach this: the server refuses admin sign-ins on the public pages
     if (s.isCustomer) return safeNext(window.location.search) ?? "/account/orders";
-    return "/dashboard";
+    return safeDashboardNext(window.location.search) ?? "/dashboard";
   }
 
   async function onSubmit(event: React.FormEvent) {

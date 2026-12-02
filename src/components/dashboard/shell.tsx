@@ -24,6 +24,7 @@ import { Logo } from "@/components/site/navbar";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/api";
+import { loginWithReturn } from "@/lib/safe-next";
 import { APP_VERSION } from "@/lib/version";
 import { supportWhatsappLink } from "@/lib/support-link";
 import { IS_DEMO } from "@/lib/config";
@@ -89,13 +90,13 @@ export function DashboardShell({ children, initialSession }: { children: React.R
       if (!active) return;
       setSession(value);
       setChecked(true);
-      if (!value) router.replace("/login");
+      if (!value) router.replace(loginWithReturn(pathname));
       else if (value.isCustomer) router.replace("/account/orders");
     });
     return () => {
       active = false;
     };
-  }, [api, router, initialSession]);
+  }, [api, router, initialSession, pathname]);
 
   async function signOut() {
     await api.signOut();

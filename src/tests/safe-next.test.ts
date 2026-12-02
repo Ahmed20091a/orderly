@@ -13,3 +13,22 @@ describe("return path after customer login", () => {
     expect(safeNext("")).toBeNull();
   });
 });
+
+import { loginWithReturn, safeDashboardNext } from "@/lib/safe-next";
+
+describe("dashboard return path", () => {
+  it("keeps plain dashboard paths only", () => {
+    expect(safeDashboardNext("?next=/dashboard/orders")).toBe("/dashboard/orders");
+    expect(safeDashboardNext("?next=/dashboard/orders/abc-123")).toBe("/dashboard/orders/abc-123");
+  });
+  it("refuses anything that could leave the site", () => {
+    for (const v of ["https://evil.com", "//evil.com", "/\\evil.com", "/dashboard/../admin", "/dashboardx", "/dashboard?x=1", "/admin", "javascript:alert(1)", "/dashboard//evil.com", "/dashboard/a/b/c/d"]) {
+      expect(safeDashboardNext(`?next=${encodeURIComponent(v)}`)).toBeNull();
+    }
+  });
+  it("builds the sign-in address", () => {
+    expect(loginWithReturn("/dashboard/orders")).toBe("/login?next=%2Fdashboard%2Forders");
+    expect(loginWithReturn("/dashboard")).toBe("/login");
+    expect(loginWithReturn("/x")).toBe("/login");
+  });
+});
