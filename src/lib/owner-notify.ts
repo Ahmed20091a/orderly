@@ -58,7 +58,13 @@ export async function notifyOwnerHelpMessage(message: string): Promise<void> {
 type Digest = {
   new_sellers: number; new_customers: number; orders: number; orders_value: number;
   payments_paid: number; payment_problems: number; total_sellers: number; total_orders: number;
+  /** Emails counted in the last 24h for signup codes, reset codes and visitor notices (absent on an older DB). */
+  mail_counted?: number;
 };
+
+/** Brevo free plan: 300 sends per day. Warn from 80%. */
+export const MAIL_DAILY_CAP = 300;
+const mailWarn = (d: Digest) => (d.mail_counted ?? 0) >= MAIL_DAILY_CAP * 0.8;
 
 export function digestMail(d: Digest, totpEnrolled: boolean | null = null) {
   return noticeMail(
@@ -66,6 +72,9 @@ export function digestMail(d: Digest, totpEnrolled: boolean | null = null) {
     [
       ...(totpEnrolled === false
         ? [["المصادقة بخطوتين", "تطبيق المصادقة (TOTP) لسه مش مفعّل لحساب الإدارة — فعّله من لوحة الإدارة؛ مقترح إنه يبقى إلزامي ابتداءً من 16 ديسمبر 2026"] as [string, string]]
+        : []),
+      ...(mailWarn(d)
+        ? [["تنبيه حد الإيميل", `الإيميلات المحسوبة (أكواد التسجيل والاسترجاع وتنبيه الزوار) ${d.mail_counted} من حد Brevo اليومي ${MAIL_DAILY_CAP}. لو قرب يخلص، التسجيل والاسترجاع هيفشلوا. فكّر في ترقية Brevo أو تقليل الإرسال.`] as [string, string]]
         : []),
       ["تسجيلات تجار جديدة", String(d.new_sellers)],
       ["حسابات عملاء جديدة", String(d.new_customers)],
@@ -81,6 +90,7 @@ export function digestMail(d: Digest, totpEnrolled: boolean | null = null) {
 export function digestText(d: Digest): string {
   return [
     "ملخص Orderly لآخر 24 ساعة",
+    ...(mailWarn(d) ? [`تنبيه حد الإيميل: ${d.mail_counted} من ${MAIL_DAILY_CAP} (حد Brevo اليومي)`] : []),
     `تسجيلات تجار جديدة: ${d.new_sellers}`,
     `حسابات عملاء جديدة: ${d.new_customers}`,
     `طلبات جديدة: ${d.orders} (بقيمة ${d.orders_value} جنيه)`,
