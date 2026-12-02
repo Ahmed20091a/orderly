@@ -1,0 +1,19 @@
+name: opencode-guard
+on:
+  push:
+    branches: ["opencode/**"]
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: workflows and secret files stay untouched on opencode branches
+        run: |
+          base=$(git merge-base origin/main HEAD)
+          changed=$(git diff --name-only "$base" HEAD)
+          echo "$changed"
+          if echo "$changed" | grep -E '^\.github/workflows/|(^|/)\.env' ; then
+            echo "opencode branches must not change workflows or env files"; exit 1
+          fi
