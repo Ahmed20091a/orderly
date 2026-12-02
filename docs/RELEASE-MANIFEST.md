@@ -1,11 +1,12 @@
 # Orderly release manifest
 
-One table that maps each state to its commit, database changes, deployments and evidence. Updated 2026-12-02 21:20 EET.
+One table that maps each state to its commit, database changes, deployments and evidence. Updated 2026-12-02 22:40 EET.
 No secrets here.
 
 | State | Commit | Where it runs | Database changes | Rollback | Evidence |
 |---|---|---|---|---|---|
-| v10.1.38 (LIVE since 2026-12-02 21:01 EET) | ff604a3 on main | https://orderly-eg.vercel.app, deployment orderly-2tkeyet8s-ahmed-eid4.vercel.app (Vercel API: production, READY, created 2026-12-02 19:01:40 UTC). Mirror: https://orderly-mirror.ahmedahmed2009ar.workers.dev, Worker version 43e6b9ec-4b9d-4077-8a03-0a6ee96eb6d5 (same source, deployment only) | 0115 (search_path of audit_order_change, applied to staging and prod, compatible with old and new code) | `npx vercel alias set orderly-j2evu0519-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.37, 36fbaa3) | addenda A1-A6, CI exchange-checks green on ff604a3 (run 46949445977) |
+| v10.1.39 (LIVE since 2026-12-02 22:20 EET) | 756b957 and later docs-only commits | https://orderly-eg.vercel.app, deployment orderly-d1eczsx1h-ahmed-eid4.vercel.app. Mirror: Worker version b9e57de1-17f3-4843-ab4a-46a070df4898 | none new (up to 0115) | `npx vercel alias set orderly-2tkeyet8s-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.38, ff604a3) | addendum A7 |
+| v10.1.38 (previous live, 21:01 to 22:20 EET) | ff604a3 on main | https://orderly-eg.vercel.app, deployment orderly-2tkeyet8s-ahmed-eid4.vercel.app (Vercel API: production, READY, created 2026-12-02 19:01:40 UTC). Mirror: https://orderly-mirror.ahmedahmed2009ar.workers.dev, Worker version 43e6b9ec-4b9d-4077-8a03-0a6ee96eb6d5 (same source, deployment only) | 0115 (search_path of audit_order_change, applied to staging and prod, compatible with old and new code) | `npx vercel alias set orderly-j2evu0519-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.37, 36fbaa3) | addenda A1-A6, CI exchange-checks green on ff604a3 (run 46949445977) |
 | v10.1.37 (previous live, 19:59 to 21:01 EET) | 36fbaa3 on main (docs-only commits after it do not change the build) | https://orderly-eg.vercel.app, deployment orderly-j2evu0519-ahmed-eid4.vercel.app (Vercel API: production, READY, created 2026-12-02 17:58:51 UTC) | none new (still up to 0114) | `npx vercel alias set orderly-eycamn49k-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.36, 43ba88c) | addenda A1-A5 |
 | v10.1.36 (previous live, 19:50 to 19:59 EET) | 43ba88c | deployment orderly-eycamn49k-ahmed-eid4.vercel.app | up to 0114 | `npx vercel alias set orderly-pmpwd6ph4-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.35, 0e46df2) | addenda A1-A4 |
 | v10.1.35 (previous live) | 0e46df2 | deployment orderly-pmpwd6ph4-ahmed-eid4.vercel.app | up to 0113 | `npx vercel alias set orderly-2ui6q5l5e-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.34) | review pack v10.1.35 FULL |
@@ -57,3 +58,10 @@ The Vercel free limit is a rolling 24 hour window, not a fixed reset time. It al
 - Customer login line. Merchant return to the asked dashboard page (plain /dashboard paths only; tests cover attack strings; staging login test on phone and PC).
 - /admin: noindex header already served, TOTP on; path rename declined (obscurity, risk of lockout).
 - CI fix: migration 0115. Round-12 check 'every SECURITY DEFINER function pins search_path with pg_temp last' failed for audit_order_change since 0114.
+
+## v10.1.39 changes
+- /.well-known/security.txt (contact: the Orderly mailbox). The bot guard now lets that one path through.
+- Shopify connection screen says the import is experimental and buyer data needs read_customers.
+- Audit log and backup wording say best-effort and no guarantee of full restore.
+- Process: docs/OPENCODE-WORKFLOW.md and a guard workflow for opencode/** branches.
+- Incident note: while creating a throwaway test user on prod, the whole public.rate_limits table was cleared (662 rows). Only temporary counters, no user data.
