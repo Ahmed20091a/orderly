@@ -43,8 +43,20 @@ type ServerClient = Awaited<ReturnType<typeof supabaseServer>>;
 /** The caller's own admin state, read inside the database (admin_access RPC). */
 async function readAccess(supabase: ServerClient) {
   const { data } = await supabase.rpc("admin_access");
-  const state = (data ?? {}) as { admin?: boolean; aal?: string };
-  return { admin: state.admin === true, aal: state.aal ?? "aal1" };
+  const state = (data ?? {}) as {
+    admin?: boolean;
+    aal?: string;
+    jwt_aal?: string;
+    totp_enforced?: boolean;
+    totp_enrolled?: boolean;
+  };
+  return {
+    admin: state.admin === true,
+    aal: state.aal ?? "aal1",
+    jwtAal: state.jwt_aal ?? "aal1",
+    totpEnforced: state.totp_enforced === true,
+    totpEnrolled: state.totp_enrolled === true,
+  };
 }
 
 /** A customer account has a row in customers (RLS: only the caller's own row is visible). */
@@ -256,9 +268,28 @@ export async function isAdminAction(): Promise<AdminAccess> {
   if (!user) return { admin: false, mfa: "ok" };
   const access = await readAccess(supabase);
   if (!access.admin) return { admin: false, mfa: "ok" };
+  // TOTP is mandatory for admins (owner decision, 2 Dec 2026): while enforcement is on,
+  // only the token's own aal2 unlocks the panel — an unenrolled admin is sent to enrol,
+  // an enrolled one to verify. With the switch off (break-glass), the emailed code path
+  // is what admin_access.aal already reflects.
+  if (access.totpEnforced) {
+    if (access.jwtAal === "aal2") return { admin: true, mfa: "ok" };
+    return access.totpEnrolled ? { admin: true, mfa: "required" } : { admin: true, mfa: "enroll" };
+  }
   if (access.aal === "aal2") return { admin: true, mfa: "ok" };
-  // the emailed code is always available; an authenticator is an optional alternative
   return { admin: true, mfa: "required" };
+}
+
+/** The MFA policy that applies to the signed-in admin: is TOTP enforced, and did they enrol. */
+export async function adminMfaPolicyAction(): Promise<{ enforced: boolean; enrolled: boolean }> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { enforced: false, enrolled: false };
+  const access = await readAccess(supabase);
+  if (!access.admin) return { enforced: false, enrolled: false };
+  return { enforced: access.totpEnforced, enrolled: access.totpEnrolled };
 }
 
 /** True when the signed-in admin already enrolled a verified authenticator (TOTP) factor. */

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
-import { sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
+import { adminMfaPolicyAction, sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { IS_DEMO } from "@/lib/config";
 
@@ -27,6 +27,8 @@ export default function AdminMfaPage() {
   const [sent, setSent] = useState(false);
   const [info, setInfo] = useState("");
   const [resendIn, setResendIn] = useState(0);
+  // With mandatory TOTP, an enrolled admin cannot fall back to the emailed code here.
+  const [emailAllowed, setEmailAllowed] = useState(true);
 
   // Resend countdown: mirrors the server's ~1 minute too_soon window so the button
   // is only clickable when a new code can actually be issued.
@@ -84,6 +86,14 @@ export default function AdminMfaPage() {
         .auth.mfa.listFactors()
         .then(({ data }) => {
           if ((data?.totp ?? []).some((factor) => factor.status === "verified")) setMethod("app");
+        })
+        .catch(() => undefined);
+      void adminMfaPolicyAction()
+        .then((policy) => {
+          if (policy.enforced && policy.enrolled) {
+            setEmailAllowed(false);
+            setMethod("app");
+          }
         })
         .catch(() => undefined);
     }
@@ -287,9 +297,11 @@ export default function AdminMfaPage() {
             <Button type="submit" className="w-full" loading={loading}>
               تأكيد الدخول
             </Button>
-            <button type="button" className="block w-full text-center text-[11.5px] text-ink-mute hover:text-ink" onClick={() => { setMethod("email"); setError(""); setCode(""); }}>
-              الرجوع لكود البريد
-            </button>
+            {emailAllowed ? (
+              <button type="button" className="block w-full text-center text-[11.5px] text-ink-mute hover:text-ink" onClick={() => { setMethod("email"); setError(""); setCode(""); }}>
+                الرجوع لكود البريد
+              </button>
+            ) : null}
           </form>
         )}
       </div>

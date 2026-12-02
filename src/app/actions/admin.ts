@@ -44,13 +44,18 @@ async function requireAdmin(): Promise<{ error: string; code?: string } | AdminC
   if (!user) return { error: "يجب تسجيل الدخول" };
 
   const { data: access } = await supabase.rpc("admin_access");
-  const state = (access ?? {}) as { admin?: boolean; aal?: string };
+  const state = (access ?? {}) as { admin?: boolean; aal?: string; jwt_aal?: string; totp_enforced?: boolean; totp_enrolled?: boolean };
   if (!state.admin) return { error: "غير مصرح لك بالدخول للوحة الإدارة" };
 
-  if (state.aal !== "aal2") {
-    const { data: factors } = await supabase.auth.mfa.listFactors();
-    const verified = (factors?.totp ?? []).filter((factor) => factor.status === "verified");
-    if (verified.length === 0) {
+  // While TOTP enforcement is on, only the token\'s own aal2 counts — the emailed code is not enough.
+  const effectiveAal = state.totp_enforced ? state.jwt_aal ?? "aal1" : state.aal;
+  if (effectiveAal !== "aal2") {
+    let enrolled = state.totp_enrolled;
+    if (enrolled === undefined) {
+      const { data: factors } = await supabase.auth.mfa.listFactors();
+      enrolled = (factors?.totp ?? []).some((factor) => factor.status === "verified");
+    }
+    if (!enrolled) {
       return {
         error: "لازم تفعّل التحقق بخطوتين لحساب الإدارة قبل أي عملية إدارية",
         code: "mfa_enroll",
@@ -66,6 +71,8 @@ async function requireAdmin(): Promise<{ error: string; code?: string } | AdminC
 }
 
 function translateAdminError(message: string) {
+  if (message.includes("totp_enrollment_required"))
+    return "لازم تفعّل التحقق بخطوتين لحساب الإدارة قبل أي عملية إدارية";
   if (message.includes("mfa_required")) return "أكمل خطوة التحقق بخطوتين قبل أي عملية إدارية";
   if (message.includes("forbidden")) return "غير مصرح لك بالعملية دي";
   if (message.includes("not_authenticated")) return "يجب تسجيل الدخول";

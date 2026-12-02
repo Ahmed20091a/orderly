@@ -241,7 +241,7 @@ export function AdminShell({ children, initialSession, mfaReminder = false }: { 
 
           <main className="mx-auto w-full min-w-0 max-w-[1500px] overflow-x-clip px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{mfaReminder ? (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] font-semibold text-amber-900">
-            <span>تنبيه أمان: فعّل تطبيق المصادقة (TOTP) لحساب الإدارة — مقترح إنه يبقى إلزامي ابتداءً من 16 ديسمبر 2026، وبريد الكود هيفضل شغال لحد ما تفعّله.</span>
+            <span>تنبيه أمان: تطبيق المصادقة (TOTP) إلزامي لحسابات الإدارة — فعّله فورًا. من غيره مش هتقدر تنفّذ أي عملية إدارية.</span>
             <Link href="/admin/mfa?mode=enroll" className="rounded-lg bg-amber-600 px-3 py-1.5 text-white transition hover:bg-amber-700">التفعيل الآن</Link>
           </div>
         ) : null}

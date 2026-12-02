@@ -62,8 +62,9 @@ suite.check(
 const otherViolations = violations.filter((v) => v.kind !== "audit action written but not allowed");
 suite.check("no other invariant was ever broken on the way", otherViolations.length === 0, JSON.stringify(otherViolations.slice(0, 4)));
 
-// ---- flow 1: admin email-code sign-in through the real path
+// ---- flow 1: admin email-code sign-in through the real path (break-glass: switch off, restored after)
 await seed(o);
+await o.query("update public.admin_security set require_totp = false");
 const S_ADMIN = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaa9";
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
 const hash = "c".repeat(64);
@@ -78,6 +79,7 @@ e = await expectError(c, "select public.admin_get_settings()");
 suite.check("admin sign-in: an admin RPC works after the emailed code", e === null, e ?? "");
 const signinAudit = (await o.query("select action, target_type, details from public.audit_log where action = 'admin.signed_in'")).rows;
 suite.check("admin sign-in writes the admin.signed_in audit row", signinAudit.length === 1 && signinAudit[0].target_type === "admin" && signinAudit[0].details.method === "email_code", JSON.stringify(signinAudit));
+await o.query("update public.admin_security set require_totp = true");
 
 // ---- flow 2: help-ticket delete through the real path
 await actAs(c, { role: "service_role" });

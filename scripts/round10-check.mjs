@@ -8,6 +8,8 @@ await startServer();
 const db = await freshDb();
 const o = db.owner;
 await seed(o);
+// mandatory TOTP ships on; the emailed-code mechanism is exercised under break-glass
+await o.query("update public.admin_security set require_totp = false");
 const c = await connect(db.url);
 const S1 = "11111111-1111-4111-8111-111111111111";
 const S2 = "22222222-2222-4222-8222-222222222222";

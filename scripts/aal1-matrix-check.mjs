@@ -1,11 +1,13 @@
 /** AAL1 matrix: with the authenticator switch on, every admin surface refuses an aal1 session.
  *
- * The switch (admin_security.require_totp) only bites for an admin who has a verified authenticator, so this
- * suite enrols one, turns the switch on, and walks the whole admin surface read from the database itself:
+ * TOTP is mandatory for admins (owner decision, 2 Dec 2026), so the switch ships ON. This suite walks
+ * the whole admin surface read from the database itself:
  *   - the aal2-gated set must be exactly the set this suite exercises (a new admin RPC without the gate fails),
- *   - an aal1 session is refused with mfa_required even when its emailed code was verified,
+ *   - with the switch off (break-glass), an aal1 admin with a verified emailed code can use the surface,
+ *   - switch on + enrolled: an aal1 session is refused with mfa_required even when its emailed code was verified,
  *   - an aal2 session gets through, so the gate is what refused aal1,
- *   - a second admin with no authenticator keeps working (the switch cannot lock out an unenrolled admin).
+ *   - switch on + no authenticator: every admin RPC is refused with totp_enrollment_required, the sign-in
+ *     probes stay open so the admin can enrol, and enrolling + aal2 restores full access.
  */
 import { startServer, stopServer, freshDb, connect, actAs, expectError, createSuite, IDS } from "./lib/pg-harness.mjs";
 import { seed } from "./lib/seed.mjs";
@@ -72,8 +74,8 @@ suite.check("every admin RPC except the sign-in probes runs the aal2 assertion",
 const walked = Object.keys(CALLS({ keep: "x", delete: "y", end: "z" }, "t", "w")).sort();
 suite.check("the aal2-gated set is exactly the surface this suite walks", gated.join() === walked.join(), `gated=${gated.join()} walked=${walked.join()}`);
 
-// ---- the switch is off by default, and only the owner can flip it
-suite.check("the authenticator switch ships off", (await o.query("select require_totp from public.admin_security")).rows[0].require_totp === false);
+// ---- the switch ships on (mandatory TOTP), and only the owner can flip it
+suite.check("the authenticator switch ships on", (await o.query("select require_totp from public.admin_security")).rows[0].require_totp === true);
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
 let e = await expectError(c, "update public.admin_security set require_totp = true");
 suite.check("a signed-in admin cannot flip the switch through the API", /permission denied/.test(e ?? ""), e ?? "");
@@ -84,7 +86,8 @@ const verifyEmailCode = (userId, sid, ch) =>
     [userId, sid, ch.repeat(64)],
   );
 
-// ---- scenario 1: switch off, emailed code verified - the email path works today
+// ---- scenario 1: switch off (break-glass), emailed code verified - the email recovery path works
+await o.query("update public.admin_security set require_totp = false");
 await verifyEmailCode(IDS.ADMIN, S_ADMIN, "a");
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
 let tk = await tickets();
@@ -127,17 +130,31 @@ for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s3", oc))) {
 suite.check("switch on: an aal2 admin passes every admin RPC", stillBlocked.length === 0, stillBlocked.join(" | "));
 suite.check("the aal2 call did change seller B", (await o.query("select status from public.sellers where id=$1", [IDS.B])).rows[0].status === "suspended");
 
-// ---- scenario 4: an admin with no authenticator is not locked out
+// ---- scenario 4: an admin with no authenticator must enrol - the emailed code no longer helps
 await verifyEmailCode(ADMIN2, S_ADMIN2, "b");
 await actAs(c, { role: "authenticated", sub: ADMIN2, aal: "aal1", session: S_ADMIN2 });
 tk = await tickets();
 oc = await newOrder();
-let lockedOut = [];
+let notRefused = [];
 for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s4", oc))) {
   const err = await expectError(c, sql, params);
-  if (err && !(name === "admin_review_payment_exception" && err.includes("not_found"))) lockedOut.push(`${name}: ${err}`);
+  if (!(err ?? "").includes("totp_enrollment_required")) notRefused.push(`${name}: ${err ?? "allowed"}`);
 }
-suite.check("switch on: a second admin without an authenticator still works with the emailed code", lockedOut.length === 0, lockedOut.join(" | "));
+suite.check("switch on: an unenrolled admin is refused with totp_enrollment_required on every admin RPC, emailed code or not", notRefused.length === 0, notRefused.join(" | "));
+const acc4 = (await c.query("select public.admin_access() a")).rows[0].a;
+suite.check(
+  "the unenrolled admin still reads their own sign-in state (enforced, not enrolled)",
+  acc4.admin === true && acc4.totp_enforced === true && acc4.totp_enrolled === false && acc4.jwt_aal === "aal1",
+  JSON.stringify(acc4),
+);
+e = await expectError(c, "select public.admin_issue_email_code($1)", ["d".repeat(64)]);
+suite.check("the sign-in probes stay open for the unenrolled admin", e === null, e ?? "");
+// enrolling an authenticator and presenting aal2 restores full access - nobody stays locked out
+await o.query("insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values ($1, 'auth', 'totp', 'verified')", [ADMIN2]);
+await actAs(c, { role: "authenticated", sub: ADMIN2, aal: "aal2", session: S_ADMIN2 });
+e = await expectError(c, "select public.admin_stats()");
+suite.check("after enrolling, the second admin works at aal2", e === null, e ?? "");
+await o.query("delete from auth.mfa_factors where user_id = $1", [ADMIN2]);
 
 // ---- break-glass: clearing the switch restores the emailed-code path in one statement
 await o.query("update public.admin_security set require_totp = false");

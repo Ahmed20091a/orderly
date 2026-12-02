@@ -14,7 +14,7 @@ const S_NOADMIN = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
 const actors = [
   { name: "normal user (aal1)", who: { role: "authenticated", sub: IDS.NOADMIN, aal: "aal1", session: S_NOADMIN }, expect: "forbidden" },
   { name: "normal user with aal2", who: { role: "authenticated", sub: IDS.NOADMIN, aal: "aal2", session: S_NOADMIN }, expect: "forbidden" },
-  { name: "admin without MFA (aal1)", who: { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN }, expect: "mfa_required" },
+  { name: "admin without MFA (aal1)", who: { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN }, expect: "totp_enrollment_required" },
   { name: "authenticated role without a user", who: { role: "authenticated" }, expect: "not_authenticated" },
   { name: "admin with MFA (aal2)", who: { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN }, expect: null },
 ];
