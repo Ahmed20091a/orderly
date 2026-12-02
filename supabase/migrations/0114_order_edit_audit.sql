@@ -107,7 +107,8 @@ begin
     if new.customer_phone is distinct from old.customer_phone then changed := array_append(changed, 'customer_phone'); end if;
     if new.customer_address is distinct from old.customer_address then changed := array_append(changed, 'customer_address'); end if;
     if new.total is distinct from old.total then changed := array_append(changed, 'total'); end if;
-    if array_length(changed, 1) is not null then
+    -- only a signed-in person's edit is an edit; the system's own total calculation when an order is created has no actor
+    if actor is not null and array_length(changed, 1) is not null then
       insert into public.audit_log (action, actor_id, target_type, target_id, details)
       values ('order.edited', actor, 'order', new.id::text,
               jsonb_build_object('seller', new.seller_id::text, 'fields', to_jsonb(changed)));
