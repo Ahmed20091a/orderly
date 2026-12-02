@@ -1,3 +1,4 @@
+import { VisitBeacon } from "@/components/site/visit-beacon";
 import type { Metadata, Viewport } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
@@ -114,6 +115,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </RoleHintProvider>
           <HelpWidgetLazy />
           <FeedbackWidgetLazy />
+          <VisitBeacon />
         </ApiProvider>
       </body>
     </html>
