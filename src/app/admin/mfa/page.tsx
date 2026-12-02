@@ -6,8 +6,7 @@ import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
-import { adminMfaPolicyAction, sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { adminMfaPolicyAction, mfaEnrollAction, mfaHasVerifiedFactorAction, mfaVerifyAction, sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
 import { IS_DEMO } from "@/lib/config";
 
 type Mode = "enroll" | "verify";
@@ -82,10 +81,9 @@ export default function AdminMfaPage() {
     // If an authenticator is already enrolled, open on the app code directly — one less
     // step every login for the common case. Email stays one tap away.
     if (nextMode === "verify") {
-      void supabaseBrowser()
-        .auth.mfa.listFactors()
-        .then(({ data }) => {
-          if ((data?.totp ?? []).some((factor) => factor.status === "verified")) setMethod("app");
+      void mfaHasVerifiedFactorAction()
+        .then((has) => {
+          if (has) setMethod("app");
         })
         .catch(() => undefined);
       void adminMfaPolicyAction()
@@ -119,42 +117,26 @@ export default function AdminMfaPage() {
   async function startEnroll() {
     setError("");
     setLoading(true);
-    const supabase = supabaseBrowser();
-    const { data, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp" });
+    const r = await mfaEnrollAction();
     setLoading(false);
-    if (enrollError || !data) {
+    if (!r.ok) {
       setError("تعذر بدء التفعيل، جرب تاني");
       return;
     }
+    const data = r.data;
     setFactorId(data.id);
-    setQr(data.totp.qr_code);
-    setSecret(data.totp.secret);
+    setQr(data.qr);
+    setSecret(data.secret);
   }
 
   async function verify(event?: React.FormEvent, explicit?: string) {
     event?.preventDefault();
     setError("");
     setLoading(true);
-    const supabase = supabaseBrowser();
-
-    let id = factorId;
-    if (!id) {
-      const { data: factors } = await supabase.auth.mfa.listFactors();
-      id = (factors?.totp ?? []).find((factor) => factor.status === "verified")?.id ?? "";
-    }
-    if (!id) {
-      setLoading(false);
-      setError("مفيش عامل تحقق مفعّل، ابدأ التفعيل الأول");
-      return;
-    }
-
-    const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
-      factorId: id,
-      code: (explicit ?? code).trim(),
-    });
+    const r = await mfaVerifyAction(factorId, (explicit ?? code).trim());
     setLoading(false);
-    if (verifyError) {
-      setError("الكود غير صحيح أو منتهي، جرب كود جديد");
+    if (!r.ok) {
+      setError(r.error);
       return;
     }
     router.replace("/admin");

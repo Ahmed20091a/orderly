@@ -1,4 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { SESSION_COOKIE_OPTIONS } from "@/lib/supabase/cookie-options";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { buildCsp } from "@/lib/csp";
 import { apiMutationAllowed, originMatchesHost } from "@/lib/api-guard";
 import { isProbePath, isScannerUa } from "@/lib/bot-guard";
@@ -8,7 +11,7 @@ import { isProbePath, isScannerUa } from "@/lib/bot-guard";
  * nonce from this header and stamps it on its own script tags. Production has no
  * 'unsafe-inline' for scripts or styles and no 'unsafe-eval'.
  */
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   // Defensive scanner guard: known offensive UAs get a bare 403, classic probe paths a 404
   // (we do not confirm anything exists). Blocklists only — real users and crawlers pass.
@@ -53,7 +56,35 @@ export function middleware(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("content-security-policy", csp);
 
+  // The session cookie is HttpOnly, so the browser cannot refresh it. Refresh it here: getSession only talks to Supabase
+  // when the access token is about to expire. The new cookies reach this request's handlers and go out on the response.
+  type Pending = { name: string; value: string; options?: Record<string, unknown> };
+  let refreshed: Pending[] = [];
+  if (SUPABASE_URL && request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) {
+    try {
+      const sb = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        cookieOptions: SESSION_COOKIE_OPTIONS,
+        cookies: {
+          getAll: () => request.cookies.getAll(),
+          setAll(list) {
+            refreshed = list as Pending[];
+          },
+        },
+      });
+      await sb.auth.getSession();
+    } catch {
+      // never block a page because a refresh failed; the next action re-checks the session itself
+    }
+    if (refreshed.length) {
+      const jar = new Map(request.cookies.getAll().map((c) => [c.name, c.value] as const));
+      refreshed.forEach(({ name, value }) => (value ? jar.set(name, value) : jar.delete(name)));
+      requestHeaders.set("cookie", [...jar].map(([n, v]) => `${n}=${v}`).join("; "));
+    }
+  }
+
   const response = NextResponse.next({ request: { headers: requestHeaders } });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  refreshed.forEach(({ name, value, options }) => response.cookies.set(name, value, options as any));
   response.headers.set("content-security-policy", csp);
   response.headers.set("x-content-type-options", "nosniff");
   if (/^\/(admin|dashboard|track|account|api|auth|reset-password|confirm-email)(\/|$)/.test(request.nextUrl.pathname)) {

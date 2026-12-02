@@ -1,10 +1,8 @@
 "use client";
 
-import { supabaseBrowser } from "@/lib/supabase/client";
-import { mapOrder } from "./map";
 import type { Api } from "./types";
 import { done, fail } from "./types";
-import type { Database } from "@/lib/supabase/types";
+
 import {
   getSessionAction,
   signInAction,
@@ -19,6 +17,8 @@ import { getGatewaysAction, saveGatewayAction, setGatewayEnabledAction } from "@
 import { getSellerAction, updateSellerAction, getPlatformSettingsAction } from "@/app/actions/seller";
 import {
   createOrderAction,
+  getOrderAction,
+  listOrdersAction,
   deleteOrderAction,
   getPublicOrderAction,
   updateOrderAction,
@@ -53,54 +53,7 @@ import {
 } from "@/app/actions/admin";
 import { deleteHelpTicketAction, endHelpTicketAction, listHelpTicketsAction, markHelpTicketReadAction, noteHelpTicketAction, replyHelpTicketAction, setHelpTicketStatusAction } from "@/app/actions/admin-help";
 import { createReplacementAction, lookupOrderAction } from "@/app/actions/admin-replacements";
-import type { Order, OrderStatus } from "@/lib/types";
-
-type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
-
-async function fetchOrders(filter?: { status?: string; search?: string; limit?: number }) {
-  const supabase = supabaseBrowser();
-  let query = supabase.from("orders").select("*").order("created_at", { ascending: false });
-  if (filter?.status && filter.status !== "all") query = query.eq("status", filter.status as OrderStatus);
-  if (filter?.search) {
-    // strip PostgREST filter syntax so a search term cannot reshape the query
-    const term = filter.search.trim().replace(/[%,()*]/g, " ");
-    query = query.or(
-      `customer_name.ilike.%${term}%,customer_phone.ilike.%${term}%,public_id.ilike.%${term}%`,
-    );
-  }
-  if (filter?.limit) query = query.limit(filter.limit);
-
-  const { data: orders, error } = await query;
-  if (error || !orders) return fail("تعذر تحميل الطلبات");
-
-  const rows = orders as OrderRow[];
-  if (rows.length === 0) return done([]);
-
-  const { data: items, error: itemsError } = await supabase
-    .from("order_items")
-    .select("*")
-    .in(
-      "order_id",
-      rows.map((row) => row.id),
-    );
-
-  if (itemsError || !items) return fail("تعذر تحميل الطلبات");
-
-  // Refund record state per refunded order (0108): drives the completed-only revenue rule.
-  // A missing record on a refunded order means a legacy refund and stays treated as completed.
-  const refundedIds = rows.filter((row) => row.payment_status === "refunded").map((row) => row.id);
-  const refundStateByOrder = new Map<string, Order["refundState"]>();
-  if (refundedIds.length > 0) {
-    const { data: refunds } = await supabase.from("order_refunds").select("order_id, state").in("order_id", refundedIds);
-    for (const r of refunds ?? []) refundStateByOrder.set(r.order_id as string, r.state as Order["refundState"]);
-  }
-
-  return done(
-    rows.map((row) =>
-      mapOrder(row, items.filter((item) => item.order_id === row.id), refundStateByOrder.get(row.id) ?? null),
-    ),
-  );
-}
+import type { Order } from "@/lib/types";
 
 export const supabaseApi: Api = {
   mode: "supabase",
@@ -118,22 +71,9 @@ export const supabaseApi: Api = {
   updateSeller: (patch) => updateSellerAction(patch),
   getPlatformSettings: () => getPlatformSettingsAction(),
 
-  listOrders: (filter) => fetchOrders(filter),
+  listOrders: (filter) => listOrdersAction(filter),
 
-  async getOrder(id) {
-    const supabase = supabaseBrowser();
-    const { data, error } = await supabase.from("orders").select("*").eq("id", id).maybeSingle();
-    if (error) return fail("تعذر تحميل الطلب");
-    if (!data) return fail("الطلب غير موجود");
-
-    const { data: items, error: itemsError } = await supabase
-      .from("order_items")
-      .select("*")
-      .eq("order_id", id);
-    if (itemsError || !items) return fail("تعذر تحميل الطلب");
-
-    return done(mapOrder(data as OrderRow, items));
-  },
+  getOrder: (id) => getOrderAction(id),
 
   createOrder: (input) => createOrderAction(input),
   updateOrder: (id, patch) => updateOrderAction(id, patch),

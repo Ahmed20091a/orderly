@@ -381,3 +381,44 @@ export async function verifyAdminCodeAction(input: string): Promise<Result<null>
   if (data === "no_code") return { ok: false, error: "اطلب كود الأول" };
   return { ok: false, error: "الكود غير صحيح" };
 }
+
+/** Admin authenticator steps run on the server so the session cookie can stay HttpOnly. */
+export async function mfaHasVerifiedFactorAction(): Promise<boolean> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+  const { data } = await supabase.auth.mfa.listFactors();
+  return (data?.totp ?? []).some((factor) => factor.status === "verified");
+}
+
+export async function mfaEnrollAction(): Promise<Result<{ id: string; qr: string; secret: string }>> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+  const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp" });
+  if (error || !data) return { ok: false, error: "تعذر بدء التفعيل، جرب تاني" };
+  return { ok: true, data: { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret } };
+}
+
+export async function mfaVerifyAction(factorId: string, code: string): Promise<Result<null>> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+  let id = typeof factorId === "string" ? factorId : "";
+  if (!id) {
+    const { data: factors } = await supabase.auth.mfa.listFactors();
+    id = (factors?.totp ?? []).find((factor) => factor.status === "verified")?.id ?? "";
+  }
+  if (!id) return { ok: false, error: "مفيش عامل تحقق مفعّل، ابدأ التفعيل الأول" };
+  const clean = String(code ?? "").trim();
+  if (!/^\d{6}$/.test(clean)) return { ok: false, error: "الكود غير صحيح أو منتهي، جرب كود جديد" };
+  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: id, code: clean });
+  if (error) return { ok: false, error: "الكود غير صحيح أو منتهي، جرب كود جديد" };
+  return { ok: true, data: null };
+}

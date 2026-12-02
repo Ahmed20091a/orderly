@@ -2,12 +2,13 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
+import { SESSION_COOKIE_OPTIONS } from "./cookie-options";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 
 export async function supabaseServer() {
   const cookieStore = await cookies();
   return createServerClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    cookieOptions: { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" },
+    cookieOptions: SESSION_COOKIE_OPTIONS,
     cookies: {
       getAll() {
         return cookieStore.getAll();

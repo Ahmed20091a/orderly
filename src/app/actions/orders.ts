@@ -6,7 +6,11 @@ import { enforceClientLimit, enforceRateLimit, tooMany } from "@/lib/rate-limit"
 import { serviceRpc, supabaseServer } from "@/lib/supabase/server";
 import { toPublicOrder } from "@/lib/public-order";
 import { mapOrder } from "@/lib/api/map";
-import type { Order, PublicOrder, Result } from "@/lib/types";
+import type { Order, OrderStatus, PublicOrder, Result } from "@/lib/types";
+import type { Database } from "@/lib/supabase/types";
+
+type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
+const ORDER_STATUSES = ["new", "confirmed", "shipped", "delivered", "cancelled", "returned"];
 
 function firstIssue(error: { issues: { message: string }[] }) {
   return error.issues[0]?.message ?? "بيانات غير صالحة";
@@ -209,4 +213,62 @@ export async function updateOrderDetailsAction(id: string, input: unknown): Prom
   revalidatePath("/dashboard/orders");
   revalidatePath(`/dashboard/orders/${id}`);
   return { ok: true, data: mapOrder(updated, items ?? []) };
+}
+
+/** Orders of the signed-in seller. Runs on the server as the user (RLS applies), so the browser never needs the session token. */
+export async function listOrdersAction(filter?: { status?: string; search?: string; limit?: number }): Promise<Result<Order[]>> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+
+  let query = supabase.from("orders").select("*").order("created_at", { ascending: false });
+  if (filter?.status && filter.status !== "all") {
+    if (!ORDER_STATUSES.includes(filter.status)) return { ok: false, error: "تعذر تحميل الطلبات" };
+    query = query.eq("status", filter.status as OrderStatus);
+  }
+  if (filter?.search) {
+    // strip PostgREST filter syntax so a search term cannot reshape the query
+    const term = String(filter.search).slice(0, 80).trim().replace(/[%,()*]/g, " ");
+    query = query.or(`customer_name.ilike.%${term}%,customer_phone.ilike.%${term}%,public_id.ilike.%${term}%`);
+  }
+  if (filter?.limit) query = query.limit(Math.min(Math.max(1, Math.floor(Number(filter.limit)) || 1), 1000));
+
+  const { data: orders, error } = await query;
+  if (error || !orders) return { ok: false, error: "تعذر تحميل الطلبات" };
+  const rows = orders as OrderRow[];
+  if (rows.length === 0) return { ok: true, data: [] };
+
+  const { data: items, error: itemsError } = await supabase.from("order_items").select("*").in("order_id", rows.map((row) => row.id));
+  if (itemsError || !items) return { ok: false, error: "تعذر تحميل الطلبات" };
+
+  // Refund record state per refunded order (0108): drives the completed-only revenue rule.
+  // A missing record on a refunded order means a legacy refund and stays treated as completed.
+  const refundedIds = rows.filter((row) => row.payment_status === "refunded").map((row) => row.id);
+  const refundStateByOrder = new Map<string, Order["refundState"]>();
+  if (refundedIds.length > 0) {
+    const { data: refunds } = await supabase.from("order_refunds").select("order_id, state").in("order_id", refundedIds);
+    for (const r of refunds ?? []) refundStateByOrder.set(r.order_id as string, r.state as Order["refundState"]);
+  }
+  return {
+    ok: true,
+    data: rows.map((row) => mapOrder(row, items.filter((item) => item.order_id === row.id), refundStateByOrder.get(row.id) ?? null)),
+  };
+}
+
+export async function getOrderAction(id: string): Promise<Result<Order>> {
+  const parsed = uuidSchema.safeParse(id);
+  if (!parsed.success) return { ok: false, error: "الطلب غير موجود" };
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+  const { data, error } = await supabase.from("orders").select("*").eq("id", parsed.data).maybeSingle();
+  if (error) return { ok: false, error: "تعذر تحميل الطلب" };
+  if (!data) return { ok: false, error: "الطلب غير موجود" };
+  const { data: items, error: itemsError } = await supabase.from("order_items").select("*").eq("order_id", parsed.data);
+  if (itemsError || !items) return { ok: false, error: "تعذر تحميل الطلب" };
+  return { ok: true, data: mapOrder(data as OrderRow, items) };
 }
