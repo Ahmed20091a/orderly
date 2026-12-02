@@ -10,8 +10,10 @@ await seed(o);
 await seedGateway(o, IDS.A);
 const c = await connect(db.url);
 const mk = async (seller, status = "unpaid", review = "accepted") => {
-  const id = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, customer_address, notes, payment_status, review_status, source) values ($1,'عميل','01011111111','عنوان','ملاحظة',$2,$3,$4) returning id", [seller, status, review, review === "pending" ? "storefront" : "manual"])).rows[0].id;
+  const id = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, customer_address, notes, payment_status, review_status, source) values ($1,'عميل','01011111111','عنوان','ملاحظة',$2,$3,$4) returning id", [seller, status === "refunded" ? "paid" : status, review, review === "pending" ? "storefront" : "manual"])).rows[0].id;
+  // round 25: the total is frozen once an order is refunded, so the order is priced while still 'paid' and refunded afterwards
   await o.query("insert into public.order_items (order_id,name,quantity,price,position) values ($1,'بند 1',1,10,0)", [id]);
+  if (status === "refunded") await o.query("update public.orders set payment_status='refunded' where id=$1", [id]);
   return id;
 };
 const M = { role: "authenticated", sub: IDS.A };

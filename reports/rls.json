@@ -112,7 +112,7 @@
     {
       "title": "anon reads the whitelist view instead (public by design)",
       "ok": true,
-      "detail": "[{\"key\":\"platform\",\"value\":{\"platformName\":\"Orderly\",\"maintenanceMode\":false,\"supportWhatsapp\":\"\",\"freePlanMonthlyOrders\":50}}]"
+      "detail": "[{\"key\":\"platform\",\"value\":{\"platformName\":\"Orderly\",\"supportWelcome\":null,\"maintenanceMode\":false,\"supportWhatsapp\":\"\",\"supportAgentName\":null,\"freePlanMonthlyOrders\":50}}]"
     },
     {
       "title": "service_role (real role switch) sees every order",

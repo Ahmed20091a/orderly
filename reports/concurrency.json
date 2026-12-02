@@ -122,7 +122,7 @@
     {
       "title": "same-txn replay on the same order: exactly one paid, the other a clean duplicate",
       "ok": true,
-      "detail": "paid | duplicate"
+      "detail": "duplicate | paid"
     },
     {
       "title": "same-txn replay: the txn is recorded exactly once and the order paid once",
@@ -132,7 +132,7 @@
     {
       "title": "same txn id raced against another order: loser returns 'duplicate', no unique_violation error",
       "ok": true,
-      "detail": "paid | duplicate"
+      "detail": "duplicate | paid"
     },
     {
       "title": "the raced txn id still lands on exactly one order",

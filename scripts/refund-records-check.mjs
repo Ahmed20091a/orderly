@@ -225,6 +225,64 @@ await actAs(c, M);
   await c2.end();
 }
 
+// 7. round 25: total frozen when OLD is refunded (even with no record), real two-connection races, grants, delete/truncate guards
+{
+  // 7a. refunded order with no refund record (inserted directly): total change is still refused
+  const legacy = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, customer_address, notes, payment_status, review_status, source) values ($1,'قديم','01011111111','x','', 'refunded','accepted','storefront') returning id", [IDS.A])).rows[0].id;
+  const noRec = (await o.query("select count(*)::int n from public.order_refunds where order_id=$1", [legacy])).rows[0].n;
+  const e1 = await expectError(o, "update public.orders set total = total + 1 where id=$1", [legacy]);
+  suite.check("refunded order without a record: total change refused", noRec === 0 && (e1 ?? "").includes("order_total_locked_by_refund"), `${noRec} ${e1}`);
+
+  // 7b. race: A refunds (uncommitted), B changes the total and must fail after A commits
+  const id = await mk(IDS.A, "paid", 80);
+  const a = await connect(db.url); const b = await connect(db.url);
+  await actAs(a, M); // b stays the privileged owner connection: merchants have no direct grant on orders.total
+  await a.query("begin");
+  await a.query("update public.orders set payment_status='refunded' where id=$1", [id]);
+  const pending = b.query("update public.orders set total = 1 where id=$1", [id]).then(() => "no error").catch((e) => String(e.message));
+  await new Promise((r) => setTimeout(r, 400));
+  await a.query("commit");
+  const res = await pending;
+  const tot = Number((await o.query("select total::numeric t from public.orders where id=$1", [id])).rows[0].t);
+  suite.check("race refund-then-total: the total update fails and the total is unchanged", res.includes("order_total_locked_by_refund") && tot === 80, `${res} total=${tot}`);
+
+  // 7c. race the other way: B changes the total first (uncommitted); A's refund waits, then records the NEW total
+  const id2 = await mk(IDS.A, "paid", 90);
+  await b.query("begin");
+  await b.query("update public.orders set total = 95 where id=$1", [id2]);
+  const refundP = a.query("update public.orders set payment_status='refunded' where id=$1", [id2]).then(() => "ok").catch((e) => String(e.message));
+  await new Promise((r) => setTimeout(r, 400));
+  await b.query("commit");
+  const r2 = await refundP;
+  const rec2 = (await refunds(id2)).rows[0];
+  suite.check("race total-then-refund: refund waits and records the committed total, never more", r2 === "ok" && rec2 && Number(rec2.a) === 95, `${r2} ${JSON.stringify(rec2)}`);
+  const e2 = await expectError(o, "update public.orders set total = 10 where id=$1", [id2]);
+  suite.check("after that, total is frozen", (e2 ?? "").includes("order_total_locked_by_refund"), String(e2));
+  await a.end(); await b.end();
+
+  // 7d. grants: service_role cannot write the table, can still read; the definer paths keep working
+  const g = (await o.query("select has_table_privilege('service_role','public.order_refunds','INSERT') i, has_table_privilege('service_role','public.order_refunds','UPDATE') u, has_table_privilege('service_role','public.order_refunds','DELETE') d, has_table_privilege('service_role','public.order_refunds','TRUNCATE') t, has_table_privilege('service_role','public.order_refunds','SELECT') s")).rows[0];
+  suite.check("service_role: no INSERT/UPDATE/DELETE/TRUNCATE on order_refunds", !g.i && !g.u && !g.d && !g.t, JSON.stringify(g));
+  const sr = await connect(db.url);
+  await actAs(sr, { role: "service_role" });
+  const e3 = await expectError(sr, "insert into public.order_refunds (order_id, amount, method) values ($1, 1, 'full')", [id]);
+  suite.check("service_role direct INSERT is refused (permission denied)", (e3 ?? "").includes("permission denied"), String(e3));
+  const e4 = await expectError(sr, "delete from public.order_refunds where order_id=$1", [id]);
+  suite.check("service_role direct DELETE is refused (permission denied)", (e4 ?? "").includes("permission denied"), String(e4));
+  const id3 = await mk(IDS.A, "paid", 50);
+  await sr.query("update public.orders set payment_status='refunded' where id=$1", [id3]);
+  suite.check("service_role marks an order refunded: the definer trigger still creates the record", (await refunds(id3)).rows.length === 1, "");
+  await sr.end();
+
+  // 7e. delete and truncate are refused even for the table owner
+  const e5 = await expectError(o, "delete from public.order_refunds where order_id=$1", [id]);
+  suite.check("owner DELETE refused (refund_records_are_permanent)", (e5 ?? "").includes("refund_records_are_permanent"), String(e5));
+  const e6 = await expectError(o, "truncate public.order_refunds", []);
+  suite.check("owner TRUNCATE refused (refund_records_are_permanent)", (e6 ?? "").includes("refund_records_are_permanent"), String(e6));
+  const left = (await o.query("select count(*)::int n from public.order_refunds where order_id=$1", [id])).rows[0].n;
+  suite.check("the record survived both attempts", left === 1, String(left));
+}
+
 await c.end();
 await stopServer(info);
 suite.finish();

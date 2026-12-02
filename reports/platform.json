@@ -161,7 +161,7 @@
     {
       "title": "6 parallel deliveries of one order make exactly one order",
       "ok": true,
-      "detail": "[\"duplicate\",\"created\",\"duplicate\",\"duplicate\",\"duplicate\",\"duplicate\"]"
+      "detail": "[\"created\",\"duplicate\",\"duplicate\",\"duplicate\",\"duplicate\",\"duplicate\"]"
     },
     {
       "title": "deleting the merchant removes its connections and events",

@@ -131,7 +131,7 @@
     {
       "title": "8 parallel wrong guesses: attempts never pass the cap of 5",
       "ok": true,
-      "detail": "{\"used\":5,\"bad\":[\"bad\",\"bad\",\"locked\",\"locked\",\"bad\",\"bad\",\"locked\",\"bad\"]}"
+      "detail": "{\"used\":5,\"bad\":[\"bad\",\"bad\",\"bad\",\"locked\",\"locked\",\"bad\",\"bad\",\"locked\"]}"
     },
     {
       "title": "after the parallel guesses the right code is still refused (locked)",
@@ -141,7 +141,7 @@
     {
       "title": "8 parallel resends: one issued, the rest in cooldown",
       "ok": true,
-      "detail": "[\"ok\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\"]"
+      "detail": "[\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\",\"cooldown\",\"ok\"]"
     },
     {
       "title": "only one code row exists",
