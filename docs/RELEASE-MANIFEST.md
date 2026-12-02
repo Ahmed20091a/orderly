@@ -5,12 +5,12 @@ No secrets here.
 
 | State | Commit | Where it runs | Database changes | Rollback | Evidence |
 |---|---|---|---|---|---|
-| v10.1.35 (LIVE) | 0e46df2 on main | https://orderly-eg.vercel.app, deployment orderly-pmpwd6ph4-ahmed-eid4.vercel.app, published 2026-12-02 18:06 EET | up to 0113 | `npx vercel alias set orderly-2ui6q5l5e-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.34) | review pack v10.1.35 FULL |
-| v10.1.36 (pending) | 8968210 and later on branch pending-after-vercel-reset | Cloudflare mirror only (https://orderly-mirror.ahmedahmed2009ar.workers.dev), Worker version 6962c861-c473-4f94-955f-4b4d57d89ae0 | 0114 (applied to PROD and staging DB) | mirror: previous Worker version 93f8a8f6-dd05-43b3-b26d-60bcdbfacc9f; DB: `drop trigger orders_audit_change on public.orders;` | addenda A1, A2, A3 |
+| v10.1.36 (LIVE since 2026-12-02 19:50 EET) | 43ba88c on main (docs-only commits after it do not change the build) | https://orderly-eg.vercel.app, deployment orderly-eycamn49k-ahmed-eid4.vercel.app | up to 0114 | `npx vercel alias set orderly-pmpwd6ph4-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.35, 0e46df2) | addenda A1-A4 |
+| v10.1.35 (previous live) | 0e46df2 | deployment orderly-pmpwd6ph4-ahmed-eid4.vercel.app | up to 0113 | `npx vercel alias set orderly-2ui6q5l5e-ahmed-eid4.vercel.app orderly-eg.vercel.app` (v10.1.34) | review pack v10.1.35 FULL |
+| Cloudflare mirror (fallback only) | same as live | https://orderly-mirror.ahmedahmed2009ar.workers.dev, Worker version 6962c861-c473-4f94-955f-4b4d57d89ae0 | shared prod DB | previous Worker version 93f8a8f6-dd05-43b3-b26d-60bcdbfacc9f | A1, A2 |
 
-## Not yet live on Vercel
-- v10.1.36 contents: /api/health, privacy deletion paragraph, order audit tests. Waits for the Vercel free deploy limit reset (about 2026-12-03 07:30 EET). No spending, no workaround.
-- Production SMTP_PASS in the Vercel env was replaced with the working key; it only takes effect on the next Vercel deployment.
+## Deploy limit note
+The Vercel free limit is a rolling 24 hour window, not a fixed reset time. It allowed a new deployment at 19:46 EET without any workaround. The production SMTP_PASS fix took effect with the 19:50 production deploy.
 
 ## Database migration 0114 (applied to PROD DB 2026-12-02 19:30, amended 19:39)
 - Adds trigger `orders_audit_change`, extends the audit sanitizer by `order.edited` and `order.deleted`.
