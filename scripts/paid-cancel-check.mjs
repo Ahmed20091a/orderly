@@ -113,5 +113,43 @@ for (const st of ["new", "confirmed", "preparing", "shipped", "delivered", "canc
   suite.check("owner/service path cancel: no merchant audit row", rows.length === 0, JSON.stringify(rows));
 }
 
+// 8. payment transitions are audited (0107): refund writes from/to, blocked paths write nothing
+{
+  const id = await mk(IDS.A, "paid");
+  await c.query("update public.orders set payment_status='refunded' where id=$1", [id]);
+  const rows = (await audits(id)).rows;
+  const a = rows[0] ?? {};
+  suite.check("paid -> refunded: exactly one audit row", rows.length === 1, String(rows.length));
+  suite.check("refund audit: action, actor, from/to payment",
+    a.action === "order.payment_transition" && a.actor_id === IDS.A && a.details?.from_payment === "paid" && a.details?.to_payment === "refunded",
+    JSON.stringify(a));
+  // a blocked transition raises before the audit trigger: no row
+  const e = await expectError(c, "update public.orders set payment_status='paid' where id=$1", [id]);
+  const rows2 = (await audits(id)).rows;
+  suite.check("refunded -> paid: refused, no extra audit row", (e ?? "").includes("invalid_payment_transition") && rows2.length === 1, e ?? JSON.stringify(rows2));
+  // no-op re-save writes nothing
+  await c.query("update public.orders set payment_status='refunded' where id=$1", [id]);
+  const rows3 = (await audits(id)).rows;
+  suite.check("refunded -> refunded no-op: still one audit row", rows3.length === 1, String(rows3.length));
+  // unpaid -> paid is audited too
+  const id2 = await mk(IDS.A, "unpaid");
+  await c.query("update public.orders set payment_status='paid' where id=$1", [id2]);
+  const a2 = (await audits(id2)).rows[0] ?? {};
+  suite.check("unpaid -> paid: audited with from/to", a2.action === "order.payment_transition" && a2.details?.from_payment === "unpaid" && a2.details?.to_payment === "paid", JSON.stringify(a2));
+  // service/owner path (webhooks) stays unaudited
+  const id3 = await mk(IDS.A, "unpaid");
+  await o.query("update public.orders set payment_status='paid' where id=$1", [id3]);
+  const rows4 = (await audits(id3)).rows;
+  suite.check("owner/service payment update: no merchant audit row", rows4.length === 0, JSON.stringify(rows4));
+  // another merchant's transition touches nothing and writes no audit
+  const id4 = await mk(IDS.A, "paid");
+  await actAs(c, { role: "authenticated", sub: IDS.B });
+  await c.query("update public.orders set payment_status='refunded' where id=$1", [id4]);
+  const rows5 = (await audits(id4)).rows;
+  const row5 = (await o.query("select payment_status from public.orders where id=$1", [id4])).rows[0];
+  suite.check("other merchant refund: touches nothing (RLS), no audit", row5.payment_status === "paid" && rows5.length === 0, JSON.stringify({ row5, rows5 }));
+  await actAs(c, M);
+}
+
 await stopServer(info);
 suite.finish();

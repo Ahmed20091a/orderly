@@ -45,6 +45,13 @@ export const AUDIT_ALLOWLIST: Record<string, { targetTypes: string[]; keys: Reco
       note: isStr(1, 200),
     },
   },
+  "order.payment_transition": {
+    targetTypes: ["order"],
+    keys: {
+      from_payment: oneOf("unpaid", "partial", "paid", "refunded"),
+      to_payment: oneOf("unpaid", "partial", "paid", "refunded"),
+    },
+  },
 };
 
 /** Returns only allowlisted keys with valid values, or null when the action is unknown or nothing valid is left. */
