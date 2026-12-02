@@ -1,0 +1,91 @@
+name: db-backup
+# Weekly encrypted pg_dump of the production database plus an automatic restore test.
+# Secrets used: BACKUP_DB_URL (read-only use by pg_dump), BACKUP_AGE_RECIPIENT (public key, only the owner holds the private key).
+# The plain dump exists only inside the job and is never uploaded. Only the age-encrypted file is kept as an artifact (30 days).
+on:
+  schedule:
+    - cron: "17 2 * * 0"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      pg:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: restore
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Install pg_dump 17 and age
+        run: |
+          sudo apt-get install -y curl ca-certificates gnupg lsb-release >/dev/null
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc >/dev/null
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update >/dev/null
+          sudo apt-get install -y postgresql-client-17 age >/dev/null
+          pg_dump --version
+      - name: Dump production (read only)
+        env:
+          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          pg_dump "$BACKUP_DB_URL" -Fc --no-owner -n public -n auth -f prod.dump
+          ls -l prod.dump
+          psql "$BACKUP_DB_URL" -At -F'|' -f scripts/backup-checks.sql > prod-checks.txt
+          cat prod-checks.txt
+      - name: Restore into an isolated Postgres 17 and compare
+        env:
+          PGPASSWORD: restore
+        run: |
+          set -euo pipefail
+          R="-h localhost -U postgres"
+          psql $R -q -d postgres -c "create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin; create role supabase_admin nologin; create role authenticator nologin; create role dashboard_user nologin;"
+          psql $R -q -d postgres -c "create database restoretest"
+          psql $R -q -d restoretest -c "create schema extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists pgcrypto; create extension if not exists pg_trgm schema extensions;"
+          pg_restore $R --no-owner -d restoretest prod.dump 2> restore.log || true
+          grep "error:" restore.log | grep -v 'schema "public" already exists' && { echo "unexpected restore errors"; exit 1; } || true
+          psql $R -At -F'|' -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
+          cat restored-checks.txt
+          diff prod-checks.txt restored-checks.txt && echo "RESTORE CHECK OK: restored copy matches production"
+          psql $R -At -d restoretest -c "select count(*) from public.order_refunds" | grep -qE '^[1-9]' || { echo "refund data missing"; exit 1; }
+          psql $R -At -d restoretest -c "delete from public.order_refunds" 2>&1 | grep -q refund_records_are_permanent || { echo "refund guard missing"; exit 1; }
+      - name: Encrypt (only the owner's private key can open it)
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          D=$(date -u +%Y%m%d-%H%M)
+          age -r "$BACKUP_AGE_RECIPIENT" -o "orderly-prod-$D.dump.age" prod.dump
+          sha256sum "orderly-prod-$D.dump.age" > "orderly-prod-$D.dump.age.sha256"
+          cp restored-checks.txt "orderly-prod-$D.checks.txt"
+          shred -u prod.dump || rm -f prod.dump
+          mkdir out && mv orderly-prod-$D.* out/
+          ls -l out
+      - name: Keep encrypted copy 30 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: orderly-prod-backup
+          path: out/*
+          retention-days: 30
+          if-no-files-found: error
+  alert:
+    needs: backup
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open an issue so the failure is visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Weekly DB backup FAILED $(date -u +%F)" --body "The db-backup workflow failed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID . No backup was kept for this week. Check the run log."

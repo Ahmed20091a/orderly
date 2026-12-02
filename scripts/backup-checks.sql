@@ -1,0 +1,9 @@
+select 'tables', count(*) from pg_tables where schemaname='public';
+select 'rls_enabled', count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relrowsecurity;
+select 'policies', count(*) from pg_policies where schemaname='public';
+select 'triggers', count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not t.tgisinternal;
+select 'functions', count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public';
+select 'indexes', count(*) from pg_indexes where schemaname='public';
+select 'constraints', count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public';
+select 'order_refunds_triggers', string_agg(tgname,',' order by tgname) from pg_trigger where tgrelid='public.order_refunds'::regclass and not tgisinternal;
+select 'schema_md5', md5(string_agg(table_name||'.'||column_name||':'||data_type, ',' order by table_name, column_name)) from information_schema.columns where table_schema='public';
