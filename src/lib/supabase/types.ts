@@ -132,6 +132,31 @@ export interface Database {
         };
         Relationships: [];
       };
+      order_refunds: {
+        Row: {
+          order_id: string;
+          amount: number;
+          method: "full" | "partial";
+          state: "pending" | "completed" | "failed";
+          reason: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          order_id: string;
+          amount: number;
+          method: "full" | "partial";
+          state?: "pending" | "completed" | "failed";
+          reason?: string | null;
+          created_by?: string | null;
+        };
+        Update: {
+          state?: "pending" | "completed" | "failed";
+          reason?: string | null;
+        };
+        Relationships: [];
+      };
       admins: {
         Row: { user_id: string; note: string | null; created_at: string };
         Insert: { user_id: string; note?: string | null; created_at?: string };

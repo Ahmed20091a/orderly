@@ -9,7 +9,7 @@ export function mapItem(row: ItemRow): OrderItem {
   return { id: row.id, name: row.name, quantity: row.quantity, price: Number(row.price) };
 }
 
-export function mapOrder(row: OrderRow, items: ItemRow[] = []): Order {
+export function mapOrder(row: OrderRow, items: ItemRow[] = [], refundState?: Order["refundState"]): Order {
   return {
     id: row.id,
     publicId: row.public_id,
@@ -20,6 +20,7 @@ export function mapOrder(row: OrderRow, items: ItemRow[] = []): Order {
     notes: row.notes,
     status: row.status,
     paymentStatus: row.payment_status,
+    refundState: refundState ?? null,
     paymentMethod: row.payment_method,
     deliveryStatus: row.delivery_status,
     reviewStatus: row.review_status ?? "accepted",

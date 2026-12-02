@@ -34,6 +34,8 @@ export interface Order {
   notes: string | null;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  /** Refund record state (0108). Absent on a refunded order means a legacy refund: treated as completed. */
+  refundState?: "pending" | "completed" | "failed" | null;
   paymentMethod: PaymentMethod;
   deliveryStatus: DeliveryStatus;
   /** Orders from the public store start as pending until the seller accepts or rejects them. */

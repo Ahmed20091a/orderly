@@ -13,6 +13,20 @@ describe("dashboard top cards", () => {
     );
     expect(s.revenue).toBe(250.5);
   });
+  it("refund records drive the revenue rule: completed excludes, pending/failed still count, legacy (no record) excludes", () => {
+    const s = buildDashboardStats(
+      [
+        o({ paymentStatus: "paid", total: 100 }),
+        o({ paymentStatus: "refunded", refundState: "completed", total: 999 }),
+        o({ paymentStatus: "refunded", refundState: "pending", total: 40 }),
+        o({ paymentStatus: "refunded", refundState: "failed", total: 30 }),
+        o({ paymentStatus: "refunded", refundState: null, total: 999 }),
+        o({ paymentStatus: "refunded", total: 999 }),
+      ],
+      month,
+    );
+    expect(s.revenue).toBe(170);
+  });
   it("new counts only accepted orders awaiting confirmation", () => {
     const s = buildDashboardStats([o({}), o({ reviewStatus: "pending" }), o({ reviewStatus: "rejected" }), o({ status: "confirmed" })], month);
     expect(s.fresh).toBe(1);

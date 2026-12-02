@@ -44,7 +44,10 @@ export function buildProfitReport(orders: Order[], products: Product[]): ProfitR
     gov.set(key, g);
     if (order.status === "delivered") {
       delivered += 1;
-      revenue += cents(order.total);
+      // same refund rule as the dashboard: only a completed (or legacy record-less) refund removes the revenue
+      if (order.paymentStatus !== "refunded" || order.refundState === "pending" || order.refundState === "failed") {
+        revenue += cents(order.total);
+      }
       for (const item of order.items) {
         const c = costByName.get(item.name);
         if (c === undefined) missingCost += 1;
@@ -103,7 +106,10 @@ export interface DashboardStats {
 
 /**
  * Top cards of the merchant dashboard.
- * Revenue counts only accepted orders that are delivered or paid, and never cancelled, returned or refunded ones.
+ * Revenue counts only accepted orders that are delivered or paid, and never cancelled or returned ones.
+ * Refunds (0108): a refunded order keeps counting until its refund record is COMPLETED (the money
+ * actually left). Pending and failed refunds still count as revenue; a refunded order with no
+ * record (legacy, from before refund records) is treated as completed.
  * "New" counts accepted orders waiting for confirmation, not store orders still waiting for the seller's accept or reject.
  */
 export function buildDashboardStats(orders: Order[], monthStart: Date): DashboardStats {
@@ -114,8 +120,10 @@ export function buildDashboardStats(orders: Order[], monthStart: Date): Dashboar
     if (new Date(order.createdAt) >= monthStart) month += 1;
     if (order.reviewStatus === "pending" || order.reviewStatus === "rejected") continue;
     if (order.status === "new") fresh += 1;
-    if (order.status === "cancelled" || order.status === "returned" || order.paymentStatus === "refunded") continue;
-    if (order.status === "delivered" || order.paymentStatus === "paid") revenue += cents(order.total);
+    if (order.status === "cancelled" || order.status === "returned") continue;
+    if (order.paymentStatus === "refunded" && order.refundState !== "pending" && order.refundState !== "failed") continue;
+    // past this point a refunded order has a pending or failed record: the money has not left, so it still counts as paid
+    if (order.status === "delivered" || order.paymentStatus === "paid" || order.paymentStatus === "refunded") revenue += cents(order.total);
   }
   return { total: orders.length, month, fresh, revenue: revenue / 100 };
 }

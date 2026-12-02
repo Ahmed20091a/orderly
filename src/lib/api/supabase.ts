@@ -53,7 +53,7 @@ import {
 } from "@/app/actions/admin";
 import { deleteHelpTicketAction, endHelpTicketAction, listHelpTicketsAction, markHelpTicketReadAction, noteHelpTicketAction, replyHelpTicketAction, setHelpTicketStatusAction } from "@/app/actions/admin-help";
 import { createReplacementAction, lookupOrderAction } from "@/app/actions/admin-replacements";
-import type { OrderStatus } from "@/lib/types";
+import type { Order, OrderStatus } from "@/lib/types";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 
@@ -86,9 +86,18 @@ async function fetchOrders(filter?: { status?: string; search?: string; limit?: 
 
   if (itemsError || !items) return fail("تعذر تحميل الطلبات");
 
+  // Refund record state per refunded order (0108): drives the completed-only revenue rule.
+  // A missing record on a refunded order means a legacy refund and stays treated as completed.
+  const refundedIds = rows.filter((row) => row.payment_status === "refunded").map((row) => row.id);
+  const refundStateByOrder = new Map<string, Order["refundState"]>();
+  if (refundedIds.length > 0) {
+    const { data: refunds } = await supabase.from("order_refunds").select("order_id, state").in("order_id", refundedIds);
+    for (const r of refunds ?? []) refundStateByOrder.set(r.order_id as string, r.state as Order["refundState"]);
+  }
+
   return done(
     rows.map((row) =>
-      mapOrder(row, items.filter((item) => item.order_id === row.id)),
+      mapOrder(row, items.filter((item) => item.order_id === row.id), refundStateByOrder.get(row.id) ?? null),
     ),
   );
 }

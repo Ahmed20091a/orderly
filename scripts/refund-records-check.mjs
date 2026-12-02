@@ -93,5 +93,21 @@ await actAs(c, M);
   suite.check("refund record: no direct insert path", e !== null, "ALLOWED");
 }
 
+// 6. concurrency: two clients refund the same order at once -> exactly one record
+{
+  const id = await mk(IDS.A, "paid", 60);
+  const c2 = await connect(db.url);
+  await actAs(c2, M);
+  await c.query("begin");
+  await c.query("update public.orders set payment_status='refunded' where id=$1", [id]);
+  const blocked = c2.query("update public.orders set payment_status='refunded' where id=$1", [id]);
+  await new Promise((r) => setTimeout(r, 300));
+  await c.query("commit");
+  await blocked;
+  const n = (await o.query("select count(*)::int n from public.order_refunds where order_id=$1", [id])).rows[0].n;
+  suite.check("concurrent refunds: exactly one record", n === 1, String(n));
+  await c2.end();
+}
+
 await stopServer(info);
 suite.finish();
