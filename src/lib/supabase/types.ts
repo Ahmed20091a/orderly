@@ -281,6 +281,8 @@ export interface Database {
       admin_create_replacement: { Args: { p_code: string; p_reason: string }; Returns: Json };
       help_admin_end: { Args: { p_ticket: string; p_text: string }; Returns: Json };
       help_close_ticket: { Args: { p_ticket: string; p_claim: string }; Returns: Json };
+      help_visitor_delete: { Args: { p_ticket: string; p_claim: string }; Returns: Json };
+      help_sweep: { Args: Record<string, never>; Returns: Json };
       google_new_nonce: { Args: { p_nonce: string; p_ttl_seconds: number }; Returns: undefined };
       google_use_nonce: { Args: { p_nonce: string; p_user?: string | null }; Returns: boolean };
       prepare_gateway_checkout: { Args: { p_public_id: string; p_gateway: string }; Returns: Json };

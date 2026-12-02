@@ -23,7 +23,7 @@ await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_
 let tk = await open();
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
 const refused = await expectError(c, "select public.help_admin_reply($1, 'رد', null, 'admin')", [tk.ticket_id]);
-suite.check("an aal1 admin cannot reply", (refused ?? "").includes("mfa_required"), refused ?? "allowed");
+suite.check("an aal1 admin cannot reply", (refused ?? "").includes("totp_enrollment_required"), refused ?? "allowed");
 suite.check("the refused reply wrote no audit row", (await audits()).length === 0, JSON.stringify(await audits()));
 
 // ---- an aal2 admin reply is audited with the writer type and nothing else

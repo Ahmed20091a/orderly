@@ -893,6 +893,31 @@ export function HelpWidget() {
     }
   }
 
+  // The X on an ended conversation: hard-deletes it on the server (messages included)
+  // and drops it from this device's list, so no ended chats are left visible anywhere.
+  async function deleteThread(t: Stored) {
+    if (!window.confirm("حذف المحادثة دي نهائيًا؟ مش هتقدر ترجعها.")) return;
+    try {
+      await fetch(`/api/help/${t.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ claim: t.claim, delete: true }),
+      });
+    } catch {
+      /* offline: the server sweep still clears it after retention; remove locally either way */
+    }
+    setTicketList((list) => {
+      const next = list.filter((x) => x.id !== t.id);
+      writeList(next);
+      return next;
+    });
+    setListThreads((threads) => {
+      const next = { ...threads };
+      delete next[t.id];
+      return next;
+    });
+  }
+
   async function send() {
     const text = draft.trim();
     if (!text || busy) return;
@@ -1108,7 +1133,29 @@ export function HelpWidget() {
                             <span className="mt-0.5 flex items-center justify-between gap-2">
                               <span className="truncate text-[12px] font-medium text-ink-soft">{last ? last.body : "محادثة مع الدعم"}</span>
                               {isClosed ? (
-                                <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">{DONE_LINE}</span>
+                                <span className="flex shrink-0 items-center gap-1">
+                                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">{DONE_LINE}</span>
+                                  <span
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label="حذف المحادثة نهائيًا"
+                                    title="حذف المحادثة نهائيًا"
+                                    className="grid h-6 w-6 place-items-center rounded-full text-ink-mute transition hover:bg-rose-50 hover:text-rose-600"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void deleteThread(t);
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter" || e.key === " ") {
+                                        e.stopPropagation();
+                                        e.preventDefault();
+                                        void deleteThread(t);
+                                      }
+                                    }}
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </span>
+                                </span>
                               ) : isCurrent ? (
                                 <Check className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-label="المحادثة الحالية" />
                               ) : null}

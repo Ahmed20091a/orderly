@@ -24,7 +24,7 @@ export default function LoginPage() {
   const [autoSend, setAutoSend] = useState(false);
 
   function landing(s: { isAdmin?: boolean; isCustomer?: boolean }) {
-    if (s.isAdmin) return "/admin";
+    // admins never reach this: the server refuses admin sign-ins on the public pages
     if (s.isCustomer) return safeNext(window.location.search) ?? "/account/orders";
     return "/dashboard";
   }

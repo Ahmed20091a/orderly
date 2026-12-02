@@ -38,6 +38,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return json({ ok: true });
   }
 
+  // The visitor deletes their own ENDED conversation for good (messages included).
+  if (body && body.delete === true) {
+    if (await limited(req, "help-send", 20, 10 * 60_000)) return json({ error: "محاولات كتير، استنى شوية" }, 429);
+    const { data, error } = await serviceRpc("help_visitor_delete", { p_ticket: id, p_claim: claim });
+    if (error) return json({ error: "تعذر حذف المحادثة" }, 503);
+    if (!data) return json({ error: "تذكرة غير معروفة" }, 404);
+    return json({ ok: true });
+  }
+
   const message = body ? cleanHelpBody(body.message) : null;
   if (!message) return json({ error: "اكتب رسالتك" }, 400);
   if (await limited(req, "help-send", 20, 10 * 60_000)) return json({ error: "محاولات كتير، استنى شوية" }, 429);

@@ -44,7 +44,8 @@ export default function CustomerLoginPage() {
       setError(result.error);
       return;
     }
-    router.push(result.data.isCustomer ? (safeNext(window.location.search) ?? "/account/orders") : result.data.isAdmin ? "/admin" : "/dashboard");
+    // admins never reach this: the server refuses admin sign-ins on the public pages
+    router.push(result.data.isCustomer ? (safeNext(window.location.search) ?? "/account/orders") : "/dashboard");
   }
 
   return (

@@ -50,7 +50,9 @@ export async function GET(request: Request) {
   // retention for the "other platform" requests; a failure here must not stop the digest
   const purgeA = await serviceRpc("purge_platform_requests", {});
   const purgeB = await serviceRpc("purge_platform_events", {});
-  const purgeFailed = Boolean(purgeA.error || purgeB.error);
+  // support-chat lifecycle: auto-end quiet conversations, delete ended ones past retention
+  const helpSweep = await serviceRpc("help_sweep", {});
+  const purgeFailed = Boolean(purgeA.error || purgeB.error || helpSweep.error);
   // daily pull for stores connected with an API key; one failing store never stops the others
   const due = await serviceRpc("list_due_platform_pulls", {});
   const pulls = { attempted: 0, ok: 0, failed: 0 };
@@ -70,5 +72,5 @@ export async function GET(request: Request) {
   const mail = digestMail(data as never, totp.data === true ? true : totp.data === false ? false : null);
   const sent = await sendMail(to, "ملخص Orderly اليومي", mail.text, process.env, mail.html);
   const healthy = sent && rotations.failed === 0;
-  return NextResponse.json({ ok: healthy, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok", pulls, rotations, exceptions }, { status: healthy ? 200 : 502 });
+  return NextResponse.json({ ok: healthy, purge: purgeFailed ? "failed" : "ok", proxy: proxyMode() === "none" ? "untrusted" : "ok", pulls, rotations, exceptions, help: helpSweep.data ?? undefined }, { status: healthy ? 200 : 502 });
 }

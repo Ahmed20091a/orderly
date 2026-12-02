@@ -83,6 +83,8 @@ jobs:
         run: npm run test:rating-token
       - name: تدقيق رسائل المساعدة
         run: npm run test:help-audit
+      - name: دورة حياة محادثات الدعم
+        run: npm run test:help-lifecycle
       - name: اختبارات RLS
         run: npm run test:rls
       - name: اختبارات RLS بين تاجرين

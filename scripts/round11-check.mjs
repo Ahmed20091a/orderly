@@ -49,7 +49,7 @@ suite.check("claim_first_admin refuses when an admin already exists", (await q1(
 suite.check("plain user is not in admins after all attempts", Number((await o.query("select count(*) n from public.admins where user_id=$1", [IDS.NOADMIN])).rows[0].n) === 0);
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa" });
 e = await expectError(c, "select public.admin_stats()");
-suite.check("real admin without MFA is refused", /mfa_required/.test(e ?? ""), e ?? "ALLOWED");
+suite.check("real admin without MFA is refused", /totp_enrollment_required/.test(e ?? ""), e ?? "ALLOWED");
 // admin removed from the table: the very next call is refused, no cached state
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa" });
 suite.check("admin with MFA works before removal", (await expectError(c, "select public.admin_stats()")) === null);
@@ -207,7 +207,7 @@ suite.check("the same second payment replayed is a duplicate, no new row", (awai
   const rid = (await o.query("select id from public.order_payments where provider_txn='t-m2'")).rows[0].id;
   await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaa11" });
   e = await expectError(c, "select public.admin_review_payment_exception($1,'refunded')", [rid]);
-  suite.check("an aal1 admin cannot review a payment exception", (e ?? "").includes("mfa_required"), e ?? "allowed");
+  suite.check("an aal1 admin cannot review a payment exception", (e ?? "").includes("totp_enrollment_required"), e ?? "allowed");
   await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: "aaaaaaaa-1111-4111-8111-aaaaaaaaaa11" });
   const list = (await c.query("select public.admin_payment_exceptions() l")).rows[0].l;
   suite.check("the aal2 admin sees the exceptions with expected and paid amounts", list.length >= 3 && list.every((x) => x.expected_cents !== undefined && x.amount_cents !== undefined), "n=" + list.length);

@@ -160,6 +160,15 @@ export async function signInAction(email: string, password: string, audience?: s
     return { ok: false, error: "الحساب ده موقوف. كلّم فريق Orderly على واتساب عشان نرجّعه." };
   }
 
+  // Admin accounts never sign in through the public merchant/customer pages (owner ask,
+  // 2 Dec 2026): they get the same generic failure as a wrong password and the session is
+  // dropped, so these pages can neither route to nor reveal an admin. The admin area has
+  // its own login page (which calls this action with no audience).
+  if (isAdmin && audience) {
+    await supabase.auth.signOut();
+    return { ok: false, error: "البريد الإلكتروني أو كلمة السر غير صحيحة" };
+  }
+
   // Customer and merchant accounts are separate: each sign-in page admits only its own kind.
   // The mismatch is only revealed after the right password, then the session is dropped.
   if (audience === "customer" && !isCustomer) {
