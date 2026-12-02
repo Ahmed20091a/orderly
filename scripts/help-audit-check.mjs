@@ -66,28 +66,29 @@ const thread = (await o.query("select public.help_ticket_thread($1, $2) t", [tk.
 suite.check("the visitor thread includes the transfer line", JSON.stringify(thread.messages).includes("تم تحويلك إلى فريق الدعم"), "");
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
 
-// ---- ending the conversation: closing line + closed + audit
+// ---- ending the conversation: closing word kept in the audit record, the thread is gone at once
 e = await expectError(c, "select public.help_admin_end($1, 'تم إنهاء المحادثة')", [tk.ticket_id]);
-const endSys = (await o.query("select body from public.help_messages where ticket_id=$1 and author='system' order by created_at desc limit 1", [tk.ticket_id])).rows[0];
-const st = (await o.query("select status from public.help_tickets where id=$1", [tk.ticket_id])).rows[0].status;
-row = (await audits()).filter((a) => a.action === "help.ticket_status").at(-1);
-suite.check("help_admin_end: closing line, ticket closed, audit written", e === null && endSys?.body === "تم إنهاء المحادثة" && st === "closed" && JSON.stringify(row?.details) === JSON.stringify({ status: "closed" }), `${e ?? ""} ${JSON.stringify({ endSys, st, row })}`);
+const gone = (await o.query("select 1 from public.help_tickets where id=$1", [tk.ticket_id])).rows.length === 0;
+const goneMsgs = (await o.query("select count(*) n from public.help_messages where ticket_id=$1", [tk.ticket_id])).rows[0].n === "0";
+row = (await audits()).filter((a) => a.action === "help_ticket.deleted").at(-1);
+suite.check("help_admin_end: thread deleted at once, closing word kept in the audit record", e === null && gone && goneMsgs && row?.target_id === tk.ticket_id && row?.details.final === "تم إنهاء المحادثة" && Number(row?.details.messages) === 8, `${e ?? ""} ${JSON.stringify({ gone, goneMsgs, row })}`);
 await actAs(c, { role: "service_role" });
 e = await expectError(c, "select public.help_staff_reply($1, 'فريق الدعم', 'بعد القفل')", [tk.ticket_id]);
-suite.check("a closed ticket refuses staff replies", (e ?? "").includes("ticket_not_open"), e ?? "allowed");
+suite.check("an ended ticket refuses staff replies", e !== null, "allowed");
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
 e = await expectError(c, "select public.help_admin_set_status($1, 'waiting_support')", [tk.ticket_id]);
-suite.check("reopen for the delete flow", e === null, e ?? "");
+suite.check("an ended ticket cannot be reopened", e !== null, "allowed");
 
 // ---- delete records the ticket and its message count
+const tk2 = await open();
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
-e = await expectError(c, "select public.help_admin_delete($1)", [tk.ticket_id]);
-row = (await audits()).find((a) => a.action === "help_ticket.deleted");
-suite.check("the delete writes help_ticket.deleted with name and message count", e === null && row?.target_id === tk.ticket_id && Number(row?.details.messages) === 8, `${e ?? ""} ${JSON.stringify(row?.details)}`);
+e = await expectError(c, "select public.help_admin_delete($1)", [tk2.ticket_id]);
+row = (await audits()).find((a) => a.action === "help_ticket.deleted" && a.target_id === tk2.ticket_id);
+suite.check("the delete writes help_ticket.deleted with name and message count", e === null && row?.target_id === tk2.ticket_id && Number(row?.details.messages) === 1, `${e ?? ""} ${JSON.stringify(row?.details)}`);
 
 // ---- every action on the ticket is attributed to the same admin, and the log holds no bodies
 const all = await audits();
-suite.check("every entry names the admin who acted", all.every((a) => a.action === "help.staff_reply" || a.target_id === tk.ticket_id), JSON.stringify(all.map((a) => a.action)));
+suite.check("every entry names the admin who acted", all.every((a) => a.action === "help.staff_reply" || a.target_id === tk.ticket_id || a.target_id === tk2.ticket_id), JSON.stringify(all.map((a) => a.action)));
 const bodies = (await o.query("select body from public.help_messages")).rows.map((r) => r.body);
 suite.check("no message body appears anywhere in the audit log", all.every((a) => !JSON.stringify(a.details).includes("رد من الإدارة") && !JSON.stringify(a.details).includes("ملاحظة داخلية")), JSON.stringify(bodies.length));
 
