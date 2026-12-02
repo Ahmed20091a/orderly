@@ -1,5 +1,6 @@
 "use client";
 
+import { cleanBrand } from "@/lib/brand-text";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Bot, Check, MessageCircle, Plus, Send, X } from "lucide-react";
@@ -398,7 +399,7 @@ export function HelpWidget() {
     fetch("/api/help/config")
       .then((r) => (r.ok ? r.json() : null))
       .then((c: { name?: unknown; welcome?: unknown } | null) => {
-        if (c) brandRef.current = { name: typeof c.name === "string" ? c.name : "", welcome: typeof c.welcome === "string" ? c.welcome : "" };
+        if (c) brandRef.current = { name: cleanBrand(c.name, 30, true), welcome: cleanBrand(c.welcome, 300, false) };
       })
       .catch(() => {});
   }, []);
