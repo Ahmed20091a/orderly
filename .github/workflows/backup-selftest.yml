@@ -1,0 +1,80 @@
+name: backup-selftest
+# Proves the encrypt, decrypt and restore procedure with a THROWAWAY key and synthetic data. No production access, no secrets.
+# It checks the same steps the real backup uses (pg_dump custom format, age, pg_restore), so a broken procedure shows up here.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 3 * * 1"
+  push:
+    paths:
+      - ".github/workflows/backup-selftest.yml"
+permissions:
+  contents: read
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      pg:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: restore
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Install pg client 17 and age
+        run: |
+          sudo apt-get install -y curl ca-certificates gnupg lsb-release >/dev/null
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc >/dev/null
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update >/dev/null
+          sudo apt-get install -y postgresql-client-17 age >/dev/null
+          pg_dump --version; age --version
+      - name: Make synthetic data and dump it
+        env:
+          PGPASSWORD: restore
+        run: |
+          set -euo pipefail
+          R="-h localhost -U postgres"
+          psql $R -q -d postgres -c "create database srcdb"
+          psql $R -q -d srcdb -c "create table public.orders_demo(id serial primary key, note text); insert into public.orders_demo(note) select 'row ' || g from generate_series(1,500) g; create table public.refunds_demo(id serial primary key, amount numeric); insert into public.refunds_demo(amount) values (160.00), (25.50);"
+          psql $R -At -d srcdb -c "select 'orders', count(*), md5(string_agg(note, ',' order by id)) from public.orders_demo union all select 'refunds', count(*), md5(string_agg(amount::text, ',' order by id)) from public.refunds_demo" > src-checks.txt
+          cat src-checks.txt
+          umask 077
+          pg_dump $R -Fc --no-owner -n public -f demo.dump srcdb
+          sha256sum demo.dump > demo.dump.sha256
+      - name: Encrypt with a throwaway key and delete the plain dump
+        run: |
+          set -euo pipefail
+          umask 077
+          age-keygen -o throwaway.key 2> pub.txt
+          PUB=$(grep -o 'age1[0-9a-z]*' pub.txt | head -1)
+          age -r "$PUB" -o demo.dump.age demo.dump
+          age-keygen -o wrong.key 2>/dev/null
+          mv demo.dump demo.dump.orig
+          ls -l demo.dump.age
+      - name: Wrong key must be refused
+        run: |
+          set +e
+          age -d -i wrong.key -o /dev/null demo.dump.age 2> wrong.err
+          RC=$?
+          set -e
+          cat wrong.err
+          [ "$RC" -ne 0 ] || { echo "wrong key opened the file"; exit 1; }
+          echo "WRONG KEY REFUSED OK"
+      - name: Correct key decrypts the exact artifact and the dump restores
+        env:
+          PGPASSWORD: restore
+        run: |
+          set -euo pipefail
+          age -d -i throwaway.key -o demo.dump demo.dump.age
+          sha256sum -c demo.dump.sha256
+          R="-h localhost -U postgres"
+          psql $R -q -d postgres -c "create database restoredb"
+          pg_restore $R --no-owner -d restoredb demo.dump
+          psql $R -At -d restoredb -c "select 'orders', count(*), md5(string_agg(note, ',' order by id)) from public.orders_demo union all select 'refunds', count(*), md5(string_agg(amount::text, ',' order by id)) from public.refunds_demo" > restored-checks.txt
+          cat restored-checks.txt
+          diff src-checks.txt restored-checks.txt
+          echo "DECRYPT AND RESTORE OK: restored copy matches the source (hash and row counts)"
