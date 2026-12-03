@@ -357,6 +357,8 @@ export interface Database {
       issue_signup_code: { Args: { p_user: string; p_hash: string }; Returns: string };
       check_signup_code: { Args: { p_user: string; p_hash: string }; Returns: string };
       get_gateway_for_webhook: { Args: { p_seller: string; p_gateway: string }; Returns: Json | null };
+      gateway_sealed_for: { Args: { p_seller: string; p_gateway: string }; Returns: string };
+      set_gateway_enabled_verified: { Args: { p_seller: string; p_gateway: string; p_enabled: boolean; p_sealed_sha256: string | null }; Returns: undefined };
       record_gateway_intention: { Args: { p_public_id: string; p_paymob_order: string }; Returns: boolean };
       admin_issue_email_code: { Args: { p_hash: string }; Returns: string };
       admin_verify_email_code: { Args: { p_hash: string }; Returns: string };

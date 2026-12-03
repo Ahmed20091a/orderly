@@ -1,6 +1,8 @@
 "use server";
 
-import { supabaseServer } from "@/lib/supabase/server";
+import { createHash } from "node:crypto";
+import { supabaseServer, serviceRpc } from "@/lib/supabase/server";
+import { unseal } from "@/lib/gateways/seal";
 import { enforceRateLimit, tooMany } from "@/lib/rate-limit";
 import { sanitizeConfig } from "@/lib/pricing";
 import { EMPTY_GATEWAY, GATEWAY_IDS, GATEWAYS, isGatewayId, type GatewayId, type GatewayMode, type GatewayState } from "@/lib/gateways/catalog";
@@ -95,13 +97,28 @@ export async function setGatewayEnabledAction(id: GatewayId, enabled: boolean): 
   if (!user) return { ok: false, error: LOGIN };
   const limited = await enforceRateLimit("gateway-toggle", user.id, 30, 60 * 60 * 1000);
   if (!limited.ok) return tooMany(limited);
-  // 0132: enabled flips only through the definer-checked RPC — the authenticated column
-  // grant is gone, so the raw API can no longer self-activate a gateway.
-  const upd = await supabase.rpc("set_gateway_enabled", { p_gateway: id, p_enabled: Boolean(enabled) });
-  if (upd.error) {
-    const msg = String(upd.error?.message ?? "");
-    if (msg.includes("gateway_not_found") || msg.includes("gateway_not_sealed")) return { ok: false, error: "احفظ مفاتيح البوابة الأول" };
-    return { ok: false, error: "تعذر التحديث" };
+  // 0132/0134: enabled flips only through definer-checked functions. Turning a gateway ON is checked by the server:
+  // the stored keys must decrypt (AES-GCM + AAD) and the enable is bound to the exact value that was checked.
+  if (enabled) {
+    const stored = await serviceRpc("gateway_sealed_for", { p_seller: user.id, p_gateway: id });
+    const sealed = stored.data;
+    if (stored.error || typeof sealed !== "string" || sealed.length === 0) return { ok: false, error: "احفظ مفاتيح البوابة الأول" };
+    if (!unseal(id, sealed)) return { ok: false, error: "مفاتيح البوابة مش سليمة، احفظها تاني" };
+    const sha = createHash("sha256").update(sealed, "utf8").digest("hex");
+    const on = await serviceRpc("set_gateway_enabled_verified", { p_seller: user.id, p_gateway: id, p_enabled: true, p_sealed_sha256: sha });
+    if (on.error) {
+      const msg = String(on.error.message ?? "");
+      if (msg.includes("gateway_not_found") || msg.includes("gateway_not_sealed")) return { ok: false, error: "احفظ مفاتيح البوابة الأول" };
+      if (msg.includes("sealed_changed")) return { ok: false, error: "المفاتيح اتغيرت، جرّب تاني" };
+      return { ok: false, error: "تعذر التحديث" };
+    }
+  } else {
+    const upd = await supabase.rpc("set_gateway_enabled", { p_gateway: id, p_enabled: false });
+    if (upd.error) {
+      const msg = String(upd.error?.message ?? "");
+      if (msg.includes("gateway_not_found")) return { ok: false, error: "احفظ مفاتيح البوابة الأول" };
+      return { ok: false, error: "تعذر التحديث" };
+    }
   }
   return syncPayOption(supabase, user.id, id);
 }
