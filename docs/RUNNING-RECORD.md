@@ -194,3 +194,6 @@ Question (raised 20:54): seller_is_active() treats status 'pending' as active, s
 
 ## 2026-12-03 21:28 EET — 0138 applied to prod + evidence pack + admin approve live test PASSED
 0138 (default privileges tighten) applied to prod 21:22 EET after full local gates (vitest 486/486, test:db 26/26). Prod verified: new-object probe all-false, existing grants intact, schema_migrations 0138 present, health ok. CI 2c2ec34 + 67684a1 success. Evidence for ChatGPT's two -1s captured on prod (postgres is the only object owner in public; supabase_admin owns 0 objects and its defaults are not alterable: permission denied; rollback SQL proven live inside a rolled-back txn with full privilege matrix). Admin approve live test PASSED: aal2 via Ahmed's TOTP, seller 3 pending -> approved via admin UI -> active, DB-verified, no residue.
+
+## 2026-12-03 21:39 EET — Shopify 12 re-verified live (fresh login, no passkey, no ban)
+Fresh cookieless run: Shopify -> Google full-identifier -> vault password -> 2SV Google Authenticator (vault totp_code, accepted first try) -> one extra Google risk SMS to **68 (Ahmed approved send, relayed code) -> admin.shopify.com/store/orderly-pii-test landed 21:39:01. Screenshot /downloads/cloud-browser-20261203-193926.png. Pack: /downloads/PACK-shopify12-fresh-login.txt. Item stays "awaiting" for reviewer confirmation.

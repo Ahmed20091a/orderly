@@ -53,3 +53,6 @@ The enrolled method is Google Authenticator (screenshot 4), and the verified log
 ## Retry note (2026-12-03 18:14 EET)
 
 Second attempt to re-capture the Authenticator code-entry screen on the trusted config-c saving profile: Google's risk engine passed the password, then served an "unusual activity" SMS challenge and withheld the alternate-method list (three "Try another way" clicks did not advance; no SMS was sent, per the standing rule). The code-entry screen remains covered by the 17:14 verified login through the vault Authenticator code; a fresh capture needs a lower-risk session or the account owner completing the challenge.
+
+## Re-verification run 3 (2026-12-03 21:35-21:39, fresh profile, no saved cookies)
+Full strict path repeated tonight: identifier typed manually, vault password, 2SV via Google Authenticator (vault totp_code, accepted first try). Google's risk engine then demanded one SMS to the account phone **68 (fresh-profile policy; "try another way" looped). With the owner's one-time SMS code the login completed at 21:39:01 on admin.shopify.com/store/orderly-pii-test (screenshot cloud-browser-20261203-193926.png). No passkey involved, no ban encountered.
