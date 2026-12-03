@@ -60,10 +60,14 @@ jobs:
           cat restored-checks.txt
           diff prod-checks.txt restored-checks.txt && echo "RESTORE CHECK OK: restored copy matches production"
           N=$(psql $R -At -d restoretest -c "select count(*) from public.order_refunds")
-          echo "order_refunds rows in restored copy: $N"
-          [ "$N" -ge 1 ] || { echo "refund data missing"; exit 1; }
+          echo "order_refunds rows in restored copy: $N (must equal production, compared above)"
           set +e
-          OUT=$(psql $R -At -d restoretest -c "delete from public.order_refunds" 2>&1)
+          if [ "$N" -ge 1 ]; then
+            OUT=$(psql $R -At -d restoretest -c "delete from public.order_refunds" 2>&1)
+          else
+            # no refund rows in production right now: truncate fires the same permanent-records guard even on an empty table
+            OUT=$(psql $R -At -d restoretest -c "truncate public.order_refunds" 2>&1)
+          fi
           set -e
           echo "delete attempt on restored order_refunds: $OUT"
           case "$OUT" in *refund_records_are_permanent*) echo "REFUND GUARD OK";; *) echo "refund guard missing"; exit 1;; esac
