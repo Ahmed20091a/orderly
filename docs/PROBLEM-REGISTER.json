@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03 21:34 EET (شوبيفاي 11 أُغلق بأمر أحمد: ChatGPT 100 + Codera/Gemini OK؛ تحفظا ChatGPT بندان مفتوحان 13/14)",
+ "updated": "2026-12-03 22:55 EET (بند مفتوح جديد: أكواد استرداد جوجل للحساب التجريبي — بأمر أحمد؛ لا تغيير في أي حالة)",
  "version": "v10.1.53 + migration 0131",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -228,6 +228,11 @@
      "open",
      "اختبار موافقة الأدمن الحي على بائع معلّق",
      "محجوب على TOTP حساب الأدمن — بانتظار كود من أحمد (seller 3 رجع active)"
+    ],
+    [
+     "open",
+     "أكواد استرداد احتياطية (backup codes) لحساب جوجل التجريبي",
+     "orderlyeg.app@gmail.com — وافق أحمد على التوليد 2026-12-03 22:33؛ التخزين في الـ vault فقط، مش مولّدة لسه"
     ]
    ]
   },
