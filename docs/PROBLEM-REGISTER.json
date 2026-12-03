@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-03 17:35 EET (internal appends only; board frozen)",
-  "version": "v10.1.52 + migration 0129",
+  "updated": "2026-12-03 17:42 EET (items added per Ahmed 17:40; statuses frozen)",
+  "version": "v10.1.53 + migration 0131",
   "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
   "sections": [
     {
