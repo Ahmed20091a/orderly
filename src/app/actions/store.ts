@@ -44,6 +44,7 @@ function translateStoreError(message: string) {
   if (message.includes("invalid_store_slug")) return "الرابط غير صالح أو محجوز، اختار غيره";
   if (message.includes("products_limit_reached")) return "وصلت الحد الأقصى للمنتجات (100)";
   if (message.includes("free_plan_limit_reached")) return "وصلت لحد الخطة المجانية للطلبات هذا الشهر";
+  if (message.includes("seller_pending")) return "متجرك لسه قيد المراجعة. هتقدر تستقبل الطلبات بعد ما فريق Orderly يفعّل حسابك.";
   if (message.includes("seller_suspended")) return "الحساب موقوف، تواصل مع الدعم";
   if (message.includes("order_pending_review")) return "راجع الطلب الأول بالقبول أو الرفض";
   if (message.includes("idempotency_key_reused")) return "الطلب اتغير بعد ما اتبعت، افتح الصفحة تاني وابعته من جديد";

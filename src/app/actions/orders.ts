@@ -24,6 +24,7 @@ function firstIssue(error: { issues: { message: string }[] }) {
 function translateDbError(message: string) {
   if (message.includes("free_plan_limit_reached"))
     return "وصلت لحد الخطة المجانية للطلبات هذا الشهر";
+  if (message.includes("seller_pending")) return "متجرك لسه قيد المراجعة. هتقدر تستقبل الطلبات بعد ما فريق Orderly يفعّل حسابك.";
   if (message.includes("seller_suspended")) return "الحساب موقوف، تواصل مع الدعم";
   if (message.includes("maintenance_mode")) return "المنصة في وضع الصيانة دلوقتي، إنشاء الطلبات الجديدة متوقف مؤقتًا";
   if (message.includes("order_total_too_large")) return "إجمالي الطلب كبير جدًا";

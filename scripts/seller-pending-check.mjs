@@ -45,7 +45,7 @@ suite.check("pending seller cannot enable a gateway through the seller RPC", e !
 e = await expectError(c, "select public.set_gateway_enabled('paymob', false)");
 suite.check("pending seller gateway RPC refuses (forbidden), nothing to disable", e !== null);
 e = await expectError(c, "insert into public.orders (seller_id, customer_name, customer_phone, total) values ($1,'x','01000000099',10)", [P]);
-suite.check("pending seller cannot create orders", e !== null, e ?? "allowed");
+suite.check("pending seller cannot create orders, with a dedicated seller_pending error", e !== null && /seller_pending/.test(e), e ?? "allowed");
 await actAs(c, { role: "service_role" });
 const pub = (await c.query("select public.get_public_store('pend-shop') as s")).rows[0].s;
 suite.check("a pending store is not public (get_public_store returns nothing)", pub === null, JSON.stringify(pub));

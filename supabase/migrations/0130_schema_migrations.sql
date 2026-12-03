@@ -145,5 +145,6 @@ insert into public.schema_migrations (version, name) values
   ('0132', 'gateway_enable_rpc'),
   ('0133', 'payment_guard_intention'),
   ('0134', 'gateway_enable_verified'),
-  ('0135', 'seller_pending_review')
+  ('0135', 'seller_pending_review'),
+  ('0136', 'orders_pending_error')
 on conflict (version) do nothing;
