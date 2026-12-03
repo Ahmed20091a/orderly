@@ -52,6 +52,24 @@ suite.check("a pending store is not public (get_public_store returns nothing)", 
 const list = (await c.query("select jsonb_array_length(public.list_open_stores(50))::int n")).rows[0].n;
 suite.check("a pending store is not listed", list === 0);
 
+
+// Every other publishing / product / integration path, tested against the pending seller (service role, as the app calls them)
+await actAs(c, { role: "service_role" });
+const jsonOf = (r) => JSON.stringify(Object.values(r.rows[0])[0]);
+const prods = jsonOf(await c.query("select public.list_open_products(null, 50)"));
+suite.check("list_open_products does not return a pending seller's product", !/منتج/.test(prods), prods.slice(0, 80));
+await c.query("select public.capture_lead('pend-shop', 'x', '01000000001', '[]'::jsonb)").catch(() => null);
+suite.check("capture_lead records nothing for a pending store", (await o.query("select count(*)::int n from public.leads where seller_id=$1", [P])).rows[0].n === 0);
+suite.check("get_quote_data returns nothing for a pending store", (await c.query("select public.get_quote_data('pend-shop') as q")).rows[0].q === null);
+e = await expectError(c, "select public.submit_store_order('pend-shop', '{\"name\":\"x\",\"phone\":\"01000000002\",\"address\":\"a\"}'::jsonb, '[]'::jsonb, null::uuid, '{}'::jsonb, null)");
+suite.check("submit_store_order refuses a pending store (store_not_found)", e !== null && /store_not_found/.test(e), e ?? "allowed");
+const sc = await expectError(c, "select public.save_platform_connection($1, 'shopify', '0123456789abcdef0123456789abcdef', 'sealed-pending-test-0000000000')", [P]);
+const conn = (await o.query("select count(*)::int n from public.platform_connections where seller_id=$1", [P])).rows[0].n;
+suite.check("save_platform_connection stores nothing for a pending seller", conn === 0, sc ?? "returned without error");
+const sp = await expectError(c, "select public.save_platform_pull($1, 'shopify', 'x.myshopify.com', 'sealed-pending-test-0000000000')", [P]);
+const pulls = (await o.query("select count(*)::int n from public.platform_pull where seller_id=$1", [P])).rows[0].n;
+suite.check("save_platform_pull stores nothing for a pending seller", pulls === 0, sp ?? "returned without error");
+
 // only an admin can activate
 await actAs(c, { role: "authenticated", sub: P });
 e = await expectError(c, "select public.admin_set_seller_status($1,'active')", [P]);
@@ -71,6 +89,10 @@ suite.check("an invalid status is refused", e !== null && (await status(P)) === 
 await actAs(c, { role: "service_role" });
 const pub2 = (await c.query("select public.get_public_store('pend-shop') as s")).rows[0].s;
 suite.check("after activation the store is public", pub2 !== null);
+const prods2 = JSON.stringify((await c.query("select public.list_open_products(null, 50) as r")).rows[0].r);
+const sc2 = await expectError(c, "select public.save_platform_connection($1, 'shopify', '0123456789abcdef0123456789abcdef', 'sealed-pending-test-0000000000')", [P]);
+suite.check("control: the same save_platform_connection call succeeds once the seller is active (so bad_input above was the status gate)", sc2 === null, sc2 ?? "");
+suite.check("control: after activation the same product listing and quote data do return the store", /منتج/.test(prods2) && (await c.query("select public.get_quote_data('pend-shop') as q")).rows[0].q !== null, prods2.slice(0, 60));
 e = await expectError(o, "update public.sellers set status='weird' where id=$1", [P]);
 suite.check("the constraint refuses unknown statuses", e !== null);
 
