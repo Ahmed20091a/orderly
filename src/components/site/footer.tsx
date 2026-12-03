@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { APP_VERSION } from "@/lib/version";
+import { EmailCopyButton, EmailLink } from "./email-link";
 import { Logo } from "./navbar";
 
 export function SiteFooter() {
@@ -78,11 +79,6 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/forgot-password">
-                استرجاع كلمة السر
-              </Link>
-            </li>
-            <li>
               <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/contact">
                 تواصل معانا
               </Link>
@@ -103,9 +99,11 @@ export function SiteFooter() {
       <div className="border-t border-slate-200/80 py-5 text-center text-[12px] text-ink-mute">
         <p className="mx-auto mb-3 max-w-2xl px-4 leading-6 text-ink-mute/90">
           Orderly منصة مجانية بتساعد البائعين على السوشيال ميديا ينظموا طلباتهم في مكان واحد: سجّل الطلب وابعت للعميل لينك تتبع. المنصة في تطوير مستمر وتقدر تحمّل نسخة من طلباتك بضغطة زر. بياناتك محمية وكل تاجر بيشوف طلباته بس. الدفع بيتم مباشرة بين البائع والعميل، وOrderly مش بتستلم أي فلوس. للتواصل:{" "}
-          <a className="font-bold text-ink hover:underline" href="mailto:orderlyeg.app@gmail.com">
-            orderlyeg.app@gmail.com
-          </a>
+          <EmailLink
+            className="font-bold text-ink hover:underline"
+            email="orderlyeg.app@gmail.com"
+          />
+          <EmailCopyButton email="orderlyeg.app@gmail.com" />
           . من تطوير أحمد عيد.
         </p>
         © {new Date().getFullYear()} Orderly. كل الحقوق محفوظة.{" "}

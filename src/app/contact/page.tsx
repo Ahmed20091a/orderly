@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Mail, MessageCircle, MessagesSquare } from "lucide-react";
+import { EmailCopyButton } from "@/components/site/email-link";
 import { LegalPage, Section } from "@/components/site/legal-page";
 import { useApi } from "@/lib/api";
 import { supportWhatsappLink } from "@/lib/support-link";
@@ -38,10 +39,31 @@ export default function ContactPage() {
             <span className="text-[13px] leading-6 text-ink-soft">ابعتلنا رسالة على واتساب.</span>
           </a>
         ) : null}
-        <a href={`mailto:${SUPPORT_EMAIL}`} className={card}>
+        <a
+          href={`mailto:${SUPPORT_EMAIL}`}
+          onClick={(e) => {
+            const w = window.open(
+              `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(SUPPORT_EMAIL)}`,
+              "_blank",
+              "noopener,noreferrer"
+            );
+            if (w) e.preventDefault();
+          }}
+          className={card}
+        >
           <Mail className="h-5 w-5 text-brand-700" aria-hidden="true" />
           <span className="text-[15px] font-bold text-ink">البريد الإلكتروني</span>
-          <span dir="ltr" className="text-[13px] leading-6 text-ink-soft">{SUPPORT_EMAIL}</span>
+          <span dir="ltr" className="inline-flex items-center gap-1 text-[13px] leading-6 text-ink-soft">
+            {SUPPORT_EMAIL}
+            <span
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+            >
+              <EmailCopyButton email={SUPPORT_EMAIL} />
+            </span>
+          </span>
         </a>
         <button type="button" onClick={openHelpChat} className={card}>
           <MessagesSquare className="h-5 w-5 text-brand-700" aria-hidden="true" />
