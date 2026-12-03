@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03 16:18 EET",
+ "updated": "2026-12-03 16:29 EET",
  "version": "v10.1.52 + migration 0128",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -229,7 +229,7 @@
     [
      "fixed",
      "3 مفاتيح أجنبية بدون فهرس (طلبات/مدفوعات)",
-     "0126"
+     "0129: ٥ فهارس FK (order_payments/help_tickets seller+user, push_subscriptions admin_user, payment_exception_notifications seller) مطبقة على الإنتاج 16:29"
     ],
     [
      "fixed",
@@ -242,9 +242,9 @@
      "اختبار أسبوعي بمفتاح تجريبي، مش بمفتاح المالك"
     ],
     [
-     "open",
+     "fixed",
      "5 مفاتيح أجنبية صغيرة بدون فهرس",
-     "جداول صغيرة، منخفض"
+     "0129: ٥ فهارس FK (order_payments/help_tickets seller+user, push_subscriptions admin_user, payment_exception_notifications seller) مطبقة على الإنتاج 16:29"
     ],
     [
      "open",

@@ -48,3 +48,8 @@ Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet s
   6. Admin authz checks the DB (admin_access/admin_email_verified) plus session aal, not stale JWT claims.
   7. pg_stat_statements: no application query in top mean or total time; admin_stats count is a 4.4 ms seq scan at 287 orders (grows linearly - watch, not a problem at this scale).
 - Fixes needed: none. New problem items: none.
+
+## Migration 0129 fk indexes round 2 (2026-12-03 16:29 EET)  [not sent]
+- What: 5 plain indexes on the only FK columns still unindexed: order_payments.seller_id, help_tickets.seller_id, help_tickets.user_id, push_subscriptions.admin_user, payment_exception_notifications.seller_id. (orders.customer_user_id, orders.replacement_of, platform_events.order_id were already covered by partial indexes.)
+- Evidence: applied to prod, all 5 present in pg_indexes; zero FK columns left without a first-column index; vitest 10/10 incl. the new 0129 test. No code change, no deploy needed; index add is compatible both directions.
+- Gaps: none for this item.

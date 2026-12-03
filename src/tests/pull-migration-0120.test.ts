@@ -67,3 +67,17 @@ describe("migration 0128 (database map comments)", () => {
     for (const l of lines) expect(l).toMatch(/^comment on (table|view) public\.\w+ is '\[\d-[A-Z-]+\] /);
   });
 });
+
+describe("migration 0129 (fk indexes round 2)", () => {
+  const s = readFileSync("supabase/migrations/0129_fk_indexes_round2.sql", "utf8");
+  it("indexes exactly the five uncovered foreign-key columns, idempotently", () => {
+    const m = [...s.matchAll(/create index if not exists (\w+) on public\.(\w+) \((\w+)\);/g)];
+    expect(m.map((x) => [x[1], x[2], x[3]])).toEqual([
+      ["order_payments_seller_idx", "order_payments", "seller_id"],
+      ["help_tickets_seller_idx", "help_tickets", "seller_id"],
+      ["help_tickets_user_idx", "help_tickets", "user_id"],
+      ["push_subscriptions_admin_user_idx", "push_subscriptions", "admin_user"],
+      ["payment_exception_notifications_seller_idx", "payment_exception_notifications", "seller_id"],
+    ]);
+  });
+});
