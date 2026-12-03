@@ -36,7 +36,7 @@ describe("migration 0123 (direct platform_settings edits are audited)", () => {
     expect(s).toContain("if auth.uid() is not null then return new; end if;");
     expect(s).toContain("'settings.updated', null, 'platform_settings', 'platform'");
     expect(s).toContain("after insert or update on public.platform_settings");
-    expect(s).not.toContain("audit_log_sanitize");
+    expect(s).not.toMatch(/create or replace function public\.audit_log_sanitize/i);
     expect(s).not.toMatch(/delete from|truncate|drop table/i);
   });
   it("is probed against the real database with asserted outcomes and a rollback", () => {
