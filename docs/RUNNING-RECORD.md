@@ -118,3 +118,16 @@ Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet s
 - Cleanup: order 29805bc2 unpaid + paymob_order_id null; paytest3 store_open=false; order_payments test rows kept as records (2 open review rows by design); owner-alert emails at 16:52 (duplicate_paid) and 17:12 (order_mismatch) are test artifacts.
 - SHOPIFY 12 SOLVED 17:14: fresh --no-save-cookies session, Shopify -> Google SSO (full identifier path, not remembered account) -> password -> mandatory 2SV -> NEW "Google Authenticator" option -> vault totp_code accepted first try -> admin.shopify.com/store/orderly-pii-test. Screenshot /downloads/cloud-browser-20261203-151500.png. Fresh logins now fully automatable without Ahmed's phone, 2FA strengthened not weakened.
 - Round-2 pack UPDATED (17:20) with items 2 and 5 rewritten; secret-scanned clean; sent to parent with the Shopify admin screenshot.
+
+## 2026-12-03 ~17:30 EET — Clean Paymob paid e2e on a NEW order (ChatGPT round-3 ask)
+Full real buyer path, no synthetic bindings:
+1. New order via the real storefront server action: order dded5981-87eb-47ac-aa3b-6d07c98311c5 (public 2ed2c031…), buyer "Clean Buyer", 2 × منتج تجريبي + delivery = 260.00 EGP, payment method Paymob. Store paytest3 (test seller 3, e45e6402-…) was opened for the test and closed after.
+2. Real intention: /api/pay/start returned 200 with a Unified Checkout URL; order bound to Paymob order 669292307 by the app itself.
+3. Real test-mode payment on eg.checkout.paymob.com: card 5123456789012346 / 12/28 / 123, 3DS auto-passed, transaction 587380490 (integration 6083651).
+4. Real signed server callback (HMAC verified by the app) flipped the order to paid at 15:27:06 UTC; buyer track page shows الدفع: مدفوع / 260 ج.م.
+5. Exactly ONE order_payments row: 1f7e57a8-d565-44a2-a7b2-ec12cea8ba5a, paymob, provider_txn 587380490, 26000 cents, outcome=paid, paymob_order_id 669292307.
+6. Replay check: reconstructed the same callback (fields from Paymob's own success-redirect params; HMAC computed in-page with WebCrypto from the vaulted HMAC — secret never left the browser) and POSTed it to the webhook → HTTP 200 {"result":"duplicate"}; still exactly one payment row, order still paid. Also confirmed the in-page digest equals Paymob's own redirect HMAC byte-for-byte.
+Housekeeping found+fixed during staging: re-sealing via the app form had removed "paymob" from store_configs.payOptions (trigger disables the gateway on re-seal; SQL re-enable does not re-sync payOptions) — added paymob for the test, then restored the original ["instapay","vodafone_cash","cash"]. Gateway row left enabled=true as before.
+Cleanup after capture: order set back to unpaid + paymob_order_id null; store_open=false. The payment row is kept as a record (disclosed).
+Notes: the old scratch file /tmp/test_hmac_secret.txt held a STALE hmac value (the re-save on 17:11 sealed the vault's correct HMAC) — removed; correct secret lives only in vault entry "Paymob HMAC (Orderly test)". Vault login "Paymob (Orderly sandbox)" failed dashboard sign-in (LOGIN-401): password stale, needs refresh next time dashboard access is required.
+Evidence: screenshot /downloads/cloud-browser-20261203-153021.png (track page paid); replay body /tmp/replay_body.json; response {"result":"duplicate"}.
