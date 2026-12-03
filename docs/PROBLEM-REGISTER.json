@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03 16:36 EET",
+ "updated": "2026-12-03 16:33 EET",
  "version": "v10.1.52 + migration 0129",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -252,14 +252,14 @@
      "مقبول حاليًا"
     ],
     [
-     "awaiting",
+     "open",
      "مفيش جدول تاريخ migrations",
-     "ميجريشن 0130: جدول schema_migrations اتعمل واتعبّى بـ130 صف (0001-0130)، RLS شغال ومفيش وصول لأنون/authenticated. CI بيجبر أي ميجريشن جديدة تسجل نفسها."
+     "بتتطبق يدويًا بـ psql"
     ],
     [
-     "partial",
+     "open",
      "16 استعلام بيجيب كل الأعمدة (select *) بدل اللازم",
-     "اتصلحت في الكود: الـ16 استعلام بقت قوائم أعمدة صريحة (ORDER_COLS/ITEM_COLS/SELLER_COLS ومنتجات وليدز) - tsc نضيف و467 تيست ناجحة. لسه محتاجة ديبلوي عشان تبقى حية."
+     "من الفيديو، خطوة 2، منخفض"
     ]
    ]
   },
