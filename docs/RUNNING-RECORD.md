@@ -1,0 +1,28 @@
+# Orderly running record (for the next collected reviewer package)
+
+Rule from Ahmed (2026-12-03 14:41 EET): keep every change here and send to reviewers as one collected package, not one-off items.
+Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet sent to reviewers unless marked SENT.
+
+## v10.1.51, commit 435497d, migration 0126 (2026-12-03)  [not sent]
+- What: owner mail and admin push on signup and help routes run after the response (src/lib/background.ts); store page reads cached 60 s; indexes order_payments_order_idx, platform_events_order_idx, payment_exception_notifications_payment_idx.
+- Evidence: vitest 463, tsc, lint clean; CI run 47097163286 (code) and 47097809177 (0126) green; prod EXPLAIN review, slowest 2.3 ms; / /login /s/paytest3 200.
+- Gaps: open-store cached path not live-verified (no open store); ISR impossible with per-request CSP nonce; 5 small FKs unindexed.
+
+## v10.1.52, commit c2e1ddf, migration 0127 (2026-12-03)  [not sent as a package; item 10 closed by both reviewers]
+- What: Shopify pull stores why a pull failed: auth, pii, throttled, unavailable, network, bad_response, error. Arabic label per cause on the pull card and the sync button. 0127 only widens the status CHECK, applied before deploy.
+- Evidence: vitest 465 passed, tsc and lint clean; pull-check 33/33; acl-audit-check 17/17; CI green on c2e1ddf; prod constraint lists 10 statuses.
+- Live test (real prod, real store orderly-pii-test, screenshots in /downloads/live10): 
+  1. Store address changed to a store that does not exist, real sync button: Shopify returned 404, stored unavailable, card showed the unavailable message. Restored the address, sync went back to ok, cursor unchanged.
+  2. Connect form with a fake token: Shopify refused it, UI showed the rejected-key message, nothing saved.
+- Honest gaps: throttled, network and bad_response not induced live (would need hammering Shopify or breaking its network); stored auth not induced live (revoking the seed token would destroy it); those are covered by unit tests only.
+
+## 0128 database map comments (2026-12-03)  [not sent]
+- What: all 35 public tables and views carry a comment starting with a group name (9 groups); docs/DATABASE-MAP.md. Comments only, nothing renamed or moved.
+- Evidence: prod query shows 0 objects without a comment; site 200 after; vitest test for the migration.
+- Gaps: groups exist as comments only, not as separate schemas (moving tables would break the live app).
+
+## Problems board (2026-12-03)
+- docs/PROBLEM-REGISTER.json is the source of truth: 44 fixed, 8 partial, 24 open at 14:37. Section for the 6 MEDOCODE steps added with a strict audit: 0 full, 4 partial, 2 open.
+
+## Pending in this record
+- Button test of v10.1.52 (phone and PC, public and dashboard): see report in chat; PC pages timed out in part.
