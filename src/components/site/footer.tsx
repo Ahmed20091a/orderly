@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { APP_VERSION } from "@/lib/version";
-import { EmailCopyButton, EmailLink } from "./email-link";
+import { EmailCopyButton, EmailLink, EmailMailtoLink } from "./email-link";
 import { Logo } from "./navbar";
 
 export function SiteFooter() {
@@ -104,6 +104,7 @@ export function SiteFooter() {
             email="orderlyeg.app@gmail.com"
           />
           <EmailCopyButton email="orderlyeg.app@gmail.com" />
+          <EmailMailtoLink email="orderlyeg.app@gmail.com" className="mx-1 hover:text-ink hover:underline" />
           . من تطوير أحمد عيد.
         </p>
         © {new Date().getFullYear()} Orderly. كل الحقوق محفوظة.{" "}

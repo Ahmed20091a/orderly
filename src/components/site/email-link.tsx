@@ -7,8 +7,9 @@ const GMAIL_COMPOSE = "https://mail.google.com/mail/?view=cm&fs=1&to=";
 
 /**
  * Support-email link that opens a Gmail compose window (prefilled) in a new
- * tab. The href stays mailto: so browsers/devices without Gmail access (or
- * with popups blocked) still get their default mail app as a fallback.
+ * tab. A plain anchor with target=_blank: popup blockers never stop it,
+ * unlike window.open. For people who use a real mail app instead of Gmail
+ * web, pair it with <EmailMailtoLink> as the fallback.
  */
 export function EmailLink({
   email,
@@ -17,19 +18,23 @@ export function EmailLink({
   email: string;
   className?: string;
 }) {
-  function openCompose(e: React.MouseEvent<HTMLAnchorElement>) {
-    const w = window.open(
-      `${GMAIL_COMPOSE}${encodeURIComponent(email)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
-    if (w) {
-      e.preventDefault();
-    }
-  }
   return (
-    <a className={className} href={`mailto:${email}`} onClick={openCompose}>
+    <a
+      className={className}
+      href={`${GMAIL_COMPOSE}${encodeURIComponent(email)}`}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
       {email}
+    </a>
+  );
+}
+
+/** mailto: fallback for visitors who use a default mail app instead of Gmail web. */
+export function EmailMailtoLink({ email, className }: { email: string; className?: string }) {
+  return (
+    <a className={className} href={`mailto:${email}`}>
+      تطبيق البريد
     </a>
   );
 }

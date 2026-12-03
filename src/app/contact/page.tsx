@@ -40,15 +40,9 @@ export default function ContactPage() {
           </a>
         ) : null}
         <a
-          href={`mailto:${SUPPORT_EMAIL}`}
-          onClick={(e) => {
-            const w = window.open(
-              `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(SUPPORT_EMAIL)}`,
-              "_blank",
-              "noopener,noreferrer"
-            );
-            if (w) e.preventDefault();
-          }}
+          href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(SUPPORT_EMAIL)}`}
+          target="_blank"
+          rel="noopener noreferrer"
           className={card}
         >
           <Mail className="h-5 w-5 text-brand-700" aria-hidden="true" />

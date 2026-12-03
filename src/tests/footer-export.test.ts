@@ -11,11 +11,11 @@ describe("footer About and weekly copy reminder", () => {
     expect(footer).toContain('email="orderlyeg.app@gmail.com"');
     expect(footer).toContain("أحمد عيد");
   });
-  it("email link opens Gmail compose in a new tab with mailto as href fallback", () => {
+  it("email link opens Gmail compose in a new tab with a mailto fallback", () => {
     expect(emailLink).toContain("mail.google.com/mail/?view=cm&fs=1&to=");
     expect(emailLink).toContain("href={`mailto:${email}`}");
-    expect(emailLink).toContain('"_blank"');
-    expect(emailLink).toContain("noopener,noreferrer");
+    expect(emailLink).toContain('target="_blank"');
+    expect(emailLink).toContain('rel="noopener noreferrer"');
   });
   it("invents no company or registration data", () => {
     expect(footer).not.toMatch(/سجل تجاري|رقم ضريبي|شركة/);
