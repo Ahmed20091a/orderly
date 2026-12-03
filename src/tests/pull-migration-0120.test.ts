@@ -58,3 +58,12 @@ describe("migration 0127 (failure reasons)", () => {
     expect(s).not.toMatch(/delete from|truncate|drop table/i);
   });
 });
+
+describe("migration 0128 (database map comments)", () => {
+  const s = readFileSync("supabase/migrations/0128_database_map_comments.sql", "utf8");
+  it("is comments only and every comment names its group", () => {
+    const lines = s.split("\n").filter((l) => l.trim() && !l.startsWith("--"));
+    expect(lines.length).toBeGreaterThan(30);
+    for (const l of lines) expect(l).toMatch(/^comment on (table|view) public\.\w+ is '\[\d-[A-Z-]+\] /);
+  });
+});
