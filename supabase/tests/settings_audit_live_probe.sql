@@ -1,18 +1,46 @@
--- Real-database probe: a direct edit of platform_settings now writes an audit_log row. Rolled back, outcomes asserted.
+-- Real-database probe for migration 0124 (trigger = single audit writer). One rolled-back transaction, outcomes asserted.
+-- Audit rows are counted by the writing transaction (xmin = txid_current), so other sessions cannot change the counts.
 -- Usage: psql -v ON_ERROR_STOP=1 -f supabase/tests/settings_audit_live_probe.sql
 begin;
+select 'db_identity', current_database(), current_user, inet_server_addr()::text as server_ip, (select setting from pg_settings where name='server_version') as pg_version, (select count(*) from pg_tables where schemaname='public') as public_tables;
+create temp table _probe_result(step text, ok boolean, detail text) on commit drop;
 do $$
-declare before_n int; after_n int; old_v jsonb; last_lim int; last_actor uuid;
+declare
+  n int; last_lim int; last_actor uuid; old_v jsonb; e text;
+  me uuid := '00000000-0000-4000-8000-000000000abc';
 begin
   select value into old_v from platform_settings where key = 'platform';
-  select count(*) into before_n from audit_log where action = 'settings.updated';
+  -- 1 direct edit, no claim: one row, actor null, logged = stored
   update platform_settings set value = jsonb_set(value, '{freePlanMonthlyOrders}', '75') where key = 'platform';
-  select count(*) into after_n from audit_log where action = 'settings.updated';
-  if after_n <> before_n + 1 then raise exception 'FAIL: a direct settings edit must write exactly one audit row (before %, after %)', before_n, after_n; end if;
-  select (details ->> 'freePlanMonthlyOrders')::int, actor_id into last_lim, last_actor from audit_log where action = 'settings.updated' order by created_at desc, id desc limit 1;
-  if last_lim <> 75 or last_actor is not null then raise exception 'FAIL: audit row must carry the new limit 75 and actor_id null (got %, %)', last_lim, last_actor; end if;
-  raise notice 'PASS direct settings edit is audited (new limit 75, actor_id null = direct database change)';
-  update platform_settings set value = old_v where key = 'platform';
+  select count(*) into n from audit_log where action='settings.updated' and xmin::text::bigint = txid_current();
+  select (details->>'freePlanMonthlyOrders')::int, actor_id into last_lim, last_actor from audit_log where action='settings.updated' and xmin::text::bigint = txid_current() order by id desc limit 1;
+  if n <> 1 or last_lim <> 75 or last_actor is not null then raise exception 'FAIL direct edit: rows %, limit %, actor %', n, last_lim, last_actor; end if;
+  raise notice 'PASS direct edit: 1 row, limit 75, actor null';
+  -- 2 claim-set direct edit: still audited once, actor = claimed uid
+  perform set_config('request.jwt.claim.sub', me::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', me, 'role', 'authenticated')::text, true);
+  update platform_settings set value = jsonb_set(value, '{freePlanMonthlyOrders}', '80') where key = 'platform';
+  select count(*) into n from audit_log where action='settings.updated' and xmin::text::bigint = txid_current();
+  select actor_id into last_actor from audit_log where action='settings.updated' and xmin::text::bigint = txid_current() order by id desc limit 1;
+  if n <> 2 or last_actor is distinct from me then raise exception 'FAIL claim-set edit: total rows %, actor %', n, last_actor; end if;
+  raise notice 'PASS claim-set edit: audited once more (actor = claimed uid, not skipped)';
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('request.jwt.claims', '', true);
+  -- 3 out of range: rejected, no new row
+  begin
+    update platform_settings set value = jsonb_set(value, '{freePlanMonthlyOrders}', '10001') where key = 'platform';
+    raise exception 'FAIL out-of-range write was accepted';
+  exception when check_violation then raise notice 'PASS out-of-range 10001 rejected by platform_settings_limit_range';
+  end;
+  select count(*) into n from audit_log where action='settings.updated' and xmin::text::bigint = txid_current();
+  if n <> 2 then raise exception 'FAIL rejected write left an audit row (%)', n; end if;
+  -- 4 delete: one row with the effective limit
+  delete from platform_settings where key = 'platform';
+  select count(*) into n from audit_log where action='settings.updated' and xmin::text::bigint = txid_current();
+  select (details->>'freePlanMonthlyOrders')::int into last_lim from audit_log where action='settings.updated' and xmin::text::bigint = txid_current() order by id desc limit 1;
+  if n <> 3 or last_lim <> 50 then raise exception 'FAIL delete: total rows %, limit %', n, last_lim; end if;
+  raise notice 'PASS delete audited once (effective limit 50)';
 end $$;
 rollback;
 select 'limit_after_rollback', value ->> 'freePlanMonthlyOrders' from platform_settings where key = 'platform';
+select 'audit_function_has_single_writer', (select count(*) from pg_proc where proname='admin_update_settings' and prosrc ilike '%audit_log%') = 0 as admin_rpc_no_own_insert;

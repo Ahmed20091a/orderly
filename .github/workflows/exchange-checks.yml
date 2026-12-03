@@ -83,6 +83,8 @@ jobs:
         run: npm run test:rating-token
       - name: تدقيق رسائل المساعدة
         run: npm run test:help-audit
+      - name: تدقيق تغييرات إعدادات المنصة
+        run: npm run test:settings-audit
       - name: دورة حياة محادثات الدعم
         run: npm run test:help-lifecycle
       - name: سجلات الاسترداد
