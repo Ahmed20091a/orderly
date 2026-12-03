@@ -229,7 +229,7 @@
     [
      "fixed",
      "3 مفاتيح أجنبية بدون فهرس (طلبات/مدفوعات)",
-     "0129: ٥ فهارس FK (order_payments/help_tickets seller+user, push_subscriptions admin_user, payment_exception_notifications seller) مطبقة على الإنتاج 16:29"
+     "0126"
     ],
     [
      "fixed",
