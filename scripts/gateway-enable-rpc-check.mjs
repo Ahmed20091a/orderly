@@ -94,15 +94,55 @@ await x.query("begin");
 await x.query(`select public.set_gateway_enabled_verified($1,'paymob',true,$2)`, [A, verifiedHash]);
 let yDone = false;
 const yUpdate = y.query(`update public.seller_gateways set sealed=repeat('z',40) where seller_id=$1 and gateway='paymob'`, [A]).then(() => { yDone = true; });
-await new Promise((r) => setTimeout(r, 600));
-const waiting = (await o.query(`select count(*)::int n from pg_stat_activity where wait_event_type='Lock' and query like 'update public.seller_gateways set sealed=repeat(%'`)).rows[0].n;
-suite.check("a concurrent re-seal waits for the verified enable's row lock", waiting === 1 && yDone === false, `waiting=${waiting} done=${yDone}`);
+// deterministic: poll pg_stat_activity until the concurrent re-seal is actually recorded as waiting on a
+// lock (or a 5s timeout fails the check) — no fixed sleep.
+const waiterSql = `select count(*)::int n from pg_stat_activity where wait_event_type='Lock' and query like 'update public.seller_gateways set sealed=repeat(%'`;
+let waiting = 0;
+const pollStart = Date.now();
+while (Date.now() - pollStart < 5000) {
+  waiting = (await o.query(waiterSql)).rows[0].n;
+  if (waiting === 1) break;
+  await new Promise((r) => setTimeout(r, 25));
+}
+const pollMs = Date.now() - pollStart;
+suite.check("a concurrent re-seal waits for the verified enable's row lock", waiting === 1 && yDone === false, `waiting=${waiting} done=${yDone} (lock-wait observed after polling ${pollMs}ms)`);
 await x.query("commit");
 await yUpdate;
 const finalRow = (await o.query(`select enabled, encode(sha256(convert_to(sealed,'UTF8')),'hex') h from public.seller_gateways where seller_id=$1 and gateway='paymob'`, [A])).rows[0];
 suite.check("after the interleaving, enabled=true never sits on an unverified sealed value", !(finalRow.enabled && finalRow.h !== verifiedHash), JSON.stringify({ enabled: finalRow.enabled, sameHash: finalRow.h === verifiedHash }));
 suite.check("the late re-seal disabled the gateway (touch trigger), so it must be verified again", finalRow.enabled === false);
 await x.end(); await y.end();
+
+// 9. negative control: the pre-0137 body (0134) read the row WITHOUT a lock, so the same interleaving could
+// leave the gateway enabled on a sealed value the server never verified. Simulated with the old body's exact
+// statement order (plain SELECT, then UPDATE enabled) run manually, since the old function no longer exists:
+// no lock is taken at read time, so the concurrent re-seal completes immediately instead of waiting.
+await o.query(`update public.seller_gateways set sealed=repeat('s',24), enabled=false where seller_id=$1`, [A]);
+const oldHash = await shaOf(A);
+const ox = await connect(db.url); const oy = await connect(db.url);
+await ox.query("begin");
+const oldRead = (await ox.query(`select sealed from public.seller_gateways where seller_id=$1 and gateway='paymob'`, [A])).rows[0]; // 0134: no FOR UPDATE
+const oldHashOk = oldRead && (await o.query(`select encode(sha256(convert_to($1,'UTF8')),'hex') h`, [oldRead.sealed])).rows[0].h === oldHash;
+suite.check("negative control setup: the old body verified the hash of the value it read", oldHashOk === true);
+let oyDone = false;
+const oyUpdate = oy.query(`update public.seller_gateways set sealed=repeat('z',40) where seller_id=$1 and gateway='paymob'`, [A]).then(() => { oyDone = true; });
+// deterministic: without a read lock there is nothing to wait on — poll until the re-seal finishes; if it
+// ever shows up lock-waiting, that itself is the failure.
+let oyWaiting = 0;
+const oPollStart = Date.now();
+while (Date.now() - oPollStart < 5000) {
+  if (oyDone) break;
+  oyWaiting = (await o.query(waiterSql)).rows[0].n;
+  if (oyWaiting === 1) break;
+  await new Promise((r) => setTimeout(r, 25));
+}
+await oyUpdate;
+suite.check("negative control: with the old (unlocked) read the re-seal does not wait", oyDone === true && oyWaiting === 0, `done=${oyDone} waiting=${oyWaiting} (polled ${Date.now() - oPollStart}ms)`);
+await ox.query(`update public.seller_gateways set enabled=true where seller_id=$1 and gateway='paymob'`, [A]); // 0134's final write
+await ox.query("commit");
+const oldFinal = (await o.query(`select enabled, encode(sha256(convert_to(sealed,'UTF8')),'hex') h from public.seller_gateways where seller_id=$1 and gateway='paymob'`, [A])).rows[0];
+suite.check("negative control: the old interleaving leaves enabled=true on an unverified sealed value", oldFinal.enabled === true && oldFinal.h !== oldHash, JSON.stringify({ enabled: oldFinal.enabled, hashMatchesVerified: oldFinal.h === oldHash }));
+await ox.end(); await oy.end();
 
 await c.end();
 await o.end();
