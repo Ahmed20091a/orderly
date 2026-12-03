@@ -49,3 +49,7 @@ The enrolled method is Google Authenticator (screenshot 4), and the verified log
 - One screenshot of the TOTP enrollment QR (16:59) was destroyed immediately after capture
   and is not part of this evidence set.
 - No SMS was sent; no codes or secrets appear in any screenshot.
+
+## Retry note (2026-12-03 18:14 EET)
+
+Second attempt to re-capture the Authenticator code-entry screen on the trusted config-c saving profile: Google's risk engine passed the password, then served an "unusual activity" SMS challenge and withheld the alternate-method list (three "Try another way" clicks did not advance; no SMS was sent, per the standing rule). The code-entry screen remains covered by the 17:14 verified login through the vault Authenticator code; a fresh capture needs a lower-risk session or the account owner completing the challenge.
