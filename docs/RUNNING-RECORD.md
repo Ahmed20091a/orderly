@@ -191,3 +191,6 @@ Per Ahmed's rule (add only what is missing): nothing went on the fix list; the 6
 
 ## 2026-12-03 21:24 EET — seller_is_active() pending-as-active: decided, keep as is
 Question (raised 20:54): seller_is_active() treats status 'pending' as active, so active→pending sellers keep access to existing orders/items. Relayed to Ahmed; parent relayed back 21:23: "Ahmed said do what you see right, so no policy change. Keep as is." Decision: intended behavior, policies unchanged. No code or policy edit made.
+
+## 2026-12-03 21:28 EET — 0138 applied to prod + evidence pack + admin approve live test PASSED
+0138 (default privileges tighten) applied to prod 21:22 EET after full local gates (vitest 486/486, test:db 26/26). Prod verified: new-object probe all-false, existing grants intact, schema_migrations 0138 present, health ok. CI 2c2ec34 + 67684a1 success. Evidence for ChatGPT's two -1s captured on prod (postgres is the only object owner in public; supabase_admin owns 0 objects and its defaults are not alterable: permission denied; rollback SQL proven live inside a rolled-back txn with full privilege matrix). Admin approve live test PASSED: aal2 via Ahmed's TOTP, seller 3 pending -> approved via admin UI -> active, DB-verified, no residue.
