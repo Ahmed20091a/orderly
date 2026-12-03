@@ -148,3 +148,10 @@ Evidence: screenshot /downloads/cloud-browser-20261203-153021.png (track page pa
 ## 2026-12-03 ~17:44 EET — Composite-key review of the all-FK audit query (ChatGPT audit item)
 - Finding on the query itself: a naive "index whose columns equal the FK columns" check under-reports — it missed 11 FKs that ARE covered by composite indexes with the FK column(s) leading (e.g. products_seller_idx(seller_id, created_at), platform_connections_pkey(seller_id, platform), help_messages_ticket_idx(ticket_id, created_at)). Corrected audit compares each index's LEADING columns against the FK columns.
 - Result on prod: all 33 foreign keys have a covering index with the FK columns leftmost. No gaps; no new indexes needed. Composite coverage is intentional (lookup + recency ordering in one index).
+
+## 2026-12-03 17:55 EET — round-4 evidence: RLS policy dump + login sequence
+- docs/evidence/rls-policies-prod.md committed (eecd688): 41 verbatim pg_policies definitions + table ACLs + column privileges (seller_gateways sealed column excluded from authenticated SELECT).
+- Shopify login-sequence evidence assembled: docs/evidence/shopify-login-sequence-round4.md + 12 screenshots (verified 16:45-17:15 run incl. 2SV method list and Authenticator-enrolled settings page; fresh-profile re-run 17:47-17:53 confirming 2SV enforcement).
+- Fresh-profile Google re-auth withheld the alternate-method list (risk engine demanded SMS to account phone), so the code-entry screen was not re-captured; the 17:14 verified login completed through the vault Authenticator code.
+- Hygiene: destroyed the 16:59 TOTP enrollment QR screenshot (secret-bearing); not evidence.
+- Note: config-c saving browser was held by the reviewer-bridge task at 17:53; code-entry screen can be re-captured there later if reviewers still want it.
