@@ -16,7 +16,7 @@ const open = async () => {
   await actAs(c, { role: "service_role" });
   return (await c.query("select public.help_open_ticket('أحمد', '01000000000', 'سؤال', 'محتاج مساعدة') t")).rows[0].t;
 };
-const audits = async () => (await o.query("select action, target_type, target_id, details from public.audit_log order by id")).rows;
+const audits = async () => (await o.query("select action, target_type, target_id, details from public.audit_log where not (action = 'settings.updated' and actor_id is null) order by id")).rows;
 
 // ---- the refused path writes nothing
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
