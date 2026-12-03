@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03 17:42 EET (items added per Ahmed 17:40; statuses frozen)",
+  "updated": "2026-12-03 17:56 EET (status updates: 8 items verified → awaiting; security #14 → partial; freeze on the 5 passed items holds)",
   "version": "v10.1.53 + migration 0131",
   "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
   "sections": [
@@ -180,14 +180,14 @@
           "مفتوح"
         ],
         [
-          "open",
+          "awaiting",
           "اختبار RLS سلبي عبر بائع آخر + فحص تجاوز RPC",
-          "مسجل داخليًا (قائمة تدقيق ChatGPT round-2)"
+          "اتعمل لايف على الإنتاج 17:40 (docs/evidence/rls-cross-seller/): قراءات بائع-لآخر كلها 0 صف، PATCH بلا أثر، RPCs رجعت order_not_found/forbidden. + تفريغ 41 سياسة RLS حرفيًا من الإنتاج (docs/evidence/rls-policies-prod.md)"
         ],
         [
-          "open",
+          "partial",
           "ضوابط وصول الـ vault وتدقيقها وخطة تدوير/استعادة (تجاور كلمة السر مع TOTP)",
-          "مسجل داخليًا (قائمة تدقيق ChatGPT round-2)"
+          "الأدلة جاهزة: docs/evidence/vault-controls-round3.md + لقطة تسجيل الدخول بالـ Authenticator (docs/evidence/shopify-login-sequence-round4.md) — قرار التخزين المنفصل/الاستعادة متوقف على أحمد"
         ]
       ]
     },
@@ -216,9 +216,9 @@
           "مثبت حي على قاعدة برودكشن (ترانزاكشن متراجعة): نداء record_gateway_payment بمعاملة حقيقية نجح ودفع الطلب، وإعادة نفس المعاملة رجعت duplicate بدون صف ثاني. تحقق HMAC في كود الـ callback مغطى بالاختبارات."
         ],
         [
-          "open",
+          "awaiting",
           "مفيش دفع كامل مجرب فعلًا (Paymob فشل 30/11)",
-          "عيب مسجّل"
+          "اتجرّب دفع كامل فعلي (round-3): طلب dded5981 — intention حقيقي (Paymob 669292307)، دفعة اختبار حقيقية txn 587380490 (260 EGP)، callback موقّع قلّب الطلب paid، وصف order_payments واحد بالظبط؛ replay رجع duplicate"
         ],
         [
           "open",
@@ -226,14 +226,14 @@
           "مفتوح"
         ],
         [
-          "open",
+          "awaiting",
           "تزامن payOptions عند إعادة التفعيل: ترايجر seller_gateways_touch يعطّل البوابة عند إعادة الختم والتفعيل اليدوي SQL لا يعيد مزامنة store_configs.payOptions",
-          "مسجل داخليًا (ChatGPT round-3، متوسط): إصلاح ذري أو قبول صريح + اختبار رجعي"
+          "اتحلت بـ 0131: ترايجر seller_gateways_sync_pay_options بيزامن store_configs.payOptions ذريًا عند أي قلب لـ enabled (شامل التعطيل التلقائي لإعادة الختم) — متأكد لايف على البائع التجريبي 3، اختبار رجعي 9/9 في test:db"
         ],
         [
-          "open",
+          "awaiting",
           "الاحتفاظ بسجلات الـ callback الأصلي والـ replay للفحص",
-          "مسجل داخليًا (ChatGPT round-3): محفوظة في docs/evidence/paymob-round3/"
+          "محفوظة ومتاحة للفحص: docs/evidence/paymob-round3/ (original-callback-fields.txt, replay-callback-body.json, replay-response.json)"
         ],
         [
           "open",
@@ -241,9 +241,9 @@
           "مسجل داخليًا (ChatGPT round-3): تحتاج تحديث من أحمد قبل الاعتماد عليها"
         ],
         [
-          "open",
+          "awaiting",
           "صفوف مدفوعات الاختبار المحتفظ بها موسومة كدليل اختبار",
-          "مسجل داخليًا (ChatGPT round-3): تم — review_state=kept للصفوف الخمسة"
+          "تم — review_state=kept للصفوف الخمسة (txns 900000001/2/4, 587368765, 587380490)"
         ]
       ]
     },
@@ -282,9 +282,9 @@
           "مقبول حاليًا"
         ],
         [
-          "open",
+          "awaiting",
           "مفيش جدول تاريخ migrations",
-          "بتتطبق يدويًا بـ psql"
+          "0130: جدول schema_migrations على الإنتاج — 131 صف = كل ملفات المايجريشن، أقصى إصدار 0131، والـ CI بيتحقق إن كل ملف جديد له صف"
         ],
         [
           "open",
@@ -292,9 +292,9 @@
           "من الفيديو، خطوة 2، منخفض"
         ],
         [
-          "open",
+          "awaiting",
           "مراجعة المفتاح المركب في استعلام تدقيق كل المفاتيح الأجنبية",
-          "مسجل داخليًا (قائمة تدقيق ChatGPT round-2)"
+          "اتراجعت (64ac538): الاستعلام الساذج كان بيقلّل العدد؛ التدقيق المصحح بالعمود القائد يؤكد تغطية كل الـ 33 مفتاح أجنبي على الإنتاج بلا فجوات"
         ]
       ]
     },
