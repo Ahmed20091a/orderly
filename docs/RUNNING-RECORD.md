@@ -104,3 +104,9 @@ Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet s
 - Google accepted the vault-generated 6-digit confirmation code on the first try: service-side enrollment verified ("Authenticator - Added just now"). Fresh logins can now be completed with vault totp_code when Google offers the authenticator step; Google may still prefer device prompt on challenges.
 - Access path used: saved config-c session -> password re-verify via vault -> Ahmed tap-Yes -> number-match 56 -> number-match 30 (a reload re-armed the guard once). QR screenshot captured for Ahmed's optional phone copy (relayed via parent).
 - Backup codes not set on the account; offered as an option.
+
+## 2026-12-03 17:03 EET — Condition-2 evidence: live-DB function match (security open item)
+- New read-only script scripts/live-function-match.mjs: parses all 130 migrations (comment-stripped, position-ordered, overload-aware create/drop tracking) and compares against LIVE pg_proc by name + parameter count. Zero trust in builder logs.
+- Result on prod: expected=152 live=152 missing=0 drift=0 extra=0 — every public-schema function on prod is exactly what the migrations define, no drift either direction. Evidence doc: docs/security-live-function-match.md, exit 0.
+- Two earlier false positives were matcher bugs (rollback comments scanned as drops; per-file create/drop ordering; overload-blind drops) — fixed and noted for reviewer transparency.
+- Also verified: schema_migrations has all 130 rows 0001-0130 (created by 0130), so the "no migrations-history table" db item is resolved by 0130 itself.
