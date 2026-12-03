@@ -18,6 +18,7 @@ import { z } from "zod";
 import { beginEmailSignup, confirmWithCode, sendSignupCode } from "@/lib/signup-code";
 import { RESET_TICKET_COOKIE, setPasswordWithTicket, sendResetCode, verifyResetCode } from "@/lib/reset-code";
 import { codeMail } from "@/lib/email-templates";
+import { background } from "@/lib/background";
 import { notifyOwnerSignup } from "@/lib/owner-notify";
 import { serviceRpc } from "@/lib/supabase/server";
 import { enforceClientLimit, enforceRateLimit, hashIdentity, tooMany } from "@/lib/rate-limit";
@@ -85,7 +86,7 @@ export async function signUpAction(input: unknown): Promise<Result<Session>> {
   // The profile fields are read by the handle_new_user trigger, which creates the seller row.
   const started = await beginEmailSignup(email, password, { store_name: storeName, owner_name: ownerName, phone });
   if (!started.ok) return { ok: false, error: started.error };
-  await notifyOwnerSignup(storeName).catch(() => undefined);
+  background(() => notifyOwnerSignup(storeName));
   return {
     ok: true,
     data: { userId: started.userId, email, storeName, isAdmin: false, pendingConfirmation: true, codeSent: true },

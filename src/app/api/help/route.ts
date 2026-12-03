@@ -1,5 +1,6 @@
 import { serviceRpc, supabaseServer } from "@/lib/supabase/server";
 import { cleanHelpBody, cleanHelpName, cleanHelpPhone, isHelpTopic } from "@/lib/help";
+import { background } from "@/lib/background";
 import { notifyOwnerHelpTicket } from "@/lib/owner-notify";
 import { notifyAdmins } from "@/lib/push";
 import { json, limited, readBody, sameOrigin } from "../gateways/guard";
@@ -41,12 +42,10 @@ export async function POST(req: Request) {
   if (!ticket.ticket_id || !ticket.claim) return json({ error: "تعذر فتح التذكرة، جرب تاني" }, 503);
 
   // Best effort: the ticket is saved either way. No name, phone or message text in any log line.
-  try { await notifyOwnerHelpTicket(topic, message);
-  } catch { /* best effort: the action itself already succeeded */ }
+  background(() => notifyOwnerHelpTicket(topic, message));
 
   // Web push to admin devices: no PII beyond the visitor name in the payload.
-  try { await notifyAdmins("تذكرة دعم جديدة", `تذكرة جديدة من ${name}`);
-  } catch { /* best effort: the action itself already succeeded */ }
+  background(() => notifyAdmins("تذكرة دعم جديدة", `تذكرة جديدة من ${name}`));
 
   return json({ ok: true, id: ticket.ticket_id, claim: ticket.claim });
 }

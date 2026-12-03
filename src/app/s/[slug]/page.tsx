@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { JsonLd } from "@/components/site/json-ld";
 import { IS_DEMO } from "@/lib/config";
 import { serviceRpc } from "@/lib/supabase/server";
@@ -15,7 +17,7 @@ type StoreFacts = {
 };
 
 /** Public facts for SEO tags: store name plus the review summary, all service-role reads. */
-async function storeFacts(slug: string): Promise<StoreFacts | null> {
+async function loadStoreFacts(slug: string): Promise<StoreFacts | null> {
   if (IS_DEMO || !/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(slug)) return null;
   const [store, reviews] = await Promise.all([
     serviceRpc("get_public_store", { p_slug: slug }),
@@ -32,6 +34,11 @@ async function storeFacts(slug: string): Promise<StoreFacts | null> {
     ratingCount: rated.length,
   };
 }
+
+// Same facts are read by generateMetadata and by the page in one request: cache() reads once per request, unstable_cache shares the read across requests for 60 s
+// (store name and rating summary only; the page stays dynamic so the per-request CSP nonce still applies).
+const cachedFacts = unstable_cache(loadStoreFacts, ["store-facts"], { revalidate: 60 });
+const storeFacts = cache((slug: string) => cachedFacts(slug));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;

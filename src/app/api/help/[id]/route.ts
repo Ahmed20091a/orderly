@@ -1,5 +1,6 @@
 import { serviceRpc } from "@/lib/supabase/server";
 import { cleanHelpBody, isClaim } from "@/lib/help";
+import { background } from "@/lib/background";
 import { notifyOwnerHelpMessage } from "@/lib/owner-notify";
 import { notifyAdmins } from "@/lib/push";
 import { json, limited, readBody, sameOrigin } from "../../gateways/guard";
@@ -58,14 +59,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!data) return json({ error: "تذكرة غير معروفة" }, 404);
 
   // Best effort: the message is saved either way. No message text in any log line.
-  try { await notifyOwnerHelpMessage(message);
-  } catch { /* best effort: the action itself already succeeded */ }
+  background(() => notifyOwnerHelpMessage(message));
 
   // Web push to admin devices: no PII beyond the visitor name in the payload.
-  const thread = await serviceRpc("help_ticket_thread", { p_ticket: id, p_claim: claim });
-  const visitor = (thread.data as { name?: string } | null)?.name;
-  try { await notifyAdmins("رسالة جديدة في الدعم", visitor ? `رسالة جديدة من ${visitor}` : "رسالة جديدة من زائر");
-  } catch { /* best effort: the action itself already succeeded */ }
+  background(async () => {
+    const thread = await serviceRpc("help_ticket_thread", { p_ticket: id, p_claim: claim });
+    const visitor = (thread.data as { name?: string } | null)?.name;
+    await notifyAdmins("رسالة جديدة في الدعم", visitor ? `رسالة جديدة من ${visitor}` : "رسالة جديدة من زائر");
+  });
 
   return json({ ok: true });
 }
