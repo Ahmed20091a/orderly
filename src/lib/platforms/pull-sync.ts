@@ -3,7 +3,7 @@ import { serviceRpc } from "@/lib/supabase/server";
 import { fetchShopifyOrders } from "./shopify-pull";
 
 export interface SyncSummary {
-  status: "ok" | "auth" | "error" | "limit" | "missing" | "pii" | "plan";
+  status: "ok" | "auth" | "error" | "limit" | "missing" | "pii" | "plan" | "throttled" | "unavailable" | "network" | "bad_response";
   created: number;
   duplicate: number;
   rejected: number;

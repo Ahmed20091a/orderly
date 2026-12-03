@@ -50,3 +50,11 @@ describe("migration 0123 (direct platform_settings edits are audited)", () => {
     expect(log).toContain("04:14:43");
   });
 });
+
+describe("migration 0127 (failure reasons)", () => {
+  const s = readFileSync("supabase/migrations/0127_pull_failure_reasons.sql", "utf8");
+  it("only widens the status check and keeps every older value", () => {
+    for (const v of ["ok", "auth", "error", "limit", "pii", "plan", "throttled", "unavailable", "network", "bad_response"]) expect(s).toContain(`'${v}'`);
+    expect(s).not.toMatch(/delete from|truncate|drop table/i);
+  });
+});

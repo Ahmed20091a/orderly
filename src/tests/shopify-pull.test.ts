@@ -154,7 +154,7 @@ describe("shopify pull", () => {
         { status: 200 },
       );
     const r = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), (async () => big()) as unknown as typeof fetch);
-    expect(r).toEqual({ ok: false, reason: "error" });
+    expect(r).toEqual({ ok: false, reason: "bad_response" });
     expect(cancelled).toBe(true);
     // permission-denied first, then a huge fallback answer: no import, and no unbounded read either
     let n = 0;
@@ -173,8 +173,24 @@ describe("shopify pull", () => {
     let m = 0;
     const auth = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), (async () => (m++ < 2 ? new Response(deniedBody) : clean())) as unknown as typeof fetch);
     expect(auth).toEqual({ ok: false, reason: "auth" });
-    // an error that is not a permission error is a plain error
-    const other = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), (async () => new Response(JSON.stringify({ errors: [{ extensions: { code: "THROTTLED" } }] }))) as unknown as typeof fetch);
+    // a GraphQL rate limit is its own reason, any other GraphQL error stays a plain error
+    const thr = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), (async () => new Response(JSON.stringify({ errors: [{ extensions: { code: "THROTTLED" } }] }))) as unknown as typeof fetch);
+    expect(thr).toEqual({ ok: false, reason: "throttled" });
+    const other = await fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), (async () => new Response(JSON.stringify({ errors: [{ message: "boom" }] }))) as unknown as typeof fetch);
     expect(other).toEqual({ ok: false, reason: "error" });
+  });
+
+  it("names the cause of every failure: http status, network, bad body", async () => {
+    const run = (f: unknown) => fetchShopifyOrders("my-store.myshopify.com", "t", new Date(), f as typeof fetch);
+    const st = (n: number) => async () => new Response("x", { status: n });
+    expect(await run(st(401))).toEqual({ ok: false, reason: "auth" });
+    expect(await run(st(403))).toEqual({ ok: false, reason: "auth" });
+    expect(await run(st(429))).toEqual({ ok: false, reason: "throttled" });
+    for (const n of [402, 404, 423, 500, 502, 503]) expect(await run(st(n))).toEqual({ ok: false, reason: "unavailable" });
+    expect(await run(st(400))).toEqual({ ok: false, reason: "error" });
+    expect(await run(async () => { throw new Error("timeout"); })).toEqual({ ok: false, reason: "network" });
+    expect(await run(async () => new Response("<html>"))).toEqual({ ok: false, reason: "bad_response" });
+    expect(await run(async () => new Response("[1]"))).toEqual({ ok: false, reason: "bad_response" });
+    expect(await run(async () => new Response(JSON.stringify({ data: {} })))).toEqual({ ok: false, reason: "bad_response" });
   });
 });

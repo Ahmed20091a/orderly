@@ -113,9 +113,25 @@ export function mapShopifyNode(node: unknown): ParsedOrder | null {
   return { externalId: id, customer: { name, phone, address }, items, shipping, discount };
 }
 
+/**
+ * Why a pull failed, as a stored status the seller and the owner can act on:
+ * auth = Shopify refused the key (401/403 or ACCESS_DENIED), pii = the store hides customer data, throttled = Shopify rate limit (429 or THROTTLED),
+ * unavailable = the store is frozen, locked, gone or Shopify is down (402/404/423/5xx), network = no answer in time (timeout, DNS, TLS),
+ * bad_response = an answer that is not valid Shopify JSON (not JSON, too large, wrong shape), error = any other GraphQL error.
+ */
+export type PullFailure = "auth" | "pii" | "throttled" | "unavailable" | "network" | "bad_response" | "error";
+
+/** One place that turns an HTTP status into a reason, so the mapping is testable. */
+export function reasonForHttpStatus(status: number): PullFailure {
+  if (status === 401 || status === 403) return "auth";
+  if (status === 429) return "throttled";
+  if (status === 402 || status === 404 || status === 423 || status >= 500) return "unavailable";
+  return "error";
+}
+
 export type PullResult =
   | { ok: true; orders: ParsedOrder[]; skipped: number; newest: string | null; newestId: string | null }
-  | { ok: false; reason: "auth" | "error" | "pii" };
+  | { ok: false; reason: PullFailure };
 
 /**
  * Reads orders created at or after `since` whose id is above `sinceId`, oldest id first. At most 4 pages (200 orders) per run.
@@ -142,20 +158,20 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
         body: JSON.stringify({ query, variables: { q: search, after } }),
       });
     } catch {
-      return { ok: false, reason: "error" };
+      return { ok: false, reason: "network" };
     }
-    if (res.status === 401 || res.status === 403) return { ok: false, reason: "auth" };
-    if (!res.ok) return { ok: false, reason: "error" };
+    if (!res.ok) return { ok: false, reason: reasonForHttpStatus(res.status) };
     const raw = await readLimited(res);
-    if (!raw) return { ok: false, reason: "error" };
+    if (!raw) return { ok: false, reason: "bad_response" };
     let json: unknown;
     try {
       json = JSON.parse(raw);
     } catch {
-      return { ok: false, reason: "error" };
+      return { ok: false, reason: "bad_response" };
     }
-    if (!isObj(json)) return { ok: false, reason: "error" };
+    if (!isObj(json)) return { ok: false, reason: "bad_response" };
     if (Array.isArray(json.errors) && json.errors.length > 0) {
+      if (json.errors.some((e) => isObj(e) && isObj(e.extensions) && e.extensions.code === "THROTTLED")) return { ok: false, reason: "throttled" };
       const denied = json.errors.every((e) => isObj(e) && isObj(e.extensions) && e.extensions.code === "ACCESS_DENIED");
       if (!denied) return { ok: false, reason: "error" };
       // Orders without a buyer phone cannot be fulfilled, so a store that hides customer data is reported, not half-imported.
@@ -180,7 +196,7 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
       return { ok: false, reason: "auth" };
     }
     const conn = isObj(json.data) && isObj(json.data.orders) ? json.data.orders : null;
-    if (!conn || !Array.isArray(conn.nodes)) return { ok: false, reason: "error" };
+    if (!conn || !Array.isArray(conn.nodes)) return { ok: false, reason: "bad_response" };
     for (const n of conn.nodes) {
       const parsed = mapShopifyNode(n);
       if (parsed) orders.push(parsed);

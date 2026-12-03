@@ -70,6 +70,10 @@ export async function syncNowAction(): Promise<Result<{ created: number; duplica
   if (r.status === "auth") return { ok: false, error: "المتجر رفض المفتاح، اربطه من جديد" };
   if (r.status === "limit") return { ok: false, error: "وصلت للحد اليومي للطلبات المستوردة" };
   if (r.status === "plan") return { ok: false, error: "وصلت لحد طلبات باقتك الشهر ده. الطلبات الباقية هتتسحب تلقائي أول ما الحد يتجدد أو ترقّي باقتك" };
+  if (r.status === "throttled") return { ok: false, error: "شوبيفاي طلب نستنى شوية، جرب بعد دقايق" };
+  if (r.status === "unavailable") return { ok: false, error: "المتجر مش متاح عند شوبيفاي دلوقتي (موقوف أو مقفول)، اتأكد من حالته في شوبيفاي" };
+  if (r.status === "network") return { ok: false, error: "مفيش رد من شوبيفاي في الوقت المناسب، جرب تاني" };
+  if (r.status === "bad_response") return { ok: false, error: "شوبيفاي رجّع رد مش مفهوم، جرب تاني بعد شوية" };
   if (r.status === "error") return { ok: false, error: "تعذر التحديث، جرب تاني" };
   return { ok: true, data: { created: r.created, duplicate: r.duplicate, skipped: r.rejected } };
 }
