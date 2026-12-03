@@ -204,3 +204,10 @@ describe("store_configs writes (column grants forbid writing seller_id)", () => 
     expect(text.match(/return syncPayOption\(/g)?.length).toBe(2);
   });
 });
+
+describe("web-push import", () => {
+  it("uses the namespace import: web-push v4 has no default export, so a default import left push notifications silently never sent", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("src/lib/push.ts", "utf8").split("\n")[0]).toBe('import * as webpush from "web-push";');
+  });
+});
