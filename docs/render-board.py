@@ -1,4 +1,14 @@
-import json,html,sys
+import json,html,sys,re
+LAT=re.compile(r"[A-Za-z0-9][A-Za-z0-9 ./_:+#%()&',\\-]*[A-Za-z0-9)#%]|[A-Za-z0-9]")
+def mix(t):
+    out=[];pos=0
+    for m in LAT.finditer(t):
+        out.append(html.escape(t[pos:m.start()]))
+        out.append('<bdi dir="ltr">'+html.escape(m.group(0))+'</bdi>')
+        pos=m.end()
+    out.append(html.escape(t[pos:]))
+    return ''.join(out)
+
 d=json.load(open(sys.argv[1]));out=sys.argv[2]
 sym={"fixed":("✓","fixed"),"partial":("◐","partial"),"open":("✗","open"),"awaiting":("⏳","awaiting")}
 tot={k:0 for k in sym}
@@ -7,7 +17,7 @@ for s in d['sections']:
     c={k:0 for k in sym};rows=[]
     for i,(st,t,n) in enumerate(s['items'],1):
         c[st]+=1;tot[st]+=1
-        rows.append(f'<div class="it {st}"><span class="mk">{sym[st][0]}</span><div><div class="t"><span class="no">{i}</span> {html.escape(t)}</div><div class="n"><bdi>{html.escape(n)}</bdi></div></div></div>')
+        rows.append(f'<div class="it {st}"><span class="mk">{sym[st][0]}</span><div><div class="t"><span class="no">{i}</span> {mix(t)}</div><div class="n">{mix(n)}</div></div></div>')
     cards.append(f'<section><h2>{html.escape(s["title"])}<span class="cnt"><b class="g">{c["fixed"]}✓</b> <b class="w">{c["awaiting"]}⏳</b> <b class="a">{c["partial"]}◐</b> <b class="r">{c["open"]}✗</b></span></h2>{"".join(rows)}</section>')
 n=sum(tot.values())
 page=f'''<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>
