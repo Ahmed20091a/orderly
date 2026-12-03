@@ -28,3 +28,25 @@ describe("migration 0122 (one write for both cursors)", () => {
     expect(s).not.toMatch(/delete from|truncate/i);
   });
 });
+
+describe("migration 0123 (direct platform_settings edits are audited)", () => {
+  const s = readFileSync("supabase/migrations/0123_platform_settings_direct_change_audit.sql", "utf8");
+  const probe = readFileSync("supabase/tests/settings_audit_live_probe.sql", "utf8");
+  it("audits only changes made without an authenticated session, with no new audit action", () => {
+    expect(s).toContain("if auth.uid() is not null then return new; end if;");
+    expect(s).toContain("'settings.updated', null, 'platform_settings', 'platform'");
+    expect(s).toContain("after insert or update on public.platform_settings");
+    expect(s).not.toContain("audit_log_sanitize");
+    expect(s).not.toMatch(/delete from|truncate|drop table/i);
+  });
+  it("is probed against the real database with asserted outcomes and a rollback", () => {
+    expect(probe).toContain("raise exception 'FAIL");
+    expect(probe.trim().split("\n").filter((l) => l === "rollback;")).toHaveLength(1);
+  });
+  it("the incident is recorded in the repo", () => {
+    const log = readFileSync("docs/INCIDENT-LOG.md", "utf8");
+    expect(log).toContain("50 -> 500 -> 50");
+    expect(log).toContain("02:23:18");
+    expect(log).toContain("04:14:43");
+  });
+});
