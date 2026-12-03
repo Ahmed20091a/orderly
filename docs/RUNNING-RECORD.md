@@ -155,3 +155,13 @@ Evidence: screenshot /downloads/cloud-browser-20261203-153021.png (track page pa
 - Fresh-profile Google re-auth withheld the alternate-method list (risk engine demanded SMS to account phone), so the code-entry screen was not re-captured; the 17:14 verified login completed through the vault Authenticator code.
 - Hygiene: destroyed the 16:59 TOTP enrollment QR screenshot (secret-bearing); not evidence.
 - Note: config-c saving browser was held by the reviewer-bridge task at 17:53; code-entry screen can be re-captured there later if reviewers still want it.
+
+## 2026-12-03 18:13 EET — 11.1 fix LIVE + verified on prod (ChatGPT round-4 High)
+
+- Migration 0132 applied to prod: REVOKE UPDATE(enabled) on seller_gateways from authenticated; new security-definer RPC set_gateway_enabled(p_gateway, p_enabled) re-checks auth.uid(), active seller, row existence, sealed non-empty.
+- App switched to the RPC (src/app/actions/gateways.ts setGatewayEnabledAction); deployed ~18:04.
+- Regression suite scripts/gateway-enable-rpc-check.mjs (13/13) wired into test:db; test:db now includes every PG suite CI runs (admin-gate-reverse, rating-token, settings-audit, round12) after b59f000 failed CI on a suite outside test:db; 570481b CI green.
+- Live verification on prod as seller 3 (18:12): direct PATCH seller_gateways {enabled:false} → 403 (42501), enabled stayed true; RPC disable → enabled=false and payOptions dropped paymob (0131 trigger sync); RPC enable → enabled=true and payOptions restored. Original state fully restored.
+- Seller-3 login broke mid-verification: root cause was a stale anon key hand-transcribed in the probe script, not the password — but the vault password had also gone stale since 17:41, so the password was reset (new random 26-char, vaulted, copy_url sent to parent) before the real cause was found. Probe scripts now read the anon key from .env.local.
+- Registered on the problems list for Ahmed: reviewer items 11.2 (orders payment_status direct update intent) and 11.3 (instant seller self-activation intent) — open, with analysis + recommendation each.
+- Extended docs/evidence/rls-policies-prod.md with the reviewer-requested schema metadata: FORCE RLS status (none; owners never used by app), table owners, the single view, function security-definer + EXECUTE inventory, sequences, default privileges.
