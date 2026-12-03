@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03 13:55 EET",
+ "updated": "2026-12-03 14:12 EET",
  "version": "v10.1.51 + migration 0126",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -43,9 +43,9 @@
      "محتاج دومين مدفوع، مرفوض"
     ],
     [
-     "open",
+     "fixed",
      "إلغاء اثنين من Google app passwords",
-     "محتاج موبايل المالك"
+     "ألغاهم أحمد 14:08، وميل Brevo اتجرب بعدها"
     ]
    ]
   },
