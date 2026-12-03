@@ -1,6 +1,8 @@
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // Server-to-server callers with no browser headers: platform webhooks and the cron bearer.
-const EXEMPT = [/^\/api\/webhooks\//, /^\/api\/cron\//];
+// The CSP report collector is exempt too: browsers deliver violation reports without
+// reliable Origin headers, and the route is body-capped, rate limited and DB-validated.
+const EXEMPT = [/^\/api\/webhooks\//, /^\/api\/cron\//, /^\/api\/csp-report$/];
 
 /** Origin must match the request's host AND scheme; anything unparsable is not a match. */
 export function originMatchesHost(origin: string | null, host: string | null, proto: string): boolean {

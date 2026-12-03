@@ -87,6 +87,7 @@ export async function middleware(request: NextRequest) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   refreshed.forEach(({ name, value, options }) => response.cookies.set(name, value, options as any));
   response.headers.set("content-security-policy", csp);
+  response.headers.set("reporting-endpoints", 'csp="/api/csp-report"');
   response.headers.set("x-content-type-options", "nosniff");
   if (/^\/(admin|dashboard|track|account|api|auth|reset-password|confirm-email)(\/|$)/.test(request.nextUrl.pathname)) {
     response.headers.set("x-robots-tag", "noindex, nofollow, noarchive");

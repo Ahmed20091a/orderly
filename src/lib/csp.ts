@@ -25,6 +25,9 @@ export function buildCsp(nonce: string, isDev: boolean): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
+    // Violation reports: report-to (modern) + report-uri (legacy fallback), same-origin collector.
+    "report-to csp",
+    "report-uri /api/csp-report",
     ...(isDev ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
 }

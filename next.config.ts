@@ -12,11 +12,13 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: [
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           // isolates the browsing context group but still lets sign-in popups work
           { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+          // no cross-domain policy files (legacy Flash/Acrobat vector)
+          { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
         ],
       },
       // API responses are for this site only (public pages, images and the email logo stay embeddable)
