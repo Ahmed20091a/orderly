@@ -85,3 +85,15 @@ Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet s
 - Shopify 11 follow-ups: order 3567efad (E2E Buyer) single-seller, live access_scopes JSON, RLS own-row.
 - Test storefront order 29805bc2f686c40203e05ea13ae901e5170c1b8ce398fdf4 (Webhook Buyer, paytest3, 160 EGP, paymob_order_id 999000112) COMMITTED for the e2e callback test - REMAINS unpaid; restore pending the seal-key fix, then run the signed-callback e2e and clean up (order->unpaid already verified allowed by guards).
 - Round-2 pack: /downloads/review-pack-round2.txt handed to main.
+
+## 2026-12-03 16:54 EET — Paymob seal-key fix + genuine signed-callback e2e (round 2, item Paymob 4)
+- ROOT CAUSE (prod): GATEWAY_SEAL_KEY in Vercel production was 11 chars; seal.ts requires >=32 -> sealingAvailable=false -> seal route 503 + every webhook unseal 401. Paymob effectively down on prod.
+- FIX (approved by Ahmed 16:49 via parent): generated new 64-char key, set in Vercel production env only (preview var untouched), redeployed (orderly-ahsxslcm4, READY, prod 200), re-sealed test seller paymob keys under the new key. Note: seller_gateways_touch trigger flips enabled=false on sealed change (by design); re-enabled after re-seal.
+- E2E through the real prod endpoint /api/webhooks/paymob/<seller>, all with genuine HMAC-SHA512 signatures under the test seller's hmacSecret:
+  1. genuine signed callback txn 900000001 (EGP 160.00) -> 200 {"result":"paid"}, order 29805bc2... flipped paid, order_payments row outcome=paid
+  2. exact replay -> 200 {"result":"duplicate"}, no new row (dedupe held)
+  3. forged HMAC -> 401 rejected before any processing
+  4. wrong amount (159.00) vs already-paid order -> 200 {"result":"already_paid"} + duplicate_paid review row (open) + designed owner alert email
+  5. unknown order ref -> 200 {"result":"unknown_order"}
+  6. wrong amount (159.00), fresh txn 900000004, order unpaid -> 200 {"result":"amount_mismatch"} + amount_mismatch review row (open), order stayed unpaid
+- CLEANUP: order 29805bc2 restored to unpaid + paymob_order_id null; store paytest3 store_open back to false. order_payments keeps 3 rows (900000001 paid, 900000002 duplicate_paid, 900000004 amount_mismatch) left as records per no-delete rule; the 2 open review rows are visible in the payment-review UI as designed.
