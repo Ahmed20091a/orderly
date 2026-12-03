@@ -264,7 +264,7 @@ export function DashboardShell({ children, initialSession }: { children: React.R
             <div
               role="status"
               data-testid="pending-review-banner"
-              className="mx-4 mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] leading-7 text-amber-900 sm:mx-6"
+              className="mx-4 mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13.5px] font-semibold leading-7 text-amber-800 sm:mx-6"
             >
               <strong className="font-extrabold">متجرك قيد المراجعة.</strong> جهّز متجرك براحتك: ضيف المنتجات وظبّط الإعدادات وأدخل بيانات بوابة الدفع. المتجر مش هيظهر للعملاء ومش هيستقبل طلبات، وبوابات الدفع مش هتتفعّل، لحد ما فريق Orderly يراجع حسابك ويفعّله.
             </div>
