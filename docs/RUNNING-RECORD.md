@@ -58,3 +58,12 @@ Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet s
 - Measured live: database 15 MB of the 500 MB free tier (3%); pooler max_connections 60 with 15 in use; daily cron maxDuration 60s; app region dub1, DB eu-west-1 (cross-region round trips on every query - a candidate cause of felt lag).
 - Published: Supabase free = 500 MB DB, paused after a week inactive, 2 projects (supabase.com docs). Vercel Hobby = 1M function invocations, 100 GB fast data transfer, 4 CPU-hrs active CPU, 1M CDN requests per month (vercel.com docs).
 - This is the groundwork the load test (speed 6) waits on; it still needs Ahmed's traffic number.
+
+## 2026-12-03 16:33-16:40 EET  [not sent]
+- BOARD FROZEN per Ahmed (16:35): no status edits or re-renders until he asks. Register restored to the 16:33 state (44 fixed / 5 awaiting / 7 partial / 27 open). Status tracking continues here.
+- Payments dup-webhook LIVE proof (payments item 4, awaiting): rolled-back prod tx - real submit_store_order on paytest3 (160 EGP), first record_gateway_payment 'paid', replay 'duplicate', 1 row only, 0 persisted after rollback. HMAC path remains covered by code+tests only (real signed callback = open payments item 5).
+- Learned: all 287 prod orders are source='manual'; the storefront order path had never run in prod before that test.
+- db item 8 fixed IN CODE (needs deploy): all 16 select(*)/select() queries now explicit column lists (ORDER_COLS/ITEM_COLS/SELLER_COLS + products/leads lists). tsc clean, 470/470 vitest.
+- db item 7 DONE live: migration 0130 - public.schema_migrations, 130 backfilled rows, RLS on, no anon/auth access; src/tests/migrations-register.test.ts forces every future migration to register itself.
+- Review package awaiting-1 produced for the 5 awaiting items (Shopify 11, 12; 0129 FK indexes; speed 9; payments dup-webhook) and handed to main for the bridge.
+- Held: 10 local commits; deploy pending the 27-point review decision.
