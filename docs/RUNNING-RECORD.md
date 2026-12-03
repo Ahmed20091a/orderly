@@ -36,3 +36,15 @@ Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet s
 
 ## Problems board (2026-12-03 16:18)
 - Register: 46 fixed, 8 partial, 29 open, 83 items. New Codera section (7 open items, solve at the very end, from Ahmed's voice notes 16:07-16:12): daily free-tier limit, king-in-programming quality, full-stack hardening (backend king above all), natural conversation, payments/subscriptions, our-side audit + bio/settings, files/PACK/images understanding + image generation.
+
+## Backend digest audit (2026-12-03 16:28 EET)  [not sent]
+- Scope: the digest's audit checklist (RLS per table, anon grants, service_role leaks, Paymob HMAC + dedupe, EXPLAIN ANALYZE BUFFERS, composite index, admin checks against DB).
+- Results, all verified against prod DB and the real code:
+  1. RLS enabled on every public table (0 without).
+  2. No anon table grants; authenticated DELETE/INSERT/UPDATE grants are gated by own-row RLS policies (seller_id = auth.uid() + seller_is_active()).
+  3. No service_role/sb_secret in any client file; server-only env; /s/<store> reads only narrow SECURITY DEFINER RPCs (slug, name, currency, product id/name/price).
+  4. Paymob webhook: HMAC 401 on mismatch; record_gateway_payment does lock + provider_txn dedupe + exact amount match in one transaction.
+  5. orders_seller_created_idx (seller_id, created_at DESC) exists; order list EXPLAIN ANALYZE: index scan, 0.077 ms, 4 buffers; search variant 0.16 ms.
+  6. Admin authz checks the DB (admin_access/admin_email_verified) plus session aal, not stale JWT claims.
+  7. pg_stat_statements: no application query in top mean or total time; admin_stats count is a 4.4 ms seq scan at 287 orders (grows linearly - watch, not a problem at this scale).
+- Fixes needed: none. New problem items: none.
