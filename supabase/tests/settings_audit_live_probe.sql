@@ -16,14 +16,14 @@ begin
   select (details->>'freePlanMonthlyOrders')::int, actor_id into last_lim, last_actor from audit_log where action='settings.updated' and xmin::text::bigint = txid_current() order by id desc limit 1;
   if n <> 1 or last_lim <> 75 or last_actor is not null then raise exception 'FAIL direct edit: rows %, limit %, actor %', n, last_lim, last_actor; end if;
   raise notice 'PASS direct edit: 1 row, limit 75, actor null';
-  -- 2 claim-set direct edit: still audited once, actor = claimed uid
+  -- 2 claim-set direct edit: still audited once, actor stays null (only session_user authenticator, the PostgREST login, may attribute a uid; that path is tested locally by scripts/settings-audit-check.mjs)
   perform set_config('request.jwt.claim.sub', me::text, true);
   perform set_config('request.jwt.claims', json_build_object('sub', me, 'role', 'authenticated')::text, true);
   update platform_settings set value = jsonb_set(value, '{freePlanMonthlyOrders}', '80') where key = 'platform';
   select count(*) into n from audit_log where action='settings.updated' and xmin::text::bigint = txid_current();
   select actor_id into last_actor from audit_log where action='settings.updated' and xmin::text::bigint = txid_current() order by id desc limit 1;
-  if n <> 2 or last_actor is distinct from me then raise exception 'FAIL claim-set edit: total rows %, actor %', n, last_actor; end if;
-  raise notice 'PASS claim-set edit: audited once more (actor = claimed uid, not skipped)';
+  if n <> 2 or last_actor is not null then raise exception 'FAIL claim-set edit: total rows %, actor % (must be null: session_user % is not the gateway role)', n, last_actor, session_user; end if;
+  raise notice 'PASS claim-set edit: audited once more, actor null (forged claim not trusted, session_user = %)', session_user;
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('request.jwt.claims', '', true);
   -- 3 out of range: rejected, no new row

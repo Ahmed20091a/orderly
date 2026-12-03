@@ -7,6 +7,7 @@ const info = await startServer();
 const db = await freshDb();
 const o = db.owner;
 await seed(o);
+const auditBase = Number((await o.query("select coalesce(max(id), 0) m from public.audit_log")).rows[0].m); // the seed edits platform_settings directly and the trigger audits that
 const c = await connect(db.url);
 
 const S_ADMIN = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
@@ -45,7 +46,7 @@ for (const rpc of rpcs) {
 const sellerB = (await o.query("select status from public.sellers where id=$1", [IDS.B])).rows[0].status;
 suite.check("only the aal2 admin call changed seller B (suspended)", sellerB === "suspended");
 await o.query("update public.sellers set status='active' where id=$1", [IDS.B]);
-const audits = (await o.query("select action, actor_id, actor_email, details from public.audit_log where not (action = 'settings.updated' and actor_id is null) order by id")).rows;
+const audits = (await o.query("select action, actor_id, actor_email, details from public.audit_log where id > $1 order by id", [auditBase])).rows;
 suite.check("exactly 2 audit rows from the 2 allowed mutations", audits.length === 2, audits.map((a) => a.action).join(","));
 suite.check("audit rows store no email and no free-form personal data", audits.every((a) => a.actor_email === null));
 

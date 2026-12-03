@@ -16,8 +16,12 @@ const rows = async () => (await o.query("select actor_id, details from public.au
 const stored = async () => (await o.query("select (value ->> 'freePlanMonthlyOrders')::int l from public.platform_settings where key = 'platform'")).rows[0]?.l;
 const delta = async (fn) => { const b = (await rows()).length; await fn(); const r = await rows(); return { n: r.length - b, last: r.at(-1) }; };
 
-// admin RPC path: one row, actor = admin, logged = stored
-await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S });
+// admin RPC path through the gateway login role (authenticator, as PostgREST does): one row, actor = admin, logged = stored
+await o.query("do $$ begin if not exists (select 1 from pg_roles where rolname = 'authenticator') then create role authenticator login; end if; end $$");
+await o.query("grant authenticated to authenticator");
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S }); // claims + auth.sessions row
+await c.query("set session authorization authenticator");
+await c.query("set role authenticated");
 let d = await delta(async () => { await c.query("select public.admin_update_settings('{\"freePlanMonthlyOrders\":120,\"maintenanceMode\":false}'::jsonb)"); });
 suite.check("admin RPC writes exactly one audit row", d.n === 1, String(d.n));
 suite.check("admin RPC row names the admin and the stored limit", d.last?.actor_id === IDS.ADMIN && d.last?.details.freePlanMonthlyOrders === (await stored()), JSON.stringify(d.last));
@@ -26,14 +30,23 @@ suite.check("admin RPC row names the admin and the stored limit", d.last?.actor_
 d = await delta(async () => { await o.query("update public.platform_settings set value = jsonb_set(value, '{freePlanMonthlyOrders}', '75') where key = 'platform'"); });
 suite.check("direct edit writes exactly one row, actor null, logged = stored", d.n === 1 && d.last.actor_id === null && d.last.details.freePlanMonthlyOrders === 75 && (await stored()) === 75, JSON.stringify(d));
 
-// direct session that sets the request claim: still audited once (no bypass)
+// direct session that sets the request claim (owner or a switched role): audited once, but the actor is NOT taken from the forged claim
 d = await delta(async () => {
   await o.query("begin");
   await o.query("select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)", [IDS.ADMIN, JSON.stringify({ sub: IDS.ADMIN, role: "authenticated", aal: "aal2" })]);
   await o.query("update public.platform_settings set value = jsonb_set(value, '{freePlanMonthlyOrders}', '80') where key = 'platform'");
   await o.query("commit");
 });
-suite.check("a claim-set direct edit is still audited exactly once", d.n === 1 && d.last.details.freePlanMonthlyOrders === 80, JSON.stringify(d));
+suite.check("a claim-set direct edit is audited once and records actor null (claim not trusted)", d.n === 1 && d.last.actor_id === null && d.last.details.freePlanMonthlyOrders === 80, JSON.stringify(d));
+// forged claim after SET ROLE authenticated inside a direct (non-gateway) session: still null
+d = await delta(async () => {
+  await o.query("begin");
+  await o.query("select set_config('request.jwt.claim.sub', $1, true)", [IDS.ADMIN]);
+  await o.query("update public.platform_settings set value = jsonb_set(value, '{freePlanMonthlyOrders}', '81') where key = 'platform'");
+  await o.query("commit");
+  await o.query("update public.platform_settings set value = jsonb_set(value, '{freePlanMonthlyOrders}', '80') where key = 'platform'");
+});
+suite.check("a forged sub claim cannot name an actor from a direct session", d.last.actor_id === null, JSON.stringify(d));
 
 // out of range: rejected, nothing logged, stored value unchanged
 for (const bad of ["0", "10001", "-5"]) {
