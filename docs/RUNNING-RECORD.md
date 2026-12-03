@@ -179,3 +179,12 @@ Evidence: screenshot /downloads/cloud-browser-20261203-153021.png (track page pa
 - UX: 0136 orders_before_insert raises seller_pending for pending sellers; app messages in orders.ts/store.ts; banner on every dashboard page with readable colour in dark+light (screenshots /downloads/banner-dark.png, banner-light.png, pending-banner.png).
 - CI: green through 533924b (72a18be, 5275e4d, dd92ab1 all success). Deployed through dd92ab1 ~20:47, health ok.
 - Live admin approve test: blocked at mandatory admin TOTP. DB shows the only admin is orderlyeg.app@gmail.com (664a1137-…); the vault's site TOTP belongs to the old non-admin aassddff… account (two fresh codes rejected). Email fallback is disabled by design (require_totp ON). Asked Ahmed (via parent) for one current authenticator code; seller 3 restored to status=active meanwhile (verified).
+
+## 2026-12-03 ~21:05 EET — TikTok launch-checklist audit: all 6 already exist (nothing missing)
+1. Bot protection on signup/login/support chat: EXISTS via rate limiting + same-origin (no CAPTCHA): signup burst 3/10s + 30/hr per IP and per email; help ticket open 3/10min per client + sameOrigin 403; signin below.
+2. Login attempt limiting/lockout: EXISTS — signInAction -> limitSensitive("signin", 8/IP + 10/account, 15 min) + auditSignin(failed|limited) (auth.ts:145).
+3. CORS: safe — zero Access-Control headers anywhere (browser same-origin default); webhooks are server-to-server: per-merchant secret URL token + HMAC/shared-secret verify + 300/120 per-min limits + 200KB body cap + 404 on malformed token.
+4. Raw DB/server errors never shown: auth translate() maps to Arabic generics; actions match internal codes by substring then return Arabic messages; zod issues are authored Arabic. Swept src/app/api + src/app/actions for .message reaching responses: none.
+5. npm audit: 0 vulnerabilities (prod and full).
+6. .env in git history: CLEAN — exact-path history empty; only .env.example (10 placeholder keys, no secret-shaped values); .env/.env.local gitignored.
+Per Ahmed's rule (add only what is missing): nothing went on the fix list; the 6 provisional board items were removed. Board re-rendered landscape 4500x3216 (7 columns, larger type) via headless Chrome.
