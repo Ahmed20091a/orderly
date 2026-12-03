@@ -1,0 +1,12 @@
+Original server callback for txn 587380490: Paymob POSTed the same field set shown in its
+browser success-redirect (2026-12-03 15:28 UTC), which carried these exact values:
+id=587380490 pending=false amount_cents=26000 success=true is_auth=false is_capture=false
+is_standalone_payment=true is_voided=false is_refunded=false is_3d_secure=true
+integration_id=6083651 profile_id=1266231 has_parent_transaction=false order=669292307
+created_at=2026-12-03T17:26:42.167136 currency=EGP owner=2548931 error_occured=false
+merchant_order_id=2ed2c0312dbb9727a1f573d84495f8bc data.message=Approved
+source_data.type=card source_data.pan=2346 source_data.sub_type=MasterCard
+acq_response_code=00 txn_response_code=APPROVED hmac=bb524b074d2a1a6bf5a2030b88223b20a6c303c8198cab41486ed241629f6abf72ba194302fe8e281e78fbafca4abb85d56b217ed049a6ca7800106ea61c35f2
+The server callback additionally carries is_live=false (test mode). The replay body in this
+folder uses exactly these values; its HMAC was computed in-browser with WebCrypto from the
+vaulted HMAC and equals Paymob's own redirect HMAC above, byte-for-byte.
