@@ -7,9 +7,9 @@ const node = (over: Record<string, unknown> = {}) => ({
   phone: null,
   customer: { firstName: "منى", lastName: "سعيد", phone: null },
   shippingAddress: { name: "منى سعيد", phone: "+201001234567", address1: "شارع 1", address2: null, city: "الزقازيق", province: "الشرقية" },
-  totalDiscountsSet: { shopMoney: { amount: "10.00" } },
-  shippingLine: { originalPriceSet: { shopMoney: { amount: "40.00" } } },
-  lineItems: { nodes: [{ title: "قميص", quantity: 2, originalUnitPriceSet: { shopMoney: { amount: "150.00" } } }] },
+  totalDiscountsSet: { shopMoney: { amount: "10.00", currencyCode: "EGP" } },
+  shippingLine: { originalPriceSet: { shopMoney: { amount: "40.00", currencyCode: "EGP" } } },
+  lineItems: { nodes: [{ title: "قميص", quantity: 2, originalUnitPriceSet: { shopMoney: { amount: "150.00", currencyCode: "EGP" } } }] },
   ...over,
 });
 const reply = (nodes: unknown[], hasNext = false, status = 200) =>
@@ -30,7 +30,7 @@ describe("shopify pull", () => {
   });
   it("refuses broken orders", () => {
     expect(mapShopifyNode(node({ lineItems: { nodes: [] } }))).toBeNull();
-    expect(mapShopifyNode(node({ lineItems: { nodes: [{ title: "x", quantity: 0, originalUnitPriceSet: { shopMoney: { amount: "1" } } }] } }))).toBeNull();
+    expect(mapShopifyNode(node({ lineItems: { nodes: [{ title: "x", quantity: 0, originalUnitPriceSet: { shopMoney: { amount: "1", currencyCode: "EGP" } } }] } }))).toBeNull();
     expect(mapShopifyNode(node({ legacyResourceId: "" }))).toBeNull();
   });
   it("takes the buyer phone from the shipping address, the order, or the customer, in that order", () => {
@@ -134,7 +134,7 @@ describe("shopify pull", () => {
     expect(new Set(seen).size).toBe(500);
   });
   it("refuses an order with more than one page of lines, and accepts exactly 50", () => {
-    const line = { title: "x", quantity: 1, originalUnitPriceSet: { shopMoney: { amount: "5.00" } } };
+    const line = { title: "x", quantity: 1, originalUnitPriceSet: { shopMoney: { amount: "5.00", currencyCode: "EGP" } } };
     expect(mapShopifyNode(node({ lineItems: { pageInfo: { hasNextPage: true }, nodes: Array.from({ length: 50 }, () => line) } }))).toBeNull();
     const ok = mapShopifyNode(node({ lineItems: { pageInfo: { hasNextPage: false }, nodes: Array.from({ length: 50 }, () => line) } }));
     expect(ok?.items.length).toBe(50);

@@ -42,9 +42,9 @@ const node = (o: O) => ({
   phone: null,
   customer: { firstName: "منى", lastName: "س", phone: null },
   shippingAddress: { name: "منى س", phone: "+201001234567", address1: "ش 1", address2: null, city: "ز", province: "ش" },
-  totalDiscountsSet: { shopMoney: { amount: "0" } },
-  shippingLine: { originalPriceSet: { shopMoney: { amount: "40" } } },
-  lineItems: { pageInfo: { hasNextPage: false }, nodes: [{ title: "x", quantity: 1, originalUnitPriceSet: { shopMoney: { amount: "10" } } }] },
+  totalDiscountsSet: { shopMoney: { amount: "0", currencyCode: "EGP" } },
+  shippingLine: { originalPriceSet: { shopMoney: { amount: "40", currencyCode: "EGP" } } },
+  lineItems: { pageInfo: { hasNextPage: false }, nodes: [{ title: "x", quantity: 1, originalUnitPriceSet: { shopMoney: { amount: "10", currencyCode: "EGP" } } }] },
 });
 /** Fake Shopify: oldest first, filters by the created_at lower bound in the request, pages of 50 by cursor. */
 function shopify(all: O[]): typeof fetch {

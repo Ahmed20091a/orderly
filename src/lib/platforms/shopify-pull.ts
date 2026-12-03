@@ -78,7 +78,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\
 const amount = (v: unknown) => {
   if (!isObj(v) || !isObj(v.shopMoney)) return null;
   const cur = v.shopMoney.currencyCode;
-  if (cur !== undefined && cur !== "EGP") return null;
+  if (cur !== "EGP") return null; // strict: a missing, null or any other currency code is refused, never assumed to be pounds
   return money(v.shopMoney.amount);
 };
 
