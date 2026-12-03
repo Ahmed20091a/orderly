@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03 16:29 EET",
+ "updated": "2026-12-03 16:30 EET",
  "version": "v10.1.52 + migration 0129",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -308,9 +308,9 @@
      "مؤجل"
     ],
     [
-     "open",
+     "fixed",
      "حدود خطة Supabase / Vercel (اتصالات، تزامن) ما اتفحصتش",
-     "لازم قبل الـ load test"
+     "اتفحصت 16:30: القاعدة 15MB من 500MB، اتصالات pooler 60 مستخدم منها 15، Vercel Hobby مليون استدعاء و100GB، cron 60 ثانية. ملحوظة: التطبيق dub1 والقاعدة eu-west-1 (زمن عبور بين المنطقتين)"
     ]
    ]
   },
@@ -419,7 +419,7 @@
     [
      "partial",
      "2. قاعدة البيانات: جداول وفهارس ومراجعة الاستعلامات",
-     "66 فهرس و EXPLAIN أسرعه 2.3ms، لكن 5 مفاتيح أجنبية صغيرة بدون فهرس واستعلامات select(*) لسه موجودة"
+     "66+5 فهرس وكل المفاتيح الأجنبية مفهرسة (0129) و EXPLAIN أسرعه 0.08ms، لكن استعلامات select(*) لسه موجودة"
     ],
     [
      "partial",

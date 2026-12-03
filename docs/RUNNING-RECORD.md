@@ -53,3 +53,8 @@ Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet s
 - What: 5 plain indexes on the only FK columns still unindexed: order_payments.seller_id, help_tickets.seller_id, help_tickets.user_id, push_subscriptions.admin_user, payment_exception_notifications.seller_id. (orders.customer_user_id, orders.replacement_of, platform_events.order_id were already covered by partial indexes.)
 - Evidence: applied to prod, all 5 present in pg_indexes; zero FK columns left without a first-column index; vitest 10/10 incl. the new 0129 test. No code change, no deploy needed; index add is compatible both directions.
 - Gaps: none for this item.
+
+## Plan limits check, speed item 9 (2026-12-03 16:30 EET)  [not sent]
+- Measured live: database 15 MB of the 500 MB free tier (3%); pooler max_connections 60 with 15 in use; daily cron maxDuration 60s; app region dub1, DB eu-west-1 (cross-region round trips on every query - a candidate cause of felt lag).
+- Published: Supabase free = 500 MB DB, paused after a week inactive, 2 projects (supabase.com docs). Vercel Hobby = 1M function invocations, 100 GB fast data transfer, 4 CPU-hrs active CPU, 1M CDN requests per month (vercel.com docs).
+- This is the groundwork the load test (speed 6) waits on; it still needs Ahmed's traffic number.
