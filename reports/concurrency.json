@@ -112,7 +112,7 @@
     {
       "title": "two concurrent callbacks: exactly one pays, the other is already_paid",
       "ok": true,
-      "detail": "already_paid | paid"
+      "detail": "paid | already_paid"
     },
     {
       "title": "the order is paid exactly once",
@@ -132,7 +132,7 @@
     {
       "title": "same txn id raced against another order: loser returns 'duplicate', no unique_violation error",
       "ok": true,
-      "detail": "paid | duplicate"
+      "detail": "duplicate | paid"
     },
     {
       "title": "the raced txn id still lands on exactly one order",
