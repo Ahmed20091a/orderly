@@ -25,5 +25,5 @@ C. Competitor practice (search snippets, not full-page reads; Matgarko not check
 - Salla/Zid: commercial registration requested (third-party guide). mt-themes.com/en/blog/commercial-registration-for-e-commerce-zid-salla-steps
 
 D. NOT done
-- Default-privileges tightening for future objects is drafted (docs/proposed/0137_default_privileges.sql), NOT applied: the owner has not given a clear yes to that action.
+- Default-privileges tightening for future objects is drafted (docs/proposed/0138_default_privileges.sql), NOT applied: the owner has not given a clear yes to that action.
 - 12.1 code-entry screen and 12.2 vault storage remain open and are outside this pack.

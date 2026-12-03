@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { supabaseServer, serviceRpc } from "@/lib/supabase/server";
-import { unseal } from "@/lib/gateways/seal";
+import { unsealGatewaySecrets } from "@/lib/gateways/validate";
 import { enforceRateLimit, tooMany } from "@/lib/rate-limit";
 import { sanitizeConfig } from "@/lib/pricing";
 import { EMPTY_GATEWAY, GATEWAY_IDS, GATEWAYS, isGatewayId, type GatewayId, type GatewayMode, type GatewayState } from "@/lib/gateways/catalog";
@@ -103,7 +103,7 @@ export async function setGatewayEnabledAction(id: GatewayId, enabled: boolean): 
     const stored = await serviceRpc("gateway_sealed_for", { p_seller: user.id, p_gateway: id });
     const sealed = stored.data;
     if (stored.error || typeof sealed !== "string" || sealed.length === 0) return { ok: false, error: "احفظ مفاتيح البوابة الأول" };
-    if (!unseal(id, sealed)) return { ok: false, error: "مفاتيح البوابة مش سليمة، احفظها تاني" };
+    if (!unsealGatewaySecrets(id, sealed)) return { ok: false, error: "مفاتيح البوابة مش سليمة، احفظها تاني" };
     const sha = createHash("sha256").update(sealed, "utf8").digest("hex");
     const on = await serviceRpc("set_gateway_enabled_verified", { p_seller: user.id, p_gateway: id, p_enabled: true, p_sealed_sha256: sha });
     if (on.error) {

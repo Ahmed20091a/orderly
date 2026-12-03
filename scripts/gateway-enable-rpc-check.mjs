@@ -84,6 +84,26 @@ await asSeller(B, SB);
 await c.query(`update public.seller_gateways set sealed=repeat('x',40) where seller_id=$1 and gateway='paymob'`, [B]);
 suite.check("re-sealing an enabled gateway auto-disables it", (await enabledOf(B)) === false);
 
+// 8. 0137: the verified enable holds a row lock, so a concurrent change of the sealed value cannot slip in between
+// the hash check and the enable update.
+await o.query(`update public.seller_gateways set sealed=repeat('s',24), enabled=false where seller_id=$1`, [A]);
+const verifiedHash = await shaOf(A);
+const x = await connect(db.url); const y = await connect(db.url);
+await actAs(x, { role: "service_role" });
+await x.query("begin");
+await x.query(`select public.set_gateway_enabled_verified($1,'paymob',true,$2)`, [A, verifiedHash]);
+let yDone = false;
+const yUpdate = y.query(`update public.seller_gateways set sealed=repeat('z',40) where seller_id=$1 and gateway='paymob'`, [A]).then(() => { yDone = true; });
+await new Promise((r) => setTimeout(r, 600));
+const waiting = (await o.query(`select count(*)::int n from pg_stat_activity where wait_event_type='Lock' and query like 'update public.seller_gateways set sealed=repeat(%'`)).rows[0].n;
+suite.check("a concurrent re-seal waits for the verified enable's row lock", waiting === 1 && yDone === false, `waiting=${waiting} done=${yDone}`);
+await x.query("commit");
+await yUpdate;
+const finalRow = (await o.query(`select enabled, encode(sha256(convert_to(sealed,'UTF8')),'hex') h from public.seller_gateways where seller_id=$1 and gateway='paymob'`, [A])).rows[0];
+suite.check("after the interleaving, enabled=true never sits on an unverified sealed value", !(finalRow.enabled && finalRow.h !== verifiedHash), JSON.stringify({ enabled: finalRow.enabled, sameHash: finalRow.h === verifiedHash }));
+suite.check("the late re-seal disabled the gateway (touch trigger), so it must be verified again", finalRow.enabled === false);
+await x.end(); await y.end();
+
 await c.end();
 await o.end();
 await stopServer();
