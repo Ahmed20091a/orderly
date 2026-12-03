@@ -20,9 +20,9 @@ const FULL_QUERY = `query($q: String!, $after: String) {
       legacyResourceId createdAt phone
       customer { firstName lastName phone }
       shippingAddress { name phone address1 address2 city province }
-      totalDiscountsSet { shopMoney { amount } }
-      shippingLine { originalPriceSet { shopMoney { amount } } }
-      lineItems(first: 50) { pageInfo { hasNextPage } nodes { title quantity originalUnitPriceSet { shopMoney { amount } } } }
+      totalDiscountsSet { shopMoney { amount currencyCode } }
+      shippingLine { originalPriceSet { shopMoney { amount currencyCode } } }
+      lineItems(first: 50) { pageInfo { hasNextPage } nodes { title quantity originalUnitPriceSet { shopMoney { amount currencyCode } } } }
     }
   }
 }`;
@@ -34,9 +34,9 @@ const LEAN_QUERY = `query($q: String!, $after: String) {
     pageInfo { hasNextPage endCursor }
     nodes {
       legacyResourceId createdAt
-      totalDiscountsSet { shopMoney { amount } }
-      shippingLine { originalPriceSet { shopMoney { amount } } }
-      lineItems(first: 50) { pageInfo { hasNextPage } nodes { title quantity originalUnitPriceSet { shopMoney { amount } } } }
+      totalDiscountsSet { shopMoney { amount currencyCode } }
+      shippingLine { originalPriceSet { shopMoney { amount currencyCode } } }
+      lineItems(first: 50) { pageInfo { hasNextPage } nodes { title quantity originalUnitPriceSet { shopMoney { amount currencyCode } } } }
     }
   }
 }`;
@@ -74,7 +74,13 @@ async function readLimited(res: Response): Promise<string | null> {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max) : "");
-const amount = (v: unknown) => (isObj(v) && isObj(v.shopMoney) ? money(v.shopMoney.amount) : null);
+/** Orderly keeps every amount in Egyptian pounds. A Shopify amount in another currency is never stored as pounds: the whole order is refused (counted as skipped). */
+const amount = (v: unknown) => {
+  if (!isObj(v) || !isObj(v.shopMoney)) return null;
+  const cur = v.shopMoney.currencyCode;
+  if (cur !== undefined && cur !== "EGP") return null;
+  return money(v.shopMoney.amount);
+};
 
 export function mapShopifyNode(node: unknown): ParsedOrder | null {
   if (!isObj(node)) return null;
@@ -94,7 +100,9 @@ export function mapShopifyNode(node: unknown): ParsedOrder | null {
     items.push({ name: text(l.title, 120) || "منتج", quantity, price });
   }
   const shipping = isObj(node.shippingLine) ? amount(node.shippingLine.originalPriceSet) : 0;
-  const discount = amount(node.totalDiscountsSet) ?? 0;
+  // a discount in another currency refuses the order; an absent discount is zero
+  const discount = node.totalDiscountsSet === undefined || node.totalDiscountsSet === null ? 0 : amount(node.totalDiscountsSet);
+  if (discount === null) return null;
   if (shipping === null || items.length === 0) return null;
   const name = text(ship.name, 80) || [text(cust.firstName, 40), text(cust.lastName, 40)].filter(Boolean).join(" ");
   // minimum buyer data: a reachable phone from the shipping address, the order, or the customer record.

@@ -55,7 +55,7 @@ export async function connectShopifyPullAction(input: unknown): Promise<Result<t
   const sealed = seal("platform-pull:shopify", { token: parsed.data.token });
   if (!sealed) return { ok: false, error: "الربط غير متاح دلوقتي" };
   const { error } = await serviceRpc("save_platform_pull", { p_seller: user.id, p_platform: "shopify", p_host: host, p_sealed: sealed });
-  if (error) return { ok: false, error: "تعذر حفظ الربط، جرب تاني" };
+  if (error) return { ok: false, error: /connection_disabled/.test(error.message ?? "") ? "ربط المتجر ده متوقف عندك. فعّله من إعدادات الربط الأول وبعدها اربط تاني" : "تعذر حفظ الربط، جرب تاني" };
   return { ok: true, data: true };
 }
 

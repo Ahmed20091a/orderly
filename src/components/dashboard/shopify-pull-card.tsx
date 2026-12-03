@@ -90,7 +90,7 @@ export function ShopifyPullCard({ onChanged }: { onChanged?: () => void }) {
           </div>
           <div>
             <Label htmlFor="pull-token">Admin API access token</Label>
-            <Input id="pull-token" name="shop-access-token" type="text" className="secret-mask" dir="ltr" autoComplete="off" spellCheck={false} data-lpignore="true" data-1p-ignore="true" value={token} onChange={(e) => setToken(e.target.value)} />
+            <Input id="pull-token" name="shop-access-token" type="password" dir="ltr" autoComplete="new-password" spellCheck={false} data-lpignore="true" data-1p-ignore="true" value={token} onChange={(e) => setToken(e.target.value)} />
           </div>
         </div>
         <Button type="button" onClick={connect} disabled={busy !== "" || host.trim().length < 2 || token.trim().length < 10}>
