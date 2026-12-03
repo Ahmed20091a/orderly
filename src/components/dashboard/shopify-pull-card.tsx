@@ -5,11 +5,12 @@ import { RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { SyncSummary } from "@/lib/platforms/pull-sync";
 import { Input, Label } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { connectShopifyPullAction, listPullAction, syncNowAction, type PullState } from "@/app/actions/platform-pull";
 
-const STATUS: Record<string, string> = {
+const STATUS: Record<Exclude<SyncSummary["status"], "missing">, string> = {
   ok: "آخر تحديث تمام",
   auth: "المتجر رفض المفتاح، اربطه من جديد",
   pii: "المتجر مش بيسمح ببيانات العملاء، فعّل read_customers أو رقّي باقة المتجر",
@@ -67,7 +68,7 @@ export function ShopifyPullCard({ onChanged }: { onChanged?: () => void }) {
         {state ? (
           <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink-soft">
             <span dir="ltr">{state.host}</span>
-            <span>{state.lastStatus ? STATUS[state.lastStatus] : "لسه ما اتحدّثش"}</span>
+            <span>{state.lastStatus ? STATUS[state.lastStatus as keyof typeof STATUS] ?? STATUS.error : "لسه ما اتحدّثش"}</span>
             {state.lastSyncAt ? <span>{new Date(state.lastSyncAt).toLocaleString("ar-EG")}</span> : null}
             <Button type="button" variant="outline" onClick={sync} disabled={busy !== ""}>
               <RefreshCw className="h-4 w-4" />

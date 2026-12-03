@@ -19,6 +19,7 @@ vi.mock("@/lib/supabase/server", () => ({
       if (db.failFinish) return { data: null, error: { message: "boom" } };
       db.finished.push({ status: String(args.p_status), since: (args.p_since as string | null) ?? null });
       if (args.p_since) db.since = String(args.p_since);
+      if (args.p_since_id) db.sinceId = Math.max(db.sinceId, Number(args.p_since_id));
       return { data: null, error: null };
     }
     if (name === "advance_platform_pull_cursor") {
@@ -157,13 +158,11 @@ describe("pull sync, whole cycle", () => {
     expect(db.since).toBe(sec(29));
   });
   it("a store that hides customer data ends with the pii status stored, and the next good run stores ok again", async () => {
-    const denied = (async () => new Response(JSON.stringify({ errors: [{ extensions: { code: "ACCESS_DENIED" } }] }), { status: 200 })) as unknown as typeof fetch;
     const lean = (async (_u: string, init: RequestInit) => {
       const q = String(JSON.parse(String(init.body)).query);
       if (q.includes("customer")) return new Response(JSON.stringify({ errors: [{ extensions: { code: "ACCESS_DENIED" } }] }), { status: 200 });
       return new Response(JSON.stringify({ data: { orders: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } }), { status: 200 });
     }) as unknown as typeof fetch;
-    void denied;
     const a = await syncShopify("s", lean);
     expect(a.status).toBe("pii");
     expect(db.finished.at(-1)).toMatchObject({ status: "pii" });
@@ -176,11 +175,18 @@ describe("pull sync, whole cycle", () => {
     const a = await syncShopify("s", shopify(mkOrders(3, sec)));
     expect(a.status).toBe("error");
   });
-  it("a failed cursor advance is returned as an error so the run is not treated as done", async () => {
-    db.failAdvance = true;
+  it("both cursors move in the SAME finish call, so a failure can never leave the time cursor ahead of the id cursor", async () => {
     const a = await syncShopify("s", shopify(mkOrders(3, sec)));
-    expect(a.status).toBe("error");
+    expect(a.status).toBe("ok");
+    expect(db.sinceId).toBe(1002);
+    expect(db.finished.at(-1)).toMatchObject({ status: "ok" });
+    db.failFinish = true;
+    db.sinceId = 0;
+    db.since = "2026-11-30T00:00:00.000Z";
+    const b = await syncShopify("s", shopify(mkOrders(3, sec)));
+    expect(b.status).toBe("error");
     expect(db.sinceId).toBe(0);
+    expect(db.since).toBe("2026-11-30T00:00:00.000Z");
   });
   it("the 300 per day limit stops the run without moving the cursor", async () => {
     const f = shopify(mkOrders(150, sec));

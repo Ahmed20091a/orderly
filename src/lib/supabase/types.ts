@@ -325,7 +325,7 @@ export interface Database {
       save_platform_pull: { Args: { p_seller: string; p_platform: string; p_host: string; p_sealed: string }; Returns: undefined };
       get_platform_pull: { Args: { p_seller: string; p_platform: string }; Returns: Json | null };
       advance_platform_pull_cursor: { Args: { p_seller: string; p_platform: string; p_id: string }; Returns: undefined };
-      finish_platform_pull: { Args: { p_seller: string; p_platform: string; p_status: string; p_since: string | null }; Returns: undefined };
+      finish_platform_pull: { Args: { p_seller: string; p_platform: string; p_status: string; p_since: string | null; p_since_id?: string | null }; Returns: undefined };
       list_due_platform_pulls: { Args: Record<string, never>; Returns: { seller_id: string; platform: string }[] };
       remove_platform_connection: { Args: { p_platform: string }; Returns: undefined };
       set_google_rotation: { Args: { p_user: string; p_pending: boolean }; Returns: boolean };

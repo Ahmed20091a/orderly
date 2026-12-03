@@ -49,7 +49,7 @@ export async function connectShopifyPullAction(input: unknown): Promise<Result<t
   if (!limited.ok) return tooMany(limited);
   if (!sealingAvailable()) return { ok: false, error: "الربط غير متاح دلوقتي" };
   // probe with a 30-day lookback: a store that hides customer data only denies it when real orders are read, so a "from now" probe would pass and the failure would surface at the first real sync instead of here
-  const probe = await fetchShopifyOrders(host, parsed.data.token, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000));
+  const probe = await fetchShopifyOrders(host, parsed.data.token, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), undefined, 0, 1);
   if (!probe.ok && probe.reason === "pii") return { ok: false, error: "المتجر مش بيسمح بقراءة بيانات العملاء (الاسم والتليفون والعنوان)، وبدونها مش هينفع سحب الطلبات. فعّل صلاحية read_customers وتأكد إن باقة المتجر بتسمح ببيانات العملاء" };
   if (!probe.ok) return { ok: false, error: probe.reason === "auth" ? "المفتاح مش مقبول من المتجر، اتأكد إنه بصلاحية قراءة الطلبات" : "تعذر الوصول للمتجر، جرب تاني" };
   const sealed = seal("platform-pull:shopify", { token: parsed.data.token });

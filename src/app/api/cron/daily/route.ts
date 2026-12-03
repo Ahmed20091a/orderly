@@ -9,6 +9,8 @@ import { digestMail } from "@/lib/owner-notify";
 import { drainPaymentExceptions } from "@/lib/payment-exceptions";
 
 export const dynamic = "force-dynamic";
+// up to 50 stores x 4 pages x 10 s worst case plus the digest: ask for the 60 s the platform allows
+export const maxDuration = 60;
 
 function authorized(header: string | null) {
   const secret = process.env.CRON_SECRET;

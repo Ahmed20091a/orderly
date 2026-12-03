@@ -88,7 +88,6 @@ describe("service role review (every use is enumerated)", () => {
       "src/lib/payment-exceptions.ts:list_pending_payment_exceptions",
       "src/lib/payment-exceptions.ts:mark_payment_exception_alert",
       "src/lib/payment-exceptions.ts:record_payment_exception_attempt",
-      "src/lib/platforms/pull-sync.ts:advance_platform_pull_cursor",
       "src/lib/platforms/pull-sync.ts:finish_platform_pull",
       "src/lib/platforms/pull-sync.ts:finish_platform_pull",
       "src/lib/platforms/pull-sync.ts:finish_platform_pull",

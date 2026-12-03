@@ -121,7 +121,7 @@ export type PullResult =
  * Reads orders created at or after `since` whose id is above `sinceId`, oldest id first. At most 4 pages (200 orders) per run.
  * The id cursor is what lets a burst of orders in one single second move forward across runs. No redirects, 10 s limit per call, 1 MB response cap.
  */
-export async function fetchShopifyOrders(host: string, token: string, since: Date, fetchImpl: typeof fetch = fetch, sinceId = 0): Promise<PullResult> {
+export async function fetchShopifyOrders(host: string, token: string, since: Date, fetchImpl: typeof fetch = fetch, sinceId = 0, pageLimit = 4): Promise<PullResult> {
   if (!HOST.test(host)) return { ok: false, reason: "error" };
   const orders: ParsedOrder[] = [];
   let skipped = 0;
@@ -129,7 +129,7 @@ export async function fetchShopifyOrders(host: string, token: string, since: Dat
   let newestId: bigint | null = null;
   let after: string | null = null;
   const query = FULL_QUERY;
-  const maxPages = 4;
+  const maxPages = Math.min(4, Math.max(1, Math.floor(pageLimit)));
   const search = `created_at:>='${since.toISOString()}'${Number.isSafeInteger(sinceId) && sinceId > 0 ? ` AND id:>${sinceId}` : ""}`;
   for (let page = 0; page < maxPages; page++) {
     let res: Response;

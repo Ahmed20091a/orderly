@@ -18,3 +18,13 @@ describe("migration 0120 (plan status + resume cursor)", () => {
     expect(sql).not.toMatch(/delete from|drop table|truncate/i);
   });
 });
+
+describe("migration 0122 (one write for both cursors)", () => {
+  const s = readFileSync("supabase/migrations/0122_finish_pull_single_cursor_write.sql", "utf8");
+  it("writes status, since and since_id in one update and keeps the old 4-argument call working", () => {
+    expect(s).toContain("p_since_id bigint default null");
+    expect(s.match(/update public\.platform_pull/g)).toHaveLength(1);
+    expect(s).toContain("since_id = case when p_status = 'ok' and p_since_id is not null then greatest(since_id, p_since_id)");
+    expect(s).not.toMatch(/delete from|truncate/i);
+  });
+});

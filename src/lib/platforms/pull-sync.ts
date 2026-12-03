@@ -54,12 +54,9 @@ export async function syncShopify(sellerId: string, fetchImpl: typeof fetch = fe
   }
   out.rejected += pulled.skipped;
   // the cursor only moves when every order was handled, so a stopped run is retried from the same point
-  const fin = await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: status, p_since: status === "ok" ? pulled.newest : null });
-  // a failed finish or cursor write is reported as an error: the run is retried from the last saved point, never silently treated as done
+  // status, time cursor and id cursor are written by ONE database call (one statement), so they can never disagree after a failure
+  const fin = await serviceRpc("finish_platform_pull", { p_seller: sellerId, p_platform: "shopify", p_status: status, p_since: status === "ok" ? pulled.newest : null, p_since_id: status === "ok" && pulled.newestId ? String(pulled.newestId) : null });
+  // a failed finish is reported as an error: the run is retried from the last saved point, never silently treated as done
   if (fin.error) return { ...out, status: "error" };
-  if (status === "ok" && pulled.newestId) {
-    const adv = await serviceRpc("advance_platform_pull_cursor", { p_seller: sellerId, p_platform: "shopify", p_id: pulled.newestId });
-    if (adv.error) return { ...out, status: "error" };
-  }
   return { ...out, status };
 }
