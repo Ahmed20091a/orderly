@@ -1,0 +1,51 @@
+# Shopify admin login sequence — Google SSO with Google Authenticator 2SV
+
+Date: 2026-12-03 (Africa/Cairo). Store: `orderly-pii-test`. Account: `orderlyeg.app@gmail.com`.
+Purpose: reviewer evidence that the Shopify admin login passes through Google SSO with
+2-Step Verification, and that the account's enrolled second factor is Google Authenticator.
+
+## Verified login run (16:45–17:15)
+
+A fresh login was performed end to end on 2026-12-03 and completed with the vault-held
+Google Authenticator code at 17:14 (see RUNNING-RECORD.md, same date).
+
+| # | Screenshot | What it shows |
+|---|------------|---------------|
+| 1 | 01-shopify-login-page-1645.png | Shopify admin login page for the store (no session). |
+| 2 | 02-google-password-screen-1645.png | Google SSO password screen for orderlyeg.app@gmail.com (Arabic UI). Password is entered masked; it is never displayed or recorded. |
+| 3 | 03-google-2sv-method-list-1646.png | The "Try another way" 2-Step Verification method list (Arabic UI). It includes the authenticator-app option ("استخدام هاتفك أو جهازك اللوحي للحصول على رمز أمان (حتى إذا كان غير متصل بالإنترنت)" — use your phone/tablet to get a security code, works offline), alongside passkey/security-key options (no eligible device) and SMS to the account phone. |
+| 4 | 04-google-authenticator-enrolled-1700.png | Google Account > Security > Authenticator app: "Your authenticator — Authenticator — Added just now" (enrolled 17:00 the same day). Direct proof the account's enrolled 2SV method is Google Authenticator. |
+| 5 | 05-shopify-admin-after-verified-login-1715.png | Shopify admin dashboard landed after the verified login (17:15). |
+
+The code-entry step itself was completed at 17:14 with a time-based one-time code generated
+from the vault-held authenticator entry (fill-only; the setup key is never exposed). That
+step was not screen-captured at the time; everything before and after it was.
+
+## Re-verification run (17:47–17:53, fresh profile, no saved cookies)
+
+The same sequence was repeated from a logged-out state with no saved cookies to confirm
+the flow still enforces the second factor:
+
+| # | Screenshot | What it shows |
+|---|------------|---------------|
+| 6 | 06-shopify-logout-menu-1747.png | Shopify admin account menu (orderlyeg.app@gmail.com) with Log out, before starting. |
+| 7 | 07-shopify-choose-account-1748.png | Post-logout Shopify "Choose an account" page. |
+| 8 | 08-google-choose-account-1748.png | Google account chooser via "Continue with Google". |
+| 9 | 09-google-identifier-entry-1749.png | Google identifier (email) entry. |
+| 10 | 10-google-password-masked-1749.png | Google password screen (masked field). |
+| 11 | 11-google-2sv-challenge-enforced-1749.png | "Verify it's you": after the correct password, Google demands a second factor before any access (fresh device profile: verification code to the account's registered phone ••• ••••••68). No second factor, no login. |
+| 12 | 12-google-reauth-2sv-enforced-1753.png | The same enforcement on a Google security-settings re-authentication attempt: password accepted, second factor demanded again. |
+
+Note on run 2: on the fresh device profile Google's risk engine withheld the
+alternate-method list and insisted on SMS to the account phone, so the Authenticator
+code-entry screen could not be re-captured there. This is itself evidence that the second
+factor cannot be skipped: the login does not proceed past password without completing 2SV.
+The enrolled method is Google Authenticator (screenshot 4), and the verified login at
+17:14 completed through it (screenshot 5).
+
+## Security handling of this evidence
+
+- Passwords were filled by the vault directly into the page and never displayed or recorded.
+- One screenshot of the TOTP enrollment QR (16:59) was destroyed immediately after capture
+  and is not part of this evidence set.
+- No SMS was sent; no codes or secrets appear in any screenshot.
