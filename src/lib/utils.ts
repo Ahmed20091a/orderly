@@ -63,6 +63,7 @@ export const CHANNEL_LABEL: Record<OrderChannel, string> = {
 
 export const SELLER_STATUS_LABEL: Record<SellerStatus, string> = {
   active: "نشط",
+  pending: "قيد المراجعة",
   suspended: "موقوف",
 };
 

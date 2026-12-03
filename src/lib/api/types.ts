@@ -102,7 +102,7 @@ export interface Api {
   isAdmin(): Promise<boolean | AdminAccess>;
   adminStats(): Promise<Result<AdminStats>>;
   adminListSellers(): Promise<Result<AdminSeller[]>>;
-  adminSetSellerStatus(id: string, status: "active" | "suspended"): Promise<Result<null>>;
+  adminSetSellerStatus(id: string, status: "active" | "pending" | "suspended"): Promise<Result<null>>;
   adminUpdateSettings(patch: PlatformSettings): Promise<Result<PlatformSettings>>;
   adminLookupOrder(code: string): Promise<Result<AdminOrderLookup>>;
   adminCreateReplacement(code: string, reason: ReplacementReason): Promise<Result<{ publicId: string }>>;

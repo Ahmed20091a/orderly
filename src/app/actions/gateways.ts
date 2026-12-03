@@ -110,6 +110,7 @@ export async function setGatewayEnabledAction(id: GatewayId, enabled: boolean): 
       const msg = String(on.error.message ?? "");
       if (msg.includes("gateway_not_found") || msg.includes("gateway_not_sealed")) return { ok: false, error: "احفظ مفاتيح البوابة الأول" };
       if (msg.includes("sealed_changed")) return { ok: false, error: "المفاتيح اتغيرت، جرّب تاني" };
+      if (msg.includes("forbidden")) return { ok: false, error: "متجرك لسه قيد المراجعة. تفعيل بوابة الدفع هيتاح بعد ما فريق Orderly يفعّل حسابك." };
       return { ok: false, error: "تعذر التحديث" };
     }
   } else {

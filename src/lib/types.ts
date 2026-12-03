@@ -13,7 +13,7 @@ export type PaymentStatus = "unpaid" | "partial" | "paid" | "refunded";
 export type PaymentMethod = "cash" | "instapay" | "vodafone_cash" | "other";
 export type DeliveryStatus = "pending" | "out_for_delivery" | "delivered" | "failed";
 export type OrderChannel = "whatsapp" | "facebook" | "instagram" | "other";
-export type SellerStatus = "active" | "suspended";
+export type SellerStatus = "active" | "pending" | "suspended";
 export type ReviewStatus = "pending" | "accepted" | "rejected";
 export type OrderSource = "manual" | "storefront" | "replacement";
 
@@ -96,6 +96,8 @@ export interface Session {
   pendingConfirmation?: boolean;
   /** The merchant account is suspended by the platform: nothing in the dashboard is available. */
   suspended?: boolean;
+  /** New merchant waiting for admin approval: can build the store, cannot publish or enable payment gateways yet. */
+  pending?: boolean;
   codeSent?: boolean;
   /** Preview build only: the confirmation link token, because no mail is sent. */
   confirmToken?: string;

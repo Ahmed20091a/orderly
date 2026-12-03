@@ -59,7 +59,7 @@ type DemoUser = {
   storeOpen?: boolean;
   storeConfig?: StoreConfig;
   gateways?: Partial<Record<GatewayId, { enabled: boolean; mode: GatewayMode; fields: Record<string, string>; sealed: string }>>;
-  status: "active" | "suspended";
+  status: "active" | "pending" | "suspended";
   createdAt: string;
 };
 
@@ -1128,7 +1128,7 @@ export const demoStore = {
     });
   },
 
-  setSellerStatus(id: string, status: "active" | "suspended"): { error: string } | { ok: true } {
+  setSellerStatus(id: string, status: "active" | "pending" | "suspended"): { error: string } | { ok: true } {
     const state = read();
     const user = state.users.find((u) => u.id === id);
     if (!user) return { error: "البائع غير موجود" };

@@ -213,7 +213,10 @@ export async function stopServer() {
 }
 
 /** Creates a fresh database with the stubs and the chosen migrations applied. */
-export async function freshDb(migrations = MIGRATIONS) {
+/** Since 0135 new sellers start as 'pending'. The older suites exercise a live store, so by default the harness
+ *  (test database only, never a migration) turns a freshly inserted pending seller into an active one.
+ *  Suites that test the real signup behaviour pass { realSignup: true }. */
+export async function freshDb(migrations = MIGRATIONS, { realSignup = false } = {}) {
   const name = `t${Date.now()}_${counter++}`;
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
@@ -228,6 +231,14 @@ export async function freshDb(migrations = MIGRATIONS) {
   harnessClients.add(owner);
   await owner.query(AUTH_STUBS);
   for (const file of migrations) await owner.query(migrationSql(file));
+  if (!realSignup && (await owner.query("select to_regclass('public.sellers') as t")).rows[0].t) {
+    await owner.query(`
+      create or replace function public.zz_test_activate_new_sellers() returns trigger language plpgsql as $$
+      begin if new.status = 'pending' then new.status := 'active'; end if; return new; end; $$;
+      drop trigger if exists zz_test_activate_new_sellers on public.sellers;
+      create trigger zz_test_activate_new_sellers before insert on public.sellers
+        for each row execute function public.zz_test_activate_new_sellers();`);
+  }
   return { name, url, owner };
 }
 

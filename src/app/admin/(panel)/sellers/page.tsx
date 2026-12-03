@@ -115,7 +115,9 @@ export default function AdminSellersPage() {
                     tone={
                       seller.status === "active"
                         ? "bg-brand-50 text-brand-700 ring-brand-200"
-                        : "bg-rose-50 text-rose-700 ring-rose-200"
+                        : seller.status === "pending"
+                          ? "bg-amber-50 text-amber-800 ring-amber-200"
+                          : "bg-rose-50 text-rose-700 ring-rose-200"
                     }
                   >
                     {SELLER_STATUS_LABEL[seller.status]}

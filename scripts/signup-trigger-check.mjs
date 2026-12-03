@@ -3,7 +3,7 @@ import { startServer, stopServer, freshDb, connect, actAs, expectError, createSu
 
 const suite = createSuite("signup-trigger");
 const info = await startServer();
-const db = await freshDb();
+const db = await freshDb(undefined, { realSignup: true });
 const o = db.owner;
 const uid = (n) => `bbbbbbbb-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const signup = (n, email, meta) => o.query("insert into auth.users (id,email,raw_user_meta_data) values ($1,$2,$3::jsonb)", [uid(n), email, JSON.stringify(meta)]);
@@ -12,12 +12,12 @@ const seller = async (n) => (await o.query("select * from public.sellers where i
 await signup(1, "ok@x.test", { store_name: "  متجر النور  ", owner_name: "أحمد", phone: "+20 100-123 4567" });
 let s = await seller(1);
 suite.check("normal signup creates exactly one seller with trimmed / cleaned profile fields", s && s.store_name === "متجر النور" && s.owner_name === "أحمد" && s.phone === "+201001234567" && s.whatsapp === s.phone, JSON.stringify(s));
-suite.check("new seller is active, EGP, contact opt-in off", s.status === "active" && s.currency === "EGP" && s.show_contact_on_tracking === false);
+suite.check("new seller is pending review, EGP, contact opt-in off", s.status === "pending" && s.currency === "EGP" && s.show_contact_on_tracking === false);
 
 await signup(2, "evil@x.test", { store_name: "متجر", status: "suspended", role: "service_role", is_admin: true, admin: true, id: uid(99), seller_id: uid(99), currency: "USD", show_contact_on_tracking: true, user_role: "admin" });
 s = await seller(2);
 const admins = Number((await o.query("select count(*) n from public.admins")).rows[0].n);
-suite.check("metadata cannot set status, currency, contact opt-in or id", s.status === "active" && s.currency === "EGP" && s.show_contact_on_tracking === false && s.id === uid(2));
+suite.check("metadata cannot set status, currency, contact opt-in or id", s.status === "pending" && s.currency === "EGP" && s.show_contact_on_tracking === false && s.id === uid(2));
 suite.check("metadata cannot create an admin or a seller for another id", admins === 0 && !(await seller(99)));
 
 e1: {

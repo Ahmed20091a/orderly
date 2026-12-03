@@ -194,7 +194,7 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between rounded-xl bg-sand-50 px-3 py-2.5">
             <span className="text-[12px] text-ink-mute">حالة الحساب</span>
             <span className="text-[12.5px] font-semibold text-brand-700">
-              {seller?.status === "suspended" ? "موقوف" : "نشط"}
+              {seller?.status === "suspended" ? "موقوف" : seller?.status === "pending" ? "قيد المراجعة" : "نشط"}
             </span>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">

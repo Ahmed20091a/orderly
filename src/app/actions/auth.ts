@@ -281,6 +281,7 @@ export async function getSessionAction(): Promise<Session | null> {
     isAdmin,
     ...(isCustomer ? { isCustomer: true } : {}),
     ...(seller?.status === "suspended" && !isAdmin ? { suspended: true } : {}),
+    ...(seller?.status === "pending" && !isAdmin ? { pending: true } : {}),
   };
 }
 

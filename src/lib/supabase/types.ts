@@ -21,7 +21,7 @@ export interface Database {
           show_contact_on_tracking: boolean;
           store_slug: string | null;
           store_open: boolean;
-          status: "active" | "suspended";
+          status: "active" | "pending" | "suspended";
           created_at: string;
           updated_at: string;
         };
@@ -34,7 +34,7 @@ export interface Database {
           whatsapp?: string;
           currency?: string;
           show_contact_on_tracking?: boolean;
-          status?: "active" | "suspended";
+          status?: "active" | "pending" | "suspended";
           created_at?: string;
           updated_at?: string;
         };
@@ -45,7 +45,7 @@ export interface Database {
           whatsapp?: string;
           currency?: string;
           show_contact_on_tracking?: boolean;
-          status?: "active" | "suspended";
+          status?: "active" | "pending" | "suspended";
           updated_at?: string;
         };
         Relationships: [];
@@ -250,7 +250,7 @@ export interface Database {
           owner_name: string;
           email: string;
           phone: string;
-          status: "active" | "suspended";
+          status: "active" | "pending" | "suspended";
           created_at: string;
           orders_count: number;
           last_order_at: string | null;
