@@ -28,6 +28,8 @@ export const AUDIT_ALLOWLIST: Record<string, { targetTypes: string[]; keys: Reco
   "payment.exception_reviewed": { targetTypes: ["order_payment"], keys: { state: oneOf("refund_requested", "refunded", "kept") } },
   "help.ticket_status": { targetTypes: ["help_ticket"], keys: { status: oneOf("waiting_support", "answered", "closed") } },
   "google.rotation_failed": { targetTypes: ["user"], keys: { reason: oneOf("rotation_failed", "cleanup_failed") } },
+  // sign-in security events: the HMAC hash only, never the email or IP
+  "auth.signin": { targetTypes: ["auth"], keys: { outcome: oneOf("failed", "limited"), identity_hash: (v) => typeof v === "string" && /^[0-9a-f]{64}$/.test(v) } },
   "order.replacement_created": {
     targetTypes: ["order"],
     keys: { reason: oneOf("wrong_order", "wrong_tracking", "damaged", "other"), original: isStr(8, 8) },

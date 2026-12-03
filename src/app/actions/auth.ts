@@ -20,7 +20,7 @@ import { RESET_TICKET_COOKIE, setPasswordWithTicket, sendResetCode, verifyResetC
 import { codeMail } from "@/lib/email-templates";
 import { notifyOwnerSignup } from "@/lib/owner-notify";
 import { serviceRpc } from "@/lib/supabase/server";
-import { enforceClientLimit, enforceRateLimit, tooMany } from "@/lib/rate-limit";
+import { enforceClientLimit, enforceRateLimit, hashIdentity, tooMany } from "@/lib/rate-limit";
 import type { AdminAccess, Result, Session } from "@/lib/types";
 
 function firstIssue(error: { issues: { message: string }[] }) {
@@ -126,17 +126,32 @@ export async function resendSignupCodeAction(input: unknown): Promise<Result<nul
   return { ok: true, data: null };
 }
 
+
+/** Security-event audit (27-point item 26): failed sign-ins and lockouts become append-only audit rows.
+ *  Never blocks sign-in, never stores the email or IP - the same HMAC identity the rate limiter uses. */
+async function auditSignin(outcome: "failed" | "limited", email: string): Promise<void> {
+  try {
+    await serviceRpc("audit_auth_signin", { p_outcome: outcome, p_identity_hash: hashIdentity(email.trim().toLowerCase()) });
+  } catch {
+    // auditing must never break the sign-in path
+  }
+}
+
 export async function signInAction(email: string, password: string, audience?: string): Promise<Result<Session>> {
   const parsed = loginSchema.safeParse({ email, password });
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
 
   const limited = await limitSensitive("signin", parsed.data.email, 8, 10, 15 * 60 * 1000);
-  if (!limited.ok) return tooMany(limited);
+  if (!limited.ok) {
+    await auditSignin("limited", parsed.data.email);
+    return tooMany(limited);
+  }
 
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error || !data.user) {
     // One answer for a wrong password and for an address with no account, so the form cannot be used to list accounts.
+    await auditSignin("failed", parsed.data.email);
     return { ok: false, error: translate(error?.message ?? "") };
   }
 
