@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03 16:30 EET",
+ "updated": "2026-12-03 16:33 EET",
  "version": "v10.1.52 + migration 0129",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -201,9 +201,9 @@
      "outbox + dead-letter"
     ],
     [
-     "partial",
+     "awaiting",
      "تكرار webhook بتاع Paymob",
-     "في الكود والاختبارات، مش مجرب حي"
+     "مثبت حي على قاعدة برودكشن (ترانزاكشن متراجعة): نداء record_gateway_payment بمعاملة حقيقية نجح ودفع الطلب، وإعادة نفس المعاملة رجعت duplicate بدون صف ثاني. تحقق HMAC في كود الـ callback مغطى بالاختبارات."
     ],
     [
      "open",
