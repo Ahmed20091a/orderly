@@ -1,0 +1,29 @@
+PACK: Shopify item 11 only | PROD: https://orderly-eg.vercel.app | COMMIT: 76d7f89 | DATE: 2026-12-03 20:35 EET | ROUND: 8
+
+SCOPE: only item 11 (seller to payment-gateway link). Nothing else is claimed.
+
+A. Item D, junk sealed ciphertext (migration 0134, live 19:21, commit 39a5e27)
+- set_gateway_enabled is disable-only. Enabling needs the server: it reads the sealed value with the service role, unseals it (AES-GCM + AAD), then calls set_gateway_enabled_verified with the sha256 of that exact value.
+- Prod negative tests (rolled-back transaction, as a seller): seller enable gives enable_requires_server_check; verified and sealed-read functions give permission denied; a junk sealed write leaves enabled=false; a stale hash gives sealed_changed.
+- Live UI test as seller 3: disable removed paymob from payOptions; enable via the real unseal path restored it.
+- Evidence: docs/evidence/item-D-gateway-enable-verified.md. Tests: gateway-enable-rpc 17/17.
+
+B. 11.3, activation policy (migration 0135, live 20:32, commit 76d7f89)
+Owner decision (3 Dec 2026): new sellers build their store immediately; publishing and enabling payment gateways wait for admin approval.
+- sellers.status now active | pending | suspended. Both signup paths (email trigger handle_new_user, Google complete_google_profile) insert 'pending'. Signup metadata cannot choose the status. Existing 10 sellers stay active. Column default stays 'active' (old code compatible).
+- Pending seller CAN: add products, save store settings, save gateway keys (enabled=false only), read own rows.
+- Pending seller CANNOT: enable a gateway (set_gateway_enabled and the verified RPC both require active; RLS refuses an enabled=true insert), create orders, appear in the public store or the store list, or activate themselves.
+- Only admin_set_seller_status (aal2, audit-logged) activates. Suspended stays fully frozen.
+- Seller sees a "store under review" banner on every dashboard page; admin list shows a "قيد المراجعة" badge and the activate button.
+- New suite scripts/seller-pending-check.mjs: 21/21. signup-trigger-check updated to expect pending: 17/17. Full test:db 25 suites green, vitest 475, tsc clean.
+- Live check on prod: seller 3 temporarily set to pending, banner and building screens verified in the browser, then set back to active (10 active sellers).
+- Caveat: a pending seller who tries to create an order sees the existing seller_suspended error text; the pending gate itself is verified, the wording is not polished. The admin approve button was verified by the SQL suite (aal2 admin activates), not by a live admin screenshot.
+
+C. Competitor practice (search snippets, not full-page reads; Matgarko not checked)
+- Shopify: stores open instantly; identity verification and Shopify Payments risk evaluation gate money; flagged stores can be paused. help.shopify.com/en/manual/your-account/logging-in/identity-verification ; help.shopify.com/en/manual/payments/shopify-payments/onboarding/acceptable-business-practices ; help.shopify.com/en/manual/compliance/legal/handling-store-review.md
+- Zid: setup checklist until ready to sell, including business verification and payments. helpdesk.zid.sa/en/getting-started/setup-guide
+- Salla/Zid: commercial registration requested (third-party guide). mt-themes.com/en/blog/commercial-registration-for-e-commerce-zid-salla-steps
+
+D. NOT done
+- Default-privileges tightening for future objects is drafted (docs/proposed/0136_default_privileges.sql), NOT applied: the owner has not given a clear yes to that action.
+- 12.1 code-entry screen and 12.2 vault storage remain open and are outside this pack.
