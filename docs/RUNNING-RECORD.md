@@ -67,3 +67,11 @@ Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet s
 - db item 7 DONE live: migration 0130 - public.schema_migrations, 130 backfilled rows, RLS on, no anon/auth access; src/tests/migrations-register.test.ts forces every future migration to register itself.
 - Review package awaiting-1 produced for the 5 awaiting items (Shopify 11, 12; 0129 FK indexes; speed 9; payments dup-webhook) and handed to main for the bridge.
 - Held: 10 local commits; deploy pending the 27-point review decision.
+
+## v10.1.53 DEPLOYED (2026-12-03 16:43 EET)
+- 27-point review on the 11-commit batch: 25 pass, 2 n/a (19 file upload - no upload feature; none other), 0 fail. Verified this round: batch secret scan clean, npm audit 0 vulns, tsc clean, 470/470 vitest, RLS/grants/service_role/HMAC re-verified in the 16:27 audit, 0129/0130 additive+both-directions. Live smoke: prod 200, CSP nonce + HSTS + X-Frame-Options DENY + nosniff headers present, footer v10.1.53.
+- Deploy hiccup: rm -rf of /tmp/deploy-nogit wiped the .vercel project link, first build hit a new empty "deploy-nogit" project with no env vars (junk project left in account, 2 failed builds, prod untouched). Fixed by vercel link --project orderly-eg. Deployment orderly-1mz6qn7ig-ahmed-eid4.vercel.app READY.
+- New internal items registered (board NOT re-rendered per freeze): load-test concurrent-user target (blocked on Ahmed's traffic number; self-ceiling 100 concurrent, revisable) and dub1/eu-west-1 region decision.
+- Reviewer round 1 verdicts: Shopify 11 PASS 94 (evidence follow-ups), Shopify 12 FAIL 68 (fresh-session test needed), 0129 PASS 92 (follow-ups), speed 9 FAIL 57 (real latency p50/p95 etc.), Paymob 4 PARTIAL 76 (signed callback e2e needed).
+- 0129 follow-up evidence: all 5 indexes indisvalid=t indisready=t, definitions captured, all-FK audit query returns 0 rows, 0129+0130 in schema_migrations.
+- Shopify 11 follow-up evidence: order 3567efad-d7e1-4c8a-903d-690e28b5f5f6 (E2E Buyer, +201055443322, 150.00 EGP, seller e45e6402 only), live access_scopes = write_orders/read_orders/read_customers/read_all_orders, RLS on orders = sellers see own rows only.
