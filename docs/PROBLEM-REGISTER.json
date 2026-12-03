@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03 17:56 EET (status updates: 8 items verified → awaiting; security #14 → partial; freeze on the 5 passed items holds)",
+  "updated": "2026-12-03 17:58 EET (db #8 verified fixed in 47aa8bc -> awaiting)",
   "version": "v10.1.53 + migration 0131",
   "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
   "sections": [
@@ -287,9 +287,9 @@
           "0130: جدول schema_migrations على الإنتاج — 131 صف = كل ملفات المايجريشن، أقصى إصدار 0131، والـ CI بيتحقق إن كل ملف جديد له صف"
         ],
         [
-          "open",
+          "awaiting",
           "16 استعلام بيجيب كل الأعمدة (select *) بدل اللازم",
-          "من الفيديو، خطوة 2، منخفض"
+          "اتحلت في 47aa8bc: قوائم أعمدة صريحة لكل استعلامات الـ 16 select(*) — مفيش select(*) في كود التطبيق (فحص grep نظيف، الباقي سكربتات فحص فقط)"
         ],
         [
           "awaiting",
