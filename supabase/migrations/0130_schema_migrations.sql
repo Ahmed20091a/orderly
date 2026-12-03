@@ -141,5 +141,6 @@ insert into public.schema_migrations (version, name) values
   ('0128', 'database_map_comments'),
   ('0129', 'fk_indexes_round2'),
   ('0130', 'schema_migrations'),
-  ('0131', 'gateway_payoptions_sync')
+  ('0131', 'gateway_payoptions_sync'),
+  ('0132', 'gateway_enable_rpc')
 on conflict (version) do nothing;

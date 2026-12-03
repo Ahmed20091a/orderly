@@ -112,7 +112,7 @@
     {
       "title": "two concurrent callbacks: exactly one pays, the other is already_paid",
       "ok": true,
-      "detail": "paid | already_paid"
+      "detail": "already_paid | paid"
     },
     {
       "title": "the order is paid exactly once",

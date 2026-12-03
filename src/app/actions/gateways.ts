@@ -95,9 +95,13 @@ export async function setGatewayEnabledAction(id: GatewayId, enabled: boolean): 
   if (!user) return { ok: false, error: LOGIN };
   const limited = await enforceRateLimit("gateway-toggle", user.id, 30, 60 * 60 * 1000);
   if (!limited.ok) return tooMany(limited);
-  const found = await supabase.from("seller_gateways").select("gateway").eq("seller_id", user.id).eq("gateway", id).maybeSingle();
-  if (!found.data) return { ok: false, error: "احفظ مفاتيح البوابة الأول" };
-  const upd = await supabase.from("seller_gateways").update({ enabled: Boolean(enabled) }).eq("seller_id", user.id).eq("gateway", id);
-  if (upd.error) return { ok: false, error: "تعذر التحديث" };
+  // 0132: enabled flips only through the definer-checked RPC — the authenticated column
+  // grant is gone, so the raw API can no longer self-activate a gateway.
+  const upd = await supabase.rpc("set_gateway_enabled", { p_gateway: id, p_enabled: Boolean(enabled) });
+  if (upd.error) {
+    const msg = String(upd.error?.message ?? "");
+    if (msg.includes("gateway_not_found") || msg.includes("gateway_not_sealed")) return { ok: false, error: "احفظ مفاتيح البوابة الأول" };
+    return { ok: false, error: "تعذر التحديث" };
+  }
   return syncPayOption(supabase, user.id, id);
 }
