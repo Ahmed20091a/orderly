@@ -19,13 +19,18 @@ const base = (over: Partial<PayRequest>): PayRequest => ({
 });
 const reply = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
+function tamper(b: string) {
+  const i = Math.floor(b.length / 2);
+  return b.slice(0, i) + (b[i] === "A" ? "B" : "A") + b.slice(i + 1);
+}
+
 describe("gateway secrets", () => {
   it("seals and opens, and fails for another gateway or a changed blob", () => {
     const blob = seal("kashier", { secretKey: "abc12345" }, env)!;
     expect(blob).not.toContain("abc12345");
     expect(unseal("kashier", blob, env)).toEqual({ secretKey: "abc12345" });
     expect(unseal("paymob", blob, env)).toBeNull();
-    expect(unseal("kashier", blob.slice(0, -2) + "AA", env)).toBeNull();
+    expect(unseal("kashier", tamper(blob), env)).toBeNull();
   });
   it("refuses to seal without a long server key", () => {
     expect(seal("fawry", { securityKey: "x" }, {} as NodeJS.ProcessEnv)).toBeNull();
