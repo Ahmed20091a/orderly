@@ -63,3 +63,9 @@ Full strict path repeated tonight: identifier typed manually, vault password, 2S
 - Run C (fresh, every stage captured): login page 194933, identifier 194950, password screen pre-fill 195001, 2SV method list with Google Authenticator offered 195011, Authenticator code-entry screen pre-fill 195018, TOTP accepted first try, admin 21:50:23, NO SMS this run.
 - Run D (saved Shopify cookies): direct admin landing, zero steps, 21:51. cloud-browser-20261203-195115.png.
 Wording: Authenticator is an accepted alternative second factor; 2SV remains enforced on every fresh login. Vault boundary: write-only store, TOTP seed never fillable (derived per-fill code only), entry site-locked to google.com, codes never captured or printed. Residual co-location of password+seed in one vault entry is acknowledged with owner acceptance; compensating controls bound exposure to the vault service itself. Full text: /downloads/PACK-shopify12-round2.txt (sent to reviewers).
+
+## Round 3 - runs E and F (2026-12-03 22:01-22:12 EET)
+- Run E (fresh, config-b no-save): identifier -> vault password -> 2SV list (SMS greyed out "not currently available") -> vault TOTP -> admin 22:02:31. NO SMS. Shots: cloud-browser-20261203-200222.png (code entry), 200302.png (admin).
+- Run F (fresh, config-b no-save): chooser -> vault password -> 2SV list (SMS greyed out) -> vault TOTP -> Shopify account select -> admin 22:12. NO SMS. One transient proxy error on OAuth redirect, recovered by one re-navigation, no re-auth. Shot: 201247.png (admin).
+- SMS tally: 1 of 4 fresh runs required SMS (run A only).
+- Round-3 pack: /downloads/PACK-shopify12-round3.txt (owner acceptance record, threat model, observable vault facts, phone-unavailable recovery procedure incl. backup-codes recommendation, SMS log).
