@@ -97,3 +97,10 @@ Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet s
   5. unknown order ref -> 200 {"result":"unknown_order"}
   6. wrong amount (159.00), fresh txn 900000004, order unpaid -> 200 {"result":"amount_mismatch"} + amount_mismatch review row (open), order stayed unpaid
 - CLEANUP: order 29805bc2 restored to unpaid + paymob_order_id null; store paytest3 store_open back to false. order_payments keeps 3 rows (900000001 paid, 900000002 duplicate_paid, 900000004 amount_mismatch) left as records per no-delete rule; the 2 open review rows are visible in the payment-review UI as designed.
+
+## 2026-12-03 17:00 EET — TOTP authenticator enrolled on orderlyeg.app@gmail.com (approved 16:49)
+- Added a NEW authenticator app to the Google account (nothing replaced: 1 passkey, Google prompt on Ahmed's Oppo, and phone **68 all unchanged). 2FA still on, require_totp untouched.
+- Setup key saved in the vault on login "Orderly Google (orderlyeg.app@gmail.com)" (totp field); never printed.
+- Google accepted the vault-generated 6-digit confirmation code on the first try: service-side enrollment verified ("Authenticator - Added just now"). Fresh logins can now be completed with vault totp_code when Google offers the authenticator step; Google may still prefer device prompt on challenges.
+- Access path used: saved config-c session -> password re-verify via vault -> Ahmed tap-Yes -> number-match 56 -> number-match 30 (a reload re-armed the guard once). QR screenshot captured for Ahmed's optional phone copy (relayed via parent).
+- Backup codes not set on the account; offered as an option.
