@@ -83,10 +83,22 @@ describe("orders over 50 lines raise the skipped count", () => {
   });
 });
 
-describe("plan limit probe script", () => {
-  it("covers free at limit, paid one before the limit, paid at the limit and an expired plan", () => {
-    const s = readFileSync("supabase/tests/plan_limit_live_probe.sql", "utf8");
-    for (const part of ["FREE plan at limit", "PAID one before limit", "PAID at limit", "EXPIRED plan"]) expect(s).toContain(part);
-    expect(s.trim().split("\n").filter((l) => l === "rollback;")).toHaveLength(1);
+describe("live probe scripts", () => {
+  const plan = readFileSync("supabase/tests/plan_limit_live_probe.sql", "utf8");
+  const pull = readFileSync("supabase/tests/shopify_pull_live_probe.sql", "utf8");
+  it("pass the seller through a transaction-local setting, never a psql variable inside a $$ body", () => {
+    for (const s of [plan, pull]) {
+      expect(s).toContain("select set_config('probe.seller', :'seller', true);");
+      expect(s).toContain("current_setting('probe.seller')");
+      const body = s.slice(s.indexOf("do $$"), s.lastIndexOf("end $$;"));
+      expect(body).not.toContain(":'seller'");
+      expect(s.trim().split("\n").filter((l) => l === "rollback;")).toHaveLength(1);
+      expect(s).not.toMatch(/delete from|drop table|truncate/i);
+    }
+  });
+  it("assert every outcome by raising on a mismatch", () => {
+    expect((plan.match(/raise exception 'FAIL/g) ?? []).length).toBeGreaterThanOrEqual(8);
+    expect((pull.match(/raise exception 'FAIL/g) ?? []).length).toBeGreaterThanOrEqual(6);
+    for (const part of ["free plan at limit", "one before the limit", "paid plan at the limit", "expired plan", "line counts"]) expect(plan).toContain(part);
   });
 });
