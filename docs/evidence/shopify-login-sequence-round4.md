@@ -69,3 +69,5 @@ Wording: Authenticator is an accepted alternative second factor; 2SV remains enf
 - Run F (fresh, config-b no-save): chooser -> vault password -> 2SV list (SMS greyed out) -> vault TOTP -> Shopify account select -> admin 22:12. NO SMS. One transient proxy error on OAuth redirect, recovered by one re-navigation, no re-auth. Shot: 201247.png (admin).
 - SMS tally: 1 of 4 fresh runs required SMS (run A only).
 - Round-3 pack: /downloads/PACK-shopify12-round3.txt (owner acceptance record, threat model, observable vault facts, phone-unavailable recovery procedure incl. backup-codes recommendation, SMS log).
+- Run G (fresh, 22:14-22:16): full path, TOTP accepted, NO SMS (greyed out again). 8-frame timestamped recording: /downloads/shopify12-fresh-login-runG.mp4.
+- Verdicts relayed: ChatGPT 62 NOT APPROVED (12.2/12.3 open), Gemini 89 no blockers. Round-3 pack answers 12.2 via owner-acceptance + threat model path and 12.3 via timestamped recording + 7-run log. Owner words verified on his own channel (21:59:09, 22:02:03 EET).
