@@ -47,6 +47,7 @@ const JUSTIFIED_PUBLIC = [
   ["customer_orders", "auth.uid()", "returns only the caller's own orders (auth.uid() scoped)"],
   // merchant self-service (authenticated merchant, own rows only)
   ["set_store", "auth.uid()", "the merchant's own signup/store row"],
+  ["set_gateway_enabled", "auth.uid()", "the only gateway enable/disable path after 0132: re-checks auth, active seller, row existence and sealed keys; flips only the caller's own row"],
   ["review_order", "auth.uid()", "merchant reviews only their own store's orders"],
   ["save_source_step", "auth.uid()", "saves the caller's own onboarding step"],
   ["request_platform", "auth.uid()", "requests a platform connection for the caller's own store"],
