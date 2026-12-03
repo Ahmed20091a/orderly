@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-03 14:12 EET",
- "version": "v10.1.51 + migration 0126",
+ "version": "v10.1.52 + migration 0127",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
   {
