@@ -140,5 +140,6 @@ insert into public.schema_migrations (version, name) values
   ('0127', 'pull_failure_reasons'),
   ('0128', 'database_map_comments'),
   ('0129', 'fk_indexes_round2'),
-  ('0130', 'schema_migrations')
+  ('0130', 'schema_migrations'),
+  ('0131', 'gateway_payoptions_sync')
 on conflict (version) do nothing;
