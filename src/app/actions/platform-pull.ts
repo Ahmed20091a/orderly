@@ -69,6 +69,7 @@ export async function syncNowAction(): Promise<Result<{ created: number; duplica
   if (r.status === "pii") return { ok: false, error: "المتجر مش بيسمح بقراءة بيانات العملاء، فعّل صلاحية read_customers وتأكد إن باقة المتجر بتسمح ببيانات العملاء" };
   if (r.status === "auth") return { ok: false, error: "المتجر رفض المفتاح، اربطه من جديد" };
   if (r.status === "limit") return { ok: false, error: "وصلت للحد اليومي للطلبات المستوردة" };
+  if (r.status === "plan") return { ok: false, error: "وصلت لحد طلبات باقتك الشهر ده. الطلبات الباقية هتتسحب تلقائي أول ما الحد يتجدد أو ترقّي باقتك" };
   if (r.status === "error") return { ok: false, error: "تعذر التحديث، جرب تاني" };
   return { ok: true, data: { created: r.created, duplicate: r.duplicate, skipped: r.rejected } };
 }

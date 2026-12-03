@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A small in-memory stand-in for the three database functions the pull uses (same rules: duplicate ids ignored, 300 per day, cursor only moves when told to).
-const db = { since: "2026-11-30T00:00:00.000Z", imported: new Set<string>(), finished: [] as { status: string; since: string | null }[], failIngestAt: -1, failFinish: false, failAdvance: false, calls: 0, sinceId: 0 };
+const db = { since: "2026-11-30T00:00:00.000Z", imported: new Set<string>(), finished: [] as { status: string; since: string | null }[], failIngestAt: -1, planLimitAt: -1, failFinish: false, failAdvance: false, calls: 0, sinceId: 0 };
 vi.mock("@/lib/supabase/server", () => ({
   serviceRpc: async (name: string, args: Record<string, unknown>) => {
     if (name === "get_platform_pull") return { data: { token: "ct", host: "my-store.myshopify.com", sealed: "x", since: db.since, since_id: db.sinceId }, error: null };
     if (name === "ingest_platform_order") {
       db.calls++;
+      if (db.calls === db.planLimitAt) return { data: null, error: { message: "free_plan_limit_reached" } };
       if (db.calls === db.failIngestAt) return { data: null, error: { message: "boom" } };
       const id = String(args.p_external_id);
       if (db.imported.has(id)) return { data: "duplicate", error: null };
@@ -64,9 +65,31 @@ beforeEach(() => {
   db.imported = new Set();
   db.finished = [];
   db.failIngestAt = -1;
+  db.planLimitAt = -1;
   db.failFinish = false;
   db.calls = 0;
   db.sinceId = 0;
+});
+
+describe("pull sync, plan limit", () => {
+  it("the monthly plan limit stops the run as its own status, the cursor stays, and the next run after the limit lifts takes the rest", async () => {
+    const f = shopify(mkOrders(120, sec));
+    db.planLimitAt = 31;
+    const a = await syncShopify("s", f);
+    expect(a.status).toBe("plan");
+    expect(a.created).toBe(30);
+    expect(db.finished.at(-1)).toMatchObject({ status: "plan", since: null });
+    expect(db.since).toBe("2026-11-30T00:00:00.000Z");
+    db.planLimitAt = -1; // plan renewed or upgraded
+    const b = await syncShopify("s", f);
+    expect(b.status).toBe("ok");
+    expect(db.imported.size).toBe(120);
+  });
+  it("any other database error stays a plain error", async () => {
+    const f = shopify(mkOrders(10, sec));
+    db.failIngestAt = 3;
+    expect((await syncShopify("s", f)).status).toBe("error");
+  });
 });
 
 describe("pull sync, whole cycle", () => {

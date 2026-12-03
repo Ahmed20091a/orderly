@@ -15,6 +15,7 @@ const STATUS: Record<string, string> = {
   pii: "المتجر مش بيسمح ببيانات العملاء، فعّل read_customers أو رقّي باقة المتجر",
   error: "آخر تحديث فشل، هيتعاد تلقائي",
   limit: "وصلت للحد اليومي للطلبات",
+  plan: "وصلت لحد طلبات باقتك الشهر ده. الباقي هيتسحب تلقائي لما الحد يتجدد أو ترقّي",
 };
 
 export function ShopifyPullCard({ onChanged }: { onChanged?: () => void }) {

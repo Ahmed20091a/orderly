@@ -3,7 +3,7 @@ import { serviceRpc } from "@/lib/supabase/server";
 import { fetchShopifyOrders } from "./shopify-pull";
 
 export interface SyncSummary {
-  status: "ok" | "auth" | "error" | "limit" | "missing" | "pii";
+  status: "ok" | "auth" | "error" | "limit" | "missing" | "pii" | "plan";
   created: number;
   duplicate: number;
   rejected: number;
@@ -41,7 +41,8 @@ export async function syncShopify(sellerId: string, fetchImpl: typeof fetch = fe
       p_discount: order.discount,
     });
     if (r.error) {
-      status = "error";
+      // the monthly plan limit is its own status: the cursor stays, and the daily pull picks the rest up once the limit renews or the plan is upgraded
+      status = /free_plan_limit_reached/.test(String(r.error.message ?? "")) ? "plan" : "error";
       break;
     }
     if (r.data === "created") out.created++;
