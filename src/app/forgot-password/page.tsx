@@ -23,6 +23,7 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [wait, setWait] = useState(0);
+  const [audience, setAudience] = useState<"seller" | "customer" | null>(null);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -76,21 +77,65 @@ export default function ForgotPasswordPage() {
     router.push("/forgot-password/new");
   }
 
+  function choose(next: "seller" | "customer" | null) {
+    setAudience(next);
+    try {
+      if (next) sessionStorage.setItem("orderly.reset.audience", next);
+      else sessionStorage.removeItem("orderly.reset.audience");
+    } catch {
+      // private mode: the choice still holds for this page
+    }
+    setSent(false);
+    setCode("");
+    setMessage("");
+    setError("");
+  }
+
+  const footerLinks = (
+    <p className="space-x-3 space-x-reverse">
+      <Link href="/login" className="font-semibold text-brand-700 hover:underline">
+        دخول التاجر
+      </Link>
+      <Link href="/account/login" className="font-semibold text-brand-700 hover:underline">
+        دخول العميل
+      </Link>
+    </p>
+  );
+
+  if (!audience) {
+    return (
+      <AuthShell title="استرجاع كلمة السر" subtitle="اختار نوع حسابك الأول عشان نوصّلك للمكان الصح." footer={footerLinks}>
+        <div className="grid gap-3">
+          {(
+            [
+              { key: "seller", label: "تاجر", hint: "عندي متجر وبدير طلباتي" },
+              { key: "customer", label: "عميل", hint: "بشتري وبتابع طلباتي" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => choose(tab.key)}
+              className="flex flex-col items-center gap-1 rounded-2xl border border-line bg-white px-4 py-5 text-center shadow-soft transition hover:border-brand-300 hover:shadow-lift"
+            >
+              <span className="text-[15px] font-bold text-ink">{tab.label}</span>
+              <span className="text-[13px] leading-6 text-ink-soft">{tab.hint}</span>
+            </button>
+          ))}
+        </div>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell
       title="استرجاع كلمة السر"
-      subtitle={sent ? "اكتب الكود اللي وصلك على بريدك." : "اكتب بريدك وهنبعتلك كود لإعادة تعيين كلمة السر."}
-      footer={
-        <p className="space-x-3 space-x-reverse">
-          <Link href="/login" className="font-semibold text-brand-700 hover:underline">
-            دخول التاجر
-          </Link>
-          <Link href="/account/login" className="font-semibold text-brand-700 hover:underline">
-            دخول العميل
-          </Link>
-        </p>
-      }
+      subtitle={`حساب ${audience === "seller" ? "تاجر" : "عميل"} — ${sent ? "اكتب الكود اللي وصلك على بريدك." : "اكتب بريدك وهنبعتلك كود لإعادة تعيين كلمة السر."}`}
+      footer={footerLinks}
     >
+      <button type="button" className="mb-3 self-start text-[12px] font-semibold text-brand-700 hover:underline" onClick={() => choose(null)}>
+        تغيير نوع الحساب
+      </button>
       <form onSubmit={sent ? save : sendCode} className="space-y-4" noValidate>
         <div>
           <Label htmlFor="email" required>

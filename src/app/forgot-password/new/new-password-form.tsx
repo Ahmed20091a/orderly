@@ -38,7 +38,14 @@ export function NewPasswordForm() {
       setError(result.error);
       return;
     }
-    router.replace("/login?reset=1");
+    let audience = "seller";
+    try {
+      audience = sessionStorage.getItem("orderly.reset.audience") === "customer" ? "customer" : "seller";
+      sessionStorage.removeItem("orderly.reset.audience");
+    } catch {
+      // private mode: fall back to the merchant login
+    }
+    router.replace(audience === "customer" ? "/account/login?reset=1" : "/login?reset=1");
   }
 
   return (
