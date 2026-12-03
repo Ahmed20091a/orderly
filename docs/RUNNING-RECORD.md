@@ -26,3 +26,13 @@ Each entry: version, what changed, evidence, honest gaps. Newest last. Not yet s
 
 ## Pending in this record
 - Button test of v10.1.52 (phone and PC, public and dashboard): see report in chat; PC pages timed out in part.
+
+## Item 11 closed: read_customers live (2026-12-03 16:18 EET)  [not sent]
+- What: added read_customers to the existing "Orderly Seed" legacy custom app (store admin, Settings - Apps - Develop apps - 455068254209 - Admin API integration). Shopify applied the scope to the CURRENT token: no reinstall, no new token, nothing invalidated. Verified live via /admin/oauth/access_scopes.json: write_orders, read_orders, read_customers, read_all_orders.
+- Store admin access: the saved cloud-browser session (config-c) was already signed into Shopify as orderlyeg.app@gmail.com; no passkey or password was asked. Item 12 (Shopify dashboard sign-in) closed with it.
+- End-to-end live proof (real prod, real store): test seller "متجر اختبار المدفوعات" (0 orders this month; its password reset via SQL to a new random one, saved in the vault as "Orderly payments test seller"). Connected Shopify through the real connect form, created order #1290 on the store with buyer E2E Buyer / +201055443322, pressed "تحديث دلوقتي": pull status ok, cursor advanced to 7201635336261, order imported with the buyer's name, phone and 150.00 total (screenshot). Second pull: no duplicate, cursor steady.
+- Also verified: the app's exact GraphQL query now returns customer firstName/lastName/phone and shippingAddress (before the scope these were redacted, the old "pii" failure).
+- Honest gaps: the first test seller "متجر اختبار شوبيفاي" hit its free monthly cap (286/50), so its own sync reports the by-design plan-limit state and will import when the limit renews; the PII import itself is proven on the payments test seller. Orders created before a connection are not back-imported (pull reads from connect time forward), which is the designed cursor behavior.
+
+## Problems board (2026-12-03 16:18)
+- Register: 46 fixed, 8 partial, 29 open, 83 items. New Codera section (7 open items, solve at the very end, from Ahmed's voice notes 16:07-16:12): daily free-tier limit, king-in-programming quality, full-stack hardening (backend king above all), natural conversation, payments/subscriptions, our-side audit + bio/settings, files/PACK/images understanding + image generation.
