@@ -267,7 +267,7 @@ export async function listProductsAction(): Promise<Result<Product[]>> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
-  const { data, error } = await supabase.from("products").select("*").order("created_at", { ascending: true });
+  const { data, error } = await supabase.from("products").select("id,name,price,active").order("created_at", { ascending: true });
   if (error || !data) return { ok: false, error: "تعذر تحميل المنتجات" };
   return { ok: true, data: data.map((p) => ({ id: p.id, name: p.name, price: Number(p.price), active: p.active })) };
 }
@@ -285,8 +285,8 @@ export async function saveProductAction(input: unknown): Promise<Result<Product>
 
   const { id, name, price, active } = parsed.data;
   const query = id
-    ? supabase.from("products").update({ name, price, active }).eq("id", id).eq("seller_id", user.id).select().single()
-    : supabase.from("products").insert({ seller_id: user.id, name, price, active }).select().single();
+    ? supabase.from("products").update({ name, price, active }).eq("id", id).eq("seller_id", user.id).select("id,name,price,active").single()
+    : supabase.from("products").insert({ seller_id: user.id, name, price, active }).select("id,name,price,active").single();
   const { data, error } = await query;
   if (error || !data) return { ok: false, error: translateStoreError(error?.message ?? "") };
   revalidatePath("/dashboard/products");
@@ -427,7 +427,7 @@ export async function listLeadsAction(): Promise<Result<AbandonedCheckout[]>> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
-  const { data, error } = await supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await supabase.from("leads").select("id,name,phone,items_count,total,created_at").order("created_at", { ascending: false }).limit(200);
   if (error || !data) return { ok: false, error: "تعذر تحميل الطلبات غير المكتملة" };
   return {
     ok: true,

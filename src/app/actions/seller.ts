@@ -6,6 +6,11 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { mapSeller } from "@/lib/api/map";
 import { DEFAULT_SETTINGS } from "@/lib/config";
 import type { PlatformSettings, Result, Seller } from "@/lib/types";
+import type { Database } from "@/lib/supabase/types";
+
+type SellerRow = Database["public"]["Tables"]["sellers"]["Row"];
+// Explicit column list: the fields mapSeller actually reads (db item 8).
+const SELLER_COLS = "id,store_name,owner_name,phone,whatsapp,currency,show_contact_on_tracking,status,created_at";
 
 export async function getSellerAction(): Promise<Result<Seller>> {
   const supabase = await supabaseServer();
@@ -14,9 +19,9 @@ export async function getSellerAction(): Promise<Result<Seller>> {
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
 
-  const { data, error } = await supabase.from("sellers").select().eq("id", user.id).maybeSingle();
+  const { data, error } = await supabase.from("sellers").select(SELLER_COLS).eq("id", user.id).maybeSingle();
   if (error || !data) return { ok: false, error: "تعذر تحميل بيانات المتجر" };
-  return { ok: true, data: mapSeller(data, user.email ?? "") };
+  return { ok: true, data: mapSeller(data as SellerRow, user.email ?? "") };
 }
 
 export async function updateSellerAction(patch: {
@@ -50,14 +55,14 @@ export async function updateSellerAction(patch: {
       updated_at: new Date().toISOString(),
     })
     .eq("id", user.id)
-    .select()
+    .select(SELLER_COLS)
     .single();
 
   if (error || !data) return { ok: false, error: "تعذر حفظ الإعدادات" };
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/settings");
-  return { ok: true, data: mapSeller(data, user.email ?? "") };
+  return { ok: true, data: mapSeller(data as SellerRow, user.email ?? "") };
 }
 
 export async function getPlatformSettingsAction(): Promise<PlatformSettings> {

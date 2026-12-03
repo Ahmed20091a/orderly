@@ -10,6 +10,11 @@ import type { Order, OrderStatus, PublicOrder, Result } from "@/lib/types";
 import type { Database } from "@/lib/supabase/types";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
+type ItemRow = Database["public"]["Tables"]["order_items"]["Row"];
+// Explicit column lists: every query names the fields mapOrder/mapItem actually read (db item 8).
+const ORDER_COLS =
+  "id,public_id,customer_name,customer_phone,customer_address,channel,notes,status,payment_status,payment_method,delivery_status,review_status,source,governorate,shipping_fee,discount,coupon_code,total,created_at,updated_at";
+const ITEM_COLS = "id,order_id,name,quantity,price,position";
 const ORDER_STATUSES = ["new", "confirmed", "shipped", "delivered", "cancelled", "returned"];
 
 function firstIssue(error: { issues: { message: string }[] }) {
@@ -72,14 +77,14 @@ export async function createOrderAction(input: unknown): Promise<Result<Order>> 
   if (error || typeof newId !== "string") return { ok: false, error: translateDbError(error?.message ?? "") };
 
   const [{ data: order }, { data: items }] = await Promise.all([
-    supabase.from("orders").select().eq("id", newId).single(),
-    supabase.from("order_items").select().eq("order_id", newId).order("position", { ascending: true }),
+    supabase.from("orders").select(ORDER_COLS).eq("id", newId).single(),
+    supabase.from("order_items").select(ITEM_COLS).eq("order_id", newId).order("position", { ascending: true }),
   ]);
   if (!order) return { ok: false, error: "تعذر تحميل الطلب بعد إنشائه" };
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/orders");
-  return { ok: true, data: mapOrder(order, items ?? []) };
+  return { ok: true, data: mapOrder(order as OrderRow, (items ?? []) as ItemRow[]) };
 }
 
 export async function updateOrderAction(
@@ -113,16 +118,16 @@ export async function updateOrderAction(
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
-    .select()
+    .select(ORDER_COLS)
     .single();
 
   if (error || !order) return { ok: false, error: translateDbError(error?.message ?? "") };
 
-  const { data: items } = await supabase.from("order_items").select().eq("order_id", id);
+  const { data: items } = await supabase.from("order_items").select(ITEM_COLS).eq("order_id", id);
 
   revalidatePath("/dashboard");
   revalidatePath(`/dashboard/orders/${id}`);
-  return { ok: true, data: mapOrder(order, items ?? []) };
+  return { ok: true, data: mapOrder(order as OrderRow, (items ?? []) as ItemRow[]) };
 }
 
 export async function deleteOrderAction(id: string): Promise<Result<null>> {
@@ -205,14 +210,14 @@ export async function updateOrderDetailsAction(id: string, input: unknown): Prom
   if (error) return { ok: false, error: translateDbError(error.message) };
 
   const [{ data: updated }, { data: items }] = await Promise.all([
-    supabase.from("orders").select().eq("id", id).single(),
-    supabase.from("order_items").select().eq("order_id", id).order("position", { ascending: true }),
+    supabase.from("orders").select(ORDER_COLS).eq("id", id).single(),
+    supabase.from("order_items").select(ITEM_COLS).eq("order_id", id).order("position", { ascending: true }),
   ]);
   if (!updated) return { ok: false, error: "الطلب غير موجود" };
 
   revalidatePath("/dashboard/orders");
   revalidatePath(`/dashboard/orders/${id}`);
-  return { ok: true, data: mapOrder(updated, items ?? []) };
+  return { ok: true, data: mapOrder(updated as OrderRow, (items ?? []) as ItemRow[]) };
 }
 
 /** Orders of the signed-in seller. Runs on the server as the user (RLS applies), so the browser never needs the session token. */
@@ -223,7 +228,7 @@ export async function listOrdersAction(filter?: { status?: string; search?: stri
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
 
-  let query = supabase.from("orders").select("*").order("created_at", { ascending: false });
+  let query = supabase.from("orders").select(ORDER_COLS).order("created_at", { ascending: false });
   if (filter?.status && filter.status !== "all") {
     if (!ORDER_STATUSES.includes(filter.status)) return { ok: false, error: "تعذر تحميل الطلبات" };
     query = query.eq("status", filter.status as OrderStatus);
@@ -240,7 +245,7 @@ export async function listOrdersAction(filter?: { status?: string; search?: stri
   const rows = orders as OrderRow[];
   if (rows.length === 0) return { ok: true, data: [] };
 
-  const { data: items, error: itemsError } = await supabase.from("order_items").select("*").in("order_id", rows.map((row) => row.id));
+  const { data: items, error: itemsError } = await supabase.from("order_items").select(ITEM_COLS).in("order_id", rows.map((row) => row.id));
   if (itemsError || !items) return { ok: false, error: "تعذر تحميل الطلبات" };
 
   // Refund record state per refunded order (0108): drives the completed-only revenue rule.
@@ -253,7 +258,7 @@ export async function listOrdersAction(filter?: { status?: string; search?: stri
   }
   return {
     ok: true,
-    data: rows.map((row) => mapOrder(row, items.filter((item) => item.order_id === row.id), refundStateByOrder.get(row.id) ?? null)),
+    data: rows.map((row) => mapOrder(row as OrderRow, items.filter((item) => item.order_id === row.id) as ItemRow[], refundStateByOrder.get(row.id) ?? null)),
   };
 }
 
@@ -265,10 +270,10 @@ export async function getOrderAction(id: string): Promise<Result<Order>> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
-  const { data, error } = await supabase.from("orders").select("*").eq("id", parsed.data).maybeSingle();
+  const { data, error } = await supabase.from("orders").select(ORDER_COLS).eq("id", parsed.data).maybeSingle();
   if (error) return { ok: false, error: "تعذر تحميل الطلب" };
   if (!data) return { ok: false, error: "الطلب غير موجود" };
-  const { data: items, error: itemsError } = await supabase.from("order_items").select("*").eq("order_id", parsed.data);
+  const { data: items, error: itemsError } = await supabase.from("order_items").select(ITEM_COLS).eq("order_id", parsed.data);
   if (itemsError || !items) return { ok: false, error: "تعذر تحميل الطلب" };
-  return { ok: true, data: mapOrder(data as OrderRow, items) };
+  return { ok: true, data: mapOrder(data as OrderRow, items as ItemRow[]) };
 }
