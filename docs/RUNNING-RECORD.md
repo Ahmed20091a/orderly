@@ -188,3 +188,6 @@ Evidence: screenshot /downloads/cloud-browser-20261203-153021.png (track page pa
 5. npm audit: 0 vulnerabilities (prod and full).
 6. .env in git history: CLEAN — exact-path history empty; only .env.example (10 placeholder keys, no secret-shaped values); .env/.env.local gitignored.
 Per Ahmed's rule (add only what is missing): nothing went on the fix list; the 6 provisional board items were removed. Board re-rendered landscape 4500x3216 (7 columns, larger type) via headless Chrome.
+
+## 2026-12-03 21:24 EET — seller_is_active() pending-as-active: decided, keep as is
+Question (raised 20:54): seller_is_active() treats status 'pending' as active, so active→pending sellers keep access to existing orders/items. Relayed to Ahmed; parent relayed back 21:23: "Ahmed said do what you see right, so no policy change. Keep as is." Decision: intended behavior, policies unchanged. No code or policy edit made.
