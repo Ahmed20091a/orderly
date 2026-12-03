@@ -1,0 +1,40 @@
+/** 0133: a seller cannot hand-mark a gateway-bound order paid, before or after a payment row exists.
+ * Real PostgreSQL, fake data. */
+import { startServer, stopServer, freshDb, connect, actAs, expectError, createSuite, IDS } from "./lib/pg-harness.mjs";
+import { seed, seedGateway } from "./lib/seed.mjs";
+const suite = createSuite("payment-guard-intention");
+await startServer();
+const db = await freshDb(); const o = db.owner;
+await seed(o); await seedGateway(o, IDS.A);
+const c = await connect(db.url);
+const mk = async () => {
+  const id = (await o.query("insert into public.orders (seller_id, customer_name, customer_phone, customer_address, notes, payment_status, review_status, source) values ($1,'عميل','01011111111','عنوان','ملاحظة','unpaid','accepted','manual') returning id", [IDS.A])).rows[0].id;
+  await o.query("insert into public.order_items (order_id,name,quantity,price,position) values ($1,'بند',1,10,0)", [id]);
+  return id;
+};
+await actAs(c, { role: "authenticated", sub: IDS.A });
+const manual = await mk();
+await c.query("update public.orders set payment_status='paid' where id=$1", [manual]);
+suite.check("manual order (no gateway intention): seller can still mark paid", (await o.query("select payment_status s from public.orders where id=$1", [manual])).rows[0].s === "paid");
+const intent = await mk();
+await o.query("update public.orders set paymob_order_id='intent-1' where id=$1", [intent]);
+let e = await expectError(c, "update public.orders set payment_status='paid' where id=$1", [intent]);
+suite.check("gateway intention, no payment row yet: flip to paid refused", (e ?? "").includes("gateway_paid_only"), e ?? "ALLOWED");
+const held = await mk();
+await o.query("insert into public.order_payments (order_id, seller_id, gateway, provider_txn, amount_cents, outcome) values ($1,$2,'paymob','pgi-held',1000,'paid')", [held, IDS.A]);
+e = await expectError(c, "update public.orders set payment_status='paid' where id=$1", [held]);
+suite.check("payment row present: flip to paid still refused", (e ?? "").includes("gateway_paid_only"), e ?? "ALLOWED");
+const det = (ps) => ["select public.update_order_details($1, jsonb_build_object('customer_name','عميل','customer_phone','01011111111','customer_address','عنوان','channel','whatsapp','notes','','payment_method','cash','payment_status',$2::text,'delivery_status','pending'), jsonb_build_array(jsonb_build_object('name','بند','quantity',1,'price',10)))", ps];
+const viaRpc = await mk();
+await c.query(...det([viaRpc, "unpaid"]));
+suite.check("update_order_details works for an ordinary edit (control)", true);
+e = await expectError(c, ...det([intent, "paid"]));
+suite.check("the update_order_details RPC cannot bypass it (gateway-bound order)", (e ?? "").includes("gateway_paid_only"), e ?? "ALLOWED");
+await c.query(...det([viaRpc, "paid"]));
+suite.check("the same RPC may mark a manual order paid", (await o.query("select payment_status s from public.orders where id=$1", [viaRpc])).rows[0].s === "paid");
+e = await expectError(c, "insert into public.order_payments (order_id, seller_id, gateway, provider_txn, amount_cents, outcome) values ($1,$2,'paymob','x',1,'paid')", [intent, IDS.A]);
+suite.check("a seller cannot write payment rows", e !== null);
+await c.end();
+await o.end();
+await stopServer();
+suite.finish();

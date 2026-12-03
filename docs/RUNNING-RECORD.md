@@ -165,3 +165,8 @@ Evidence: screenshot /downloads/cloud-browser-20261203-153021.png (track page pa
 - Seller-3 login broke mid-verification: root cause was a stale anon key hand-transcribed in the probe script, not the password — but the vault password had also gone stale since 17:41, so the password was reset (new random 26-char, vaulted, copy_url sent to parent) before the real cause was found. Probe scripts now read the anon key from .env.local.
 - Registered on the problems list for Ahmed: reviewer items 11.2 (orders payment_status direct update intent) and 11.3 (instant seller self-activation intent) — open, with analysis + recommendation each.
 - Extended docs/evidence/rls-policies-prod.md with the reviewer-requested schema metadata: FORCE RLS status (none; owners never used by app), table owners, the single view, function security-definer + EXECUTE inventory, sequences, default privileges.
+
+## 2026-12-03 18:45 EET — round-6 verdict follow-up (asks 1-4) + 0133
+- Migration 0133 (payment guard now also covers Paymob-bound orders with no payment row) applied to prod; regression scripts/payment-guard-intention-check.mjs 7/7 in test:db; test:db and vitest green locally (gateway-enable-rpc and the new script now close their pg connections, which fixed a non-zero exit).
+- docs/evidence/round7-evidence.md: payment guard bodies + direct/RPC bypass tests on prod (rolled back), sellers.status default/triggers/grants, assert_admin_aal2/is_admin bodies, full definer inventory (128), supabase_admin default-privilege findings.
+- Default-privileges draft renamed docs/proposed/0134_default_privileges.sql, still NOT applied (waits on Ahmed). postgres cannot alter supabase_admin defaults (permission denied); no app object is owned by supabase_admin.

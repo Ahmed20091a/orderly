@@ -142,5 +142,6 @@ insert into public.schema_migrations (version, name) values
   ('0129', 'fk_indexes_round2'),
   ('0130', 'schema_migrations'),
   ('0131', 'gateway_payoptions_sync'),
-  ('0132', 'gateway_enable_rpc')
+  ('0132', 'gateway_enable_rpc'),
+  ('0133', 'payment_guard_intention')
 on conflict (version) do nothing;

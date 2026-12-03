@@ -70,5 +70,7 @@ await c.query(`update public.seller_gateways set sealed=repeat('x',40) where sel
 suite.check("re-sealing still auto-disables (trigger assignment needs no column grant)", (await enabledOf(A)) === false);
 suite.check("re-seal removes the storefront option", JSON.stringify(await optsOf(A)) === '["cash"]');
 
-suite.finish();
+await c.end();
+await o.end();
 await stopServer();
+suite.finish();
