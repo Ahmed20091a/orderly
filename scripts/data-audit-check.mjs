@@ -1,5 +1,6 @@
 /** Executes the production read-only audit SQL against a freshly migrated and seeded local PostgreSQL database. */
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { startServer, stopServer, freshDb, createSuite, IDS } from "./lib/pg-harness.mjs";
 import { seed } from "./lib/seed.mjs";
@@ -38,11 +39,26 @@ try {
   );
 
   const auditPath = resolve("scripts/data-audit-readonly.sql");
-  const output = execFileSync(
-    "psql",
-    [db.url, "-X", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|", "-f", auditPath],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-  );
+  const auditSql = readFileSync(auditPath, "utf8");
+  let output = "";
+  let writeAttemptError = "";
+  try {
+    output = execFileSync(
+      "psql",
+      [
+        db.url, "-X", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
+        "-c",
+        `${auditSql}
+BEGIN READ ONLY;
+UPDATE public.orders SET total = total WHERE false;
+ROLLBACK;`,
+      ],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+  } catch (error) {
+    output = error.stdout?.toString() ?? "";
+    writeAttemptError = error.stderr?.toString() ?? error.message ?? "";
+  }
   const rows = output.trim().split("\n").filter(Boolean).map((line) => {
     const [name, countText, sample] = line.split("|");
     if (!name || !/^\d+$/.test(countText ?? "") || sample === undefined) {
@@ -52,6 +68,9 @@ try {
   });
 
   suite.check("audit SQL executes with psql ON_ERROR_STOP=1", rows.length > 0, `rows=${rows.length}`);
+  suite.check("read-only negative control rejects a write in the same psql session",
+    /cannot execute UPDATE in a read-only transaction/i.test(writeAttemptError),
+    writeAttemptError.trim().split("\\n").slice(-1)[0] ?? "write attempt was not rejected");
   suite.check("table totals include all seven required tables", [
     "orders", "sellers", "products", "order_items", "order_payments", "leads", "customers",
   ].every((table) => rows.some((row) => row.name === `table total: ${table}`)));
