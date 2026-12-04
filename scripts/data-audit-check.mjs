@@ -45,7 +45,7 @@ try {
   );
   const rows = output.trim().split("\n").filter(Boolean).map((line) => {
     const [name, countText, sample] = line.split("|");
-    if (!name || !/^\\d+$/.test(countText ?? "") || sample === undefined) {
+    if (!name || !/^\d+$/.test(countText ?? "") || sample === undefined) {
       throw new Error(`Malformed audit output row: ${line}`);
     }
     return { name, count: Number(countText), sample };
