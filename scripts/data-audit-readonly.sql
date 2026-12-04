@@ -34,8 +34,8 @@ orph_sources AS (SELECT x.id FROM public.seller_sources x WHERE NOT EXISTS (SELE
 orph_configs AS (SELECT c.seller_id AS id FROM public.store_configs c WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=c.seller_id)),
 orph_sellers_user AS (SELECT s.id FROM public.sellers s WHERE NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=s.id)),
 orph_audit_actor AS (SELECT a.id FROM public.audit_log a WHERE a.actor_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=a.actor_id)),
-dup_users AS (SELECT min(id::text) AS id FROM auth.users GROUP BY lower(email) HAVING count(*)>1),
-dup_sellers_email AS (SELECT min(id::text) AS id FROM public.sellers GROUP BY lower(email) HAVING count(*)>1),
+dup_users AS (SELECT min(id::text) AS id FROM auth.users WHERE email IS NOT NULL GROUP BY public.canonical_email(email) HAVING count(*)>1),
+dup_sellers_email AS (SELECT min(id::text) AS id FROM public.sellers WHERE email IS NOT NULL GROUP BY public.canonical_email(email) HAVING count(*)>1),
 dup_slug AS (SELECT min(id::text) AS id FROM public.sellers WHERE store_slug IS NOT NULL GROUP BY store_slug HAVING count(*)>1),
 dup_public_id AS (SELECT min(id::text) AS id FROM public.orders GROUP BY public_id HAVING count(*)>1),
 dup_product_name AS (SELECT min(id::text) AS id FROM public.products GROUP BY seller_id,lower(name) HAVING count(*)>1),
@@ -156,6 +156,48 @@ findings AS (
    FROM finding_rows
  ) q GROUP BY check_name
 ),
+check_catalog(check_name) AS (
+ VALUES
+ ('orphan: orders->sellers'),
+ ('orphan: order_items->orders'),
+ ('orphan: order_payments->orders'),
+ ('orphan: order_payments->sellers'),
+ ('orphan: products->sellers'),
+ ('orphan: leads->sellers'),
+ ('orphan: help_messages->tickets'),
+ ('orphan: help_tickets->sellers'),
+ ('orphan: platform_events->orders'),
+ ('orphan: platform_events->sellers'),
+ ('orphan: push_subscriptions->users'),
+ ('orphan: seller_sources->sellers'),
+ ('orphan: store_configs->sellers'),
+ ('orphan: sellers->auth.users'),
+ ('orphan: audit_log.actor->auth.users'),
+ ('duplicate: auth.users email'),
+ ('duplicate: sellers email'),
+ ('duplicate: sellers store_slug'),
+ ('duplicate: orders public_id'),
+ ('duplicate: products name per seller'),
+ ('duplicate: help_tickets claim_secret'),
+ ('money: order total differs from items+shipping-discount'),
+ ('money: paid order without paid payment'),
+ ('money: unpaid order with paid payment'),
+ ('money: negative order total/shipping/discount'),
+ ('money: unresolved payment exception in last 24h'),
+ ('stale: pending sellers > 7 days'),
+ ('stale: unpaid new orders > 30 days'),
+ ('stale: expired signup_codes'),
+ ('stale: expired password_reset_codes'),
+ ('stale: rate_limits > 2 days'),
+ ('stale: unverified admin_email_codes expired > 1 day'),
+ ('stale: waiting_support tickets > 7 days'),
+ ('stale: platform_events > 90 days'),
+ ('test-data: sellers matching multilingual/test markers or dominant order volume'),
+ ('test-data: orders owned by candidate test sellers'),
+ ('seller: missing store config (informational)'),
+ ('seller: missing public store slug (informational)'),
+ ('foreign-key metadata: unvalidated or disabled')
+),
 table_totals AS (
  SELECT 'table total: orders'::text AS check_name,count(*)::bigint AS finding_count FROM public.orders
  UNION ALL SELECT 'table total: sellers',count(*) FROM public.sellers
@@ -165,10 +207,11 @@ table_totals AS (
  UNION ALL SELECT 'table total: leads',count(*) FROM public.leads
  UNION ALL SELECT 'table total: customers',count(*) FROM public.customers
 )
-SELECT check_name,finding_count,
- CASE WHEN finding_count=0 THEN '0 of 0'
-      ELSE least(finding_count,5)::text || ' of ' || finding_count::text || ': ' || coalesce(samples,'') END AS samples
-FROM findings
+SELECT c.check_name,coalesce(f.finding_count,0)::bigint AS finding_count,
+ CASE WHEN coalesce(f.finding_count,0)=0 THEN '0 of 0'
+      ELSE least(f.finding_count,5)::text || ' of ' || f.finding_count::text || ': ' || coalesce(f.samples,'') END AS samples
+FROM check_catalog c
+LEFT JOIN findings f USING(check_name)
 UNION ALL
 SELECT check_name,finding_count,'total rows' FROM table_totals
 ORDER BY check_name;
