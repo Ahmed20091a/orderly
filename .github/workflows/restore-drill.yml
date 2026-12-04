@@ -127,8 +127,7 @@ jobs:
           python3 scripts/compare-backup-core-checks.py prod-core.txt schema-negative-control-core.txt > schema-negative-control-result.txt
           SCHEMA_COMPARE_STATUS=$?
           set -e
-          if [ "$SCHEMA_COMPARE_STATUS" -ne 1 ] || ! grep -Eq '^public\.schema_migrations \|.* \| FAIL
- schema-negative-control-result.txt; then
+          if [ "$SCHEMA_COMPARE_STATUS" -ne 1 ] || ! grep -Eq '^public\.schema_migrations \|.* \| FAIL$' schema-negative-control-result.txt; then
             echo "NEGATIVE CONTROL FAIL: schema_migrations tampering was not independently detected"
             cat schema-negative-control-result.txt
             exit 1
@@ -159,8 +158,7 @@ jobs:
           python3 scripts/compare-backup-core-checks.py prod-core.txt audit-negative-control-core.txt > audit-negative-control-result.txt
           AUDIT_COMPARE_STATUS=$?
           set -e
-          if [ "$AUDIT_COMPARE_STATUS" -ne 1 ] || ! grep -Eq '^public\.audit_log \|.* \| FAIL
- audit-negative-control-result.txt; then
+          if [ "$AUDIT_COMPARE_STATUS" -ne 1 ] || ! grep -Eq '^public\.audit_log \|.* \| FAIL$' audit-negative-control-result.txt; then
             echo "NEGATIVE CONTROL FAIL: audit_log tampering was not independently detected"
             cat audit-negative-control-result.txt
             exit 1
