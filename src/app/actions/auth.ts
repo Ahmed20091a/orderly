@@ -445,3 +445,17 @@ export async function mfaVerifyAction(factorId: string, code: string): Promise<R
   if (error) return { ok: false, error: "الكود غير صحيح أو منتهي، جرب كود جديد" };
   return { ok: true, data: null };
 }
+
+/** Records a successful authenticator sign-in in the admin audit log (0142). Runs on the
+ *  request that carries the new aal2 token, and the database refuses unless the token's own
+ *  claim is aal2, so a rejected code never writes a row. One row per auth session. */
+export async function recordTotpSignInAction(): Promise<Result<null>> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
+  const { error } = await supabase.rpc("admin_record_totp_signin");
+  if (error) return { ok: false, error: "تعذر تسجيل الدخول في السجل" };
+  return { ok: true, data: null };
+}

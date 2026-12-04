@@ -9,7 +9,7 @@ import type { AuditEntry } from "@/lib/types";
 
 const ACTION_LABEL: Record<string, string> = {
   "seller.status_changed": "تغيير حالة حساب بائع",
-  "admin.signed_in": "دخول الإدارة بكود البريد",
+  "admin.signed_in": "دخول الإدارة",
   "seller.suspended": "إيقاف حساب بائع",
   "seller.activated": "تفعيل حساب بائع",
   "settings.updated": "تحديث إعدادات المنصة",

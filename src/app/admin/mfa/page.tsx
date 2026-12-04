@@ -7,9 +7,9 @@ import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
-import { adminMfaPolicyAction, mfaEnrollAction, mfaHasVerifiedFactorAction, mfaVerifyAction, sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
+import { adminMfaPolicyAction, mfaEnrollAction, mfaHasVerifiedFactorAction, mfaVerifyAction, recordTotpSignInAction, sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
 import { IS_DEMO } from "@/lib/config";
-import { adminEmailCodeAllowed, adminMfaHoldsShell, resolveAdminMfa, type AdminMfaForm, type AdminMfaPolicy } from "@/lib/admin-mfa";
+import { adminEmailCodeAllowed, adminMfaHoldsShell, resolveAdminMfa, verifyThenRecord, type AdminMfaForm, type AdminMfaPolicy } from "@/lib/admin-mfa";
 
 type Mode = "enroll" | "verify";
 
@@ -144,7 +144,12 @@ export default function AdminMfaPage() {
     event?.preventDefault();
     setError("");
     setLoading(true);
-    const r = await mfaVerifyAction(factorId, (explicit ?? code).trim());
+    // The audit row (admin.signed_in, method totp) is written by the server on this request,
+    // which now carries the aal2 token; a rejected code records nothing.
+    const r = await verifyThenRecord(
+      () => mfaVerifyAction(factorId, (explicit ?? code).trim()),
+      recordTotpSignInAction,
+    );
     setLoading(false);
     if (!r.ok) {
       setError(r.error);

@@ -361,6 +361,7 @@ export interface Database {
       set_gateway_enabled_verified: { Args: { p_seller: string; p_gateway: string; p_enabled: boolean; p_sealed_sha256: string | null }; Returns: undefined };
       record_gateway_intention: { Args: { p_public_id: string; p_paymob_order: string }; Returns: boolean };
       admin_issue_email_code: { Args: { p_hash: string }; Returns: string };
+      admin_record_totp_signin: { Args: Record<string, never>; Returns: string };
       admin_verify_email_code: { Args: { p_hash: string }; Returns: string };
       customer_orders: { Args: Record<string, never>; Returns: Json };
     };

@@ -39,6 +39,7 @@ const newTicket = async () =>
 /** One entry per admin RPC; the delete gets its own ticket so the other calls still find theirs. */
 const CALLS = (ticket, tag, orderCode) => ({
   admin_audit_log: ["select public.admin_audit_log(10)", []],
+  admin_record_totp_signin: ["select public.admin_record_totp_signin()", []],
   admin_drop_push_subscription: ["select public.admin_drop_push_subscription($1)", [`https://fcm.googleapis.com/${tag}`]],
   admin_get_settings: ["select public.admin_get_settings()", []],
   admin_list_feedback: ["select public.admin_list_feedback()", []],

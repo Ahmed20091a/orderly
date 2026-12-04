@@ -60,3 +60,22 @@ export function adminMfaHoldsShell(input: {
   if (input.mode === "enroll") return false;
   return input.method === null;
 }
+
+/** Runs the authenticator check, then records the sign-in only when the code was accepted.
+ *  Kept here (not inline in the page) so a test can assert the record never runs after a
+ *  rejected code, and that a failed record cannot turn a good code into an error. */
+export type MfaVerifyResult = { ok: true; data: null } | { ok: false; error: string };
+
+export async function verifyThenRecord(
+  verify: () => Promise<MfaVerifyResult>,
+  record: () => Promise<unknown>,
+): Promise<MfaVerifyResult> {
+  const result = await verify();
+  if (!result.ok) return result;
+  try {
+    await record();
+  } catch {
+    // the admin is already signed in; a failed audit write must not undo a good code
+  }
+  return result;
+}
