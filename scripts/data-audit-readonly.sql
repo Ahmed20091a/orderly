@@ -248,6 +248,20 @@ seller_dependency_rows AS (
  FROM public.sellers s LEFT JOIN public.store_configs c ON c.seller_id=s.id GROUP BY s.id
  UNION ALL SELECT s.id, 'public.seller_sources', count(x.seller_id)::bigint
  FROM public.sellers s LEFT JOIN public.seller_sources x ON x.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.coupon_uses', count(cu.seller_id)::bigint
+ FROM public.sellers s LEFT JOIN public.coupon_uses cu ON cu.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.payment_exception_notifications', count(pen.seller_id)::bigint
+ FROM public.sellers s LEFT JOIN public.payment_exception_notifications pen ON pen.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.platform_connections', count(pc.seller_id)::bigint
+ FROM public.sellers s LEFT JOIN public.platform_connections pc ON pc.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.platform_pull', count(pp.seller_id)::bigint
+ FROM public.sellers s LEFT JOIN public.platform_pull pp ON pp.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.platform_requests', count(pr.seller_id)::bigint
+ FROM public.sellers s LEFT JOIN public.platform_requests pr ON pr.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.seller_gateways', count(sg.seller_id)::bigint
+ FROM public.sellers s LEFT JOIN public.seller_gateways sg ON sg.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.seller_plans', count(sp.seller_id)::bigint
+ FROM public.sellers s LEFT JOIN public.seller_plans sp ON sp.seller_id=s.id GROUP BY s.id
 ),
 seller_fk_catalog AS (
  SELECT format('%I.%I.%I -> %I.%I.%I [validated=%s]',
@@ -283,10 +297,12 @@ UNION ALL
 SELECT check_name,finding_count,'total rows' FROM table_totals
 UNION ALL
 SELECT 'seller dependency detail: ' || child_table, count(*)::bigint,
+       count(*)::text || ' of ' || count(*)::text || ': ' ||
        string_agg(seller_id::text || '=' || row_count::text, ', ' ORDER BY seller_id::text COLLATE "C")
 FROM seller_dependency_rows GROUP BY child_table
 UNION ALL
 SELECT 'seller FK catalog detail', count(*)::bigint,
+       count(*)::text || ' of ' || count(*)::text || ': ' ||
        string_agg(fk_description, '; ' ORDER BY fk_description COLLATE "C")
 FROM seller_fk_catalog
 ORDER BY check_name;
