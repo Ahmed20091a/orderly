@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04 05:55 EET (8 بنود اتقفلت بأمر أحمد بعد تحقق لايف: db 5/7/8 و payments 4/5/7/8/10)",
+ "updated": "2026-12-05 01:16 EET (db 4 اتقفل: الاسترجاع الحقيقي بمفتاح المالك اتأكد من اللوج الخام؛ الإيميل 4 اتأكد إنه fixed بالكود والاختبارات؛ db 6 لسه open)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324)",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -322,9 +322,9 @@
      "12-02"
     ],
     [
-     "partial",
+     "fixed",
      "استرجاع حقيقي من نسخة احتياطية",
-     "اختبار أسبوعي بمفتاح تجريبي، مش بمفتاح المالك"
+     "restore-drill run 47262685417 (job 144805760230، commit 6103986): artifact 15806378103، sha256sum -c OK، وفك التشفير بمفتاح المالك نفسه (RESTORE_AGE_KEY، age -d -i owner.key)، pg_restore 0s، والفحص طابق: «DRILL OK: the owner key opened the real backup and the restored copy matches the checks file» | ملاحظة: الاسترجاع كان على PostgreSQL 17 معزول مش مشروع Supabase حقيقي، فالاسترجاع الكامل على الإنتاج لسه في db 6 و DR-READINESS قسم d | أُغلق 5-12 بأمر أحمد بعد قراءة اللوج الخام"
     ],
     [
      "fixed",
