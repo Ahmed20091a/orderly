@@ -1,6 +1,5 @@
 /** Executes the production read-only audit SQL against a freshly migrated and seeded local PostgreSQL database. */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { startServer, stopServer, freshDb, createSuite, IDS } from "./lib/pg-harness.mjs";
 import { seed } from "./lib/seed.mjs";
