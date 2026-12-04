@@ -81,6 +81,8 @@ Additional tables in the same 15-table dependency scope:
 | store_configs | 0 | 0 | 1 | 1 | 3 |
 | seller_sources | 0 | 1 | 1 | 1 | 7 |
 
+The S1-S4 columns count rows owned by those four candidate sellers only. The Total column is the whole-table row count from the same run, including rows belonging to sellers outside S1-S4; therefore the per-candidate values are not expected to sum to the whole-table total.
+
 **Evidence stamp:** run UTC `2026-12-04T16:11:48Z`; SQL commit `5e47cb491965c8b4251ef5f5cda0005cf69d4ab2`; 87 rows; exit 0; transaction mode `READ ONLY`.
 
 **The proposed cut follows this audit output. These four seller IDs and their counts are a snapshot as of the timestamps above, not permanent identities or a standing authorization.** Re-run the audit and revalidate seller ownership immediately before any future approved archive operation. The 80% volume rule and multilingual markers are candidate-detection heuristics, not proof by themselves.
