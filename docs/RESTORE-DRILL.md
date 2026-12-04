@@ -30,13 +30,17 @@ remain inside the encrypted bundle and must not be logged or uploaded separately
 5. It compares schema metadata and every public/auth table. The comparison fails for zero tables,
    a different table set, a count mismatch, or a SHA-256 mismatch. Each table prints expected and
    actual count/hash with PASS or FAIL.
-6. It updates one `public.schema_migrations` row on the isolated restored copy only, repeats the
-   comparison, and requires the comparison to fail. The database is dropped by the cleanup trap.
+6. It verifies every restored `public.audit_log.actor_email` value is NULL, matching the sanitizer's
+   restore behavior.
+7. It changes one `public.schema_migrations` row and one `public.audit_log.action` value on the
+   isolated restored copy only, repeats the comparison, and requires both changes to be detected.
+   The database is dropped by the cleanup trap.
 
 Expected successful log markers:
 - `RESTORE CHECK OK: restored schema metadata matches encrypted baseline`
 - `CORE CHECK OK: every restored table count and SHA-256 matches encrypted baseline`
-- `NEGATIVE CONTROL PASS: altered restored row was detected`
+- `AUDIT LOG SANITIZE OK: actor_email is null on every restored audit_log row` and
+- `NEGATIVE CONTROL PASS: schema_migrations and audit_log tampering were detected`
 
 ## NOT COVERED / UNVERIFIED
 
