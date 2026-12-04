@@ -1,6 +1,6 @@
 import tls from "node:tls";
 import { randomUUID } from "node:crypto";
-import { DEFAULT_MAIL_DOMAIN } from "@/lib/mail-defaults";
+import { DEFAULT_MAIL_DOMAIN, PUBLIC_MAILBOX_DOMAINS } from "@/lib/mail-defaults";
 
 /** Cairo wall clock with seconds, appended to every subject so Gmail shows each mail as its own conversation. */
 function stamp(d = new Date()) {
@@ -39,7 +39,8 @@ export function messageIdDomain(from: string): string {
     labels.every(
       (label) => label.length >= 1 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label),
     );
-  return valid ? domain : DEFAULT_MAIL_DOMAIN;
+  if (!valid || PUBLIC_MAILBOX_DOMAINS.has(domain)) return DEFAULT_MAIL_DOMAIN;
+  return domain;
 }
 
 export function buildMessage(from: string, to: string, subject: string, body: string, html?: string, replyTo?: string) {

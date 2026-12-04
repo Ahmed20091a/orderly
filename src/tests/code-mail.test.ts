@@ -78,6 +78,11 @@ describe("Message-ID follows the sender domain", () => {
   it("accepts a valid domain with digits and hyphens", () => {
     expect(messageIdDomain("Orderly <no-reply@mail-2.example.co.uk>")).toBe("mail-2.example.co.uk");
   });
+  it("falls back for a public mailbox sender instead of claiming its domain", () => {
+    expect(messageIdDomain("Orderly <orderlyeg.app@gmail.com>")).toBe(DEFAULT_MAIL_DOMAIN);
+    expect(messageIdDomain("a@yahoo.com")).toBe(DEFAULT_MAIL_DOMAIN);
+    expect(messageIdDomain("a@outlook.com")).toBe(DEFAULT_MAIL_DOMAIN);
+  });
 });
 
 describe("one spam hint on every code page", () => {

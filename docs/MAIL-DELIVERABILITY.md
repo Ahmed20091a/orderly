@@ -15,8 +15,9 @@ Written 2026-12-02 (v10.1.42). No domain is owned, so no custom SPF, DKIM or DMA
 ## Enforced in code (الإيميل 6, round 2, 2026-12-04)
 - Code mails (sign-up, admin, reset) are built with the plain layout: no `<a>`, no `<img>` and no http URL anywhere in the HTML, and the wordmark is styled text. Notice mails keep the logo.
 - A code mail's subject is the code and nothing else: no time stamp is appended. Notice mails keep the ` · HH:MM:SS` stamp. (`outgoingSubject` in `src/lib/mailer.ts`)
-- Message-ID uses the From address's domain instead of a fixed one (`messageIdDomain`, fallback `orderly-eg.vercel.app`).
+- Message-ID follows the From address's domain only when that domain is one we control; a public mailbox domain (gmail.com and the like) or anything malformed falls back to `orderly-eg.vercel.app`. MAIL_FROM is a gmail.com address, so the Message-ID on the wire is the site domain, not gmail.com.
 - The Spam hint has one wording in `src/lib/spam-hint.ts`, used by the sign-up code step (first send and resend), forgot-password and admin MFA, so the pages cannot drift apart.
+- Brevo adds its own open-tracking pixel to every mail it relays. The delivered HTML has no `<a>` and no vercel.app URL, but it does carry that one pixel. Removing it is a Brevo account setting, not code.
 - `src/tests/code-mail.test.ts` fails if a code mail gains a link, an image or an http URL, if a code subject gains a time stamp, if a notice subject loses it, or if a new code mail is added that does not send with kind `code`.
 
 ## Not possible without a domain (needs a decision by the owner, no spend needed to decide)
