@@ -1,6 +1,10 @@
 # Recovery notes (what the backup does and does not hold)
 
-Written 2026-12-02 (v10.1.39). Plain steps, no secret values. Recovery has not been run against a real backup yet (owner holds the age key).
+Written 2026-12-02 (v10.1.39). Plain steps, no secret values. Recovery has been run against a real backup: `restore-drill` run 47262685417 (2026-12-04) restored an
+owner-key encrypted dump into an isolated Postgres and passed `DRILL OK`, and `db-backup` run 47329683646
+compared production against a restored copy of the same dump and matched on every core table
+(see `docs/DR-READINESS.md`). It has not been run against a *production incident* - no restore has ever
+had to replace the live database. (owner holds the age key).
 
 ## What the daily backup holds
 `pg_dump -n public -n auth` of the production database, age-encrypted, kept 30 days as a GitHub Actions artifact (workflow `db-backup`, 02:17 UTC). It restores into a clean Postgres 17 in CI every day and the table counts are compared (`scripts/backup-checks.sql`).
