@@ -8,6 +8,11 @@
 -- Newline is a safe delimiter because JSON string newlines are escaped.
 -- Only counts and hashes are emitted, never row contents.
 --
+-- Full-table hashing materializes each table's serialized rows in one
+-- string_agg value before hashing. This is exact but memory-bound: very large
+-- tables can exceed PostgreSQL's practical aggregate-memory limits and make
+-- the backup check fail. For larger datasets, replace this with a streaming or
+-- chunked deterministic hash design before relying on full-table coverage.
 -- Small-table hashes can be vulnerable to offline guessing if exposed.
 -- Keep these files inside the age-encrypted bundle and never print/upload them
 -- separately. The encrypted artifact is the confidentiality boundary.
