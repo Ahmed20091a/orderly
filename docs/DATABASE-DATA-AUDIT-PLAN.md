@@ -66,10 +66,10 @@ The audit identified these four candidate test sellers. A second read-only query
 
 | Seller ID | Orders | Products | Leads | Payments |
 | --- | ---: | ---: | ---: | ---: |
-| `03e30f5f-b630-4dc2-bb49-4a7d966ac2c3` | 0 | 0 | 0 | 0 |
-| `195b0dcd-106a-4119-a311-c9068de561c2` | 0 | 0 | 0 | 0 |
-| `2a858b03-2bea-4613-90bd-122ad2a78b9f` | 286 | 0 | 0 | 0 |
-| `e45e6402-bf5e-4680-b66d-ca46bc6391d9` | 3 | 1 | 11 | 5 |
+| `[redacted production UUID]` | 0 | 0 | 0 | 0 |
+| `[redacted production UUID]` | 0 | 0 | 0 | 0 |
+| `[redacted production UUID]` | 286 | 0 | 0 | 0 |
+| `[redacted production UUID]` | 3 | 1 | 11 | 5 |
 | **Total** | **289** | **1** | **11** | **5** |
 
 **The proposed cut follows this audit output. These four seller IDs and their counts are a snapshot as of the timestamps above, not permanent identities or a standing authorization.** Re-run the audit and revalidate seller ownership immediately before any future approved archive operation. The 80% volume rule and multilingual markers are candidate-detection heuristics, not proof by themselves.
@@ -78,7 +78,7 @@ The remaining product (1 of 2) belongs to a seller outside the four candidate ID
 
 ### 1.5 Financial and audit-log exceptions
 
-- Two unpaid orders have a paid payment row. Order IDs: `c4a35807-d26c-4d73-bff5-75b9006850c2` and `dded5981-87eb-47ac-aa3b-6d07c98311c5`.
+- Two unpaid orders have a paid payment row. Order IDs: `[redacted production UUID]` and `[redacted production UUID]`.
 - Two payment rows have an amount differing from their order total when all payment outcomes are considered. They require provider/refund/partial-payment context before any action; the audit does not authorize changing amounts or payment state.
 - Four `audit_log` rows have an `actor` value without a matching `auth.users` row. The audit schema intentionally does not enforce an actor FK; preserve append-only history unless an independently approved retention process says otherwise.
 
@@ -87,8 +87,8 @@ The remaining product (1 of 2) belongs to a seller outside the four candidate ID
 The SQL returned 69 rows. Representative exact rows:
 
 ```text
-{"check_name":"money: payment amount differs from order total (all outcomes)","finding_count":2,"samples":"2 of 2: 021f67a9-f11f-4fb5-9559-c819304b8ee1, b427e42a-532c-4a0a-9a63-9937aea8ccfa"}
-{"check_name":"money: unpaid order with paid payment","finding_count":2,"samples":"2 of 2: c4a35807-d26c-4d73-bff5-75b9006850c2, dded5981-87eb-47ac-aa3b-6d07c98311c5"}
+{"check_name":"money: payment amount differs from order total (all outcomes)","finding_count":2,"samples":"2 of 2: [redacted production UUID], [redacted production UUID]"}
+{"check_name":"money: unpaid order with paid payment","finding_count":2,"samples":"2 of 2: [redacted production UUID], [redacted production UUID]"}
 {"check_name":"orphan: audit_log.actor->auth.users","finding_count":4,"samples":"4 of 4: 1, 2, 3, 4"}
 {"check_name":"table total: orders","finding_count":289,"samples":"total rows"}
 {"check_name":"table total: sellers","finding_count":10,"samples":"total rows"}
@@ -97,8 +97,8 @@ The SQL returned 69 rows. Representative exact rows:
 {"check_name":"table total: order_payments","finding_count":5,"samples":"total rows"}
 {"check_name":"table total: leads","finding_count":11,"samples":"total rows"}
 {"check_name":"table total: customers","finding_count":1,"samples":"total rows"}
-{"check_name":"test-data: orders owned by candidate test sellers","finding_count":289,"samples":"5 of 289: 005a58bd-2654-44fe-80ba-ae87385d226d, 0175b737-2c15-49ff-9827-4941f53a1ee2, 0289b746-6848-4519-bbaa-53c7a2b1b501, 033f97b6-ad21-43e6-9d1e-3a56cedf524f, 049b1efa-73ff-4cb3-884c-654f7b4ec376"}
-{"check_name":"test-data: sellers matching multilingual/test markers or dominant order volume","finding_count":4,"samples":"4 of 4: 03e30f5f-b630-4dc2-bb49-4a7d966ac2c3, 195b0dcd-106a-4119-a311-c9068de561c2, 2a858b03-2bea-4613-90bd-122ad2a78b9f, e45e6402-bf5e-4680-b66d-ca46bc6391d9"}
+{"check_name":"test-data: orders owned by candidate test sellers","finding_count":289,"samples":"5 of 289: [redacted production UUID], [redacted production UUID], [redacted production UUID], [redacted production UUID], [redacted production UUID]"}
+{"check_name":"test-data: sellers matching multilingual/test markers or dominant order volume","finding_count":4,"samples":"4 of 4: [redacted production UUID], [redacted production UUID], [redacted production UUID], [redacted production UUID]"}
 ```
 
 ### 1.7 CI verification (separate from production evidence)
