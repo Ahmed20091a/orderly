@@ -117,6 +117,15 @@ No archive is performed by this PR. Before any future operation, map every FK-de
 
 Rollback: restore archived rows in reverse dependency order from the verified archive, inside a controlled transaction, then rerun the same read-only audit and compare the expected counts/checksums. The exact rollback script must be prepared and tested against an isolated copy before Ahmed approves any production execution.
 
+### 2.1 Mandatory pre-flight gates immediately before the split
+
+The dated audit above is historical evidence, not a go/no-go snapshot. The split must not start until every gate below passes during the same approved maintenance window. If a check is unavailable, ambiguous, or fails, stop and defer the split.
+
+1. **Recent webhook activity.** Identify the actual webhook inbox, delivery, retry, and provider-event tables from the current schema and application code. With read-only queries, inspect pending, processing, retrying, unresolved failed, and recently delivered events associated with the candidate sellers and their orders. Cover at least the previous 24 hours and the provider's documented maximum retry/redelivery window, whichever is longer. Record counts and opaque event IDs only. Do not assume `platform_events` is the complete webhook ledger unless verified against the current schema and application code. Any in-flight or unresolved event blocks the split.
+2. **Non-test sessions.** Inspect active sessions using the current auth/session schema and supported session metadata. Identify any active session belonging to a real, non-test user associated with a candidate seller, or capable of creating orders or changing seller data. Do not classify sessions as test based only on email/store-name markers. If ownership or test status cannot be established, treat the session as non-test and block the split. This plan does not revoke sessions.
+3. **Fresh audit rerun.** Immediately before the approved split, rerun the full `scripts/data-audit-readonly.sql` audit and the dependent-row/FK inventory with read-only access. Capture the UTC timestamp, exact SQL commit SHA, all check counts, candidate seller IDs, dependent-row counts, financial exceptions, orphan findings, webhook findings, and session findings. Reconcile every difference from the historical snapshot. Revalidate seller identity and ownership with independent evidence; heuristics alone are insufficient. The fresh audit must be reviewed and explicitly accepted before execution.
+
+Attach the pre-flight record to the change approval. It expires if new webhook activity arrives, a relevant session appears, the candidate set changes, or the split is delayed beyond its approved maintenance window. Repeat affected checks and the full audit if any of those conditions occur. These are verification gates only: this PR performs no data movement, session revocation, webhook acknowledgement, or cleanup.
 ## 3. Proposed cleanup / review list (each requires Ahmed's explicit approval)
 
 | # | action | current rows | risk | proposed handling |
