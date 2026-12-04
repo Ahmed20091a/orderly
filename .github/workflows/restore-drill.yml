@@ -1,0 +1,77 @@
+name: restore-drill
+# Manual only. Proves the REAL backup opens with the OWNER's key and restores: take the newest encrypted artifact,
+# check its sha256, decrypt it with the owner's age private key, restore it into an isolated Postgres 17 container,
+# compare to the checks file shipped with the artifact. Nothing touches production or staging; the container is deleted at the end.
+# Needs ONE repo secret: RESTORE_AGE_KEY (the owner's age private key, the AGE-SECRET-KEY-... line). The owner adds it,
+# runs this once, then deletes the secret. Without it the job stops at the first step with a clear message.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      pg:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: restore
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stop early if the owner key is not set
+        env:
+          RESTORE_AGE_KEY: ${{ secrets.RESTORE_AGE_KEY }}
+        run: |
+          if [ -z "$RESTORE_AGE_KEY" ]; then echo "RESTORE_AGE_KEY secret is not set: the owner adds it, then runs this again"; exit 1; fi
+      - name: Install pg client 17 and age
+        run: |
+          sudo apt-get install -y curl ca-certificates gnupg lsb-release >/dev/null
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc >/dev/null
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update >/dev/null
+          sudo apt-get install -y postgresql-client-17 age >/dev/null
+      - name: Download the newest encrypted backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=orderly-prod-backup&per_page=1" --jq '.artifacts[0].id')
+          echo "artifact id: $ID"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > a.zip
+          unzip -q a.zip -d art
+          ls -l art
+      - name: Check sha256, decrypt with the owner key
+        env:
+          RESTORE_AGE_KEY: ${{ secrets.RESTORE_AGE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd art
+          sha256sum -c ./*.dump.age.sha256
+          printf '%s\n' "$RESTORE_AGE_KEY" > ../owner.key
+          age -d -i ../owner.key -o ../prod.dump ./*.dump.age
+          shred -u ../owner.key || rm -f ../owner.key
+          ls -l ../prod.dump
+      - name: Restore into the isolated container and compare
+        env:
+          PGPASSWORD: restore
+        run: |
+          set -euo pipefail
+          R="-h localhost -U postgres"
+          psql $R -q -d postgres -c "create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin; create role supabase_admin nologin; create role authenticator nologin; create role dashboard_user nologin;"
+          psql $R -q -d postgres -c "create database restoretest"
+          psql $R -q -d restoretest -c "create schema extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists pgcrypto; create extension if not exists pg_trgm schema extensions;"
+          START=$(date +%s)
+          pg_restore $R --no-owner -d restoretest prod.dump 2> restore.log || true
+          echo "pg_restore took $(( $(date +%s) - START )) s"
+          grep "error:" restore.log | grep -v 'schema "public" already exists' && { echo "unexpected restore errors"; exit 1; } || true
+          psql $R -At -F'|' -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
+          cat restored-checks.txt
+          diff art/*.checks.txt restored-checks.txt && echo "DRILL OK: the owner key opened the real backup and the restored copy matches the checks file"
+          psql $R -At -d restoretest -c "select 'auth_users', count(*) from auth.users union all select 'mfa_factors', count(*) from auth.mfa_factors"
