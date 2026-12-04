@@ -72,8 +72,6 @@ Still missing for a certified DR position:
 4. No storage coverage (b).
 5. Artifacts live 30 days in the same GitHub org as the code; there is no off-site copy.
 6. No timed end-to-end restore into a real Supabase project, only into a local Postgres 17.
-7. docs/RECOVERY.md still says "Recovery has not been run against a real backup yet"; the drill
-   of 2026-12-04 disproves that and the line needs updating.
 
 
 ## e. Updated deterministic workflow design (2026-12-04)
