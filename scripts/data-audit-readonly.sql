@@ -2,8 +2,8 @@
 -- Output columns: check_name | finding_count | samples (IDs/constraint names only).
 -- Samples explicitly report "N of total"; no personal fields, code hashes, secrets,
 -- provider transaction references, names, phone numbers, addresses, or payment amounts.
--- HUMAN RUNNER: always invoke psql with -X -v ON_ERROR_STOP=1 -At -F'|'. Without ON_ERROR_STOP, psql may report success after an SQL error.
--- Run with psql -X -v ON_ERROR_STOP=1 -At -F'|'. Any SQL error must fail the caller.
+-- HUMAN RUNNER: always invoke psql with -X -q -v ON_ERROR_STOP=1 -At -F'|'. Without ON_ERROR_STOP, psql may report success after an SQL error.
+-- Run with psql -X -q -v ON_ERROR_STOP=1 -At -F'|'. Any SQL error must fail the caller.
 
 BEGIN READ ONLY;
 -- Negative control: this UPDATE must be rejected in the same read-only
