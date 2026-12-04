@@ -97,6 +97,10 @@ The updated workflows were executed successfully on 2026-12-04 at commit `233aac
 printed `RESTORE CHECK OK` and `NEGATIVE CONTROL PASS`. Both runs completed successfully,
 confirming the encrypted backup and isolated PostgreSQL 17 restore checks for this commit.
 
+They were executed successfully again at commit `f64bdde`: `db-backup` run 47376169223
+printed `CORE CHECK OK`; `restore-drill` run 47376427179 printed `CORE CHECK OK`,
+`RESTORE CHECK OK`, and `NEGATIVE CONTROL PASS`. Both runs completed successfully.
+
 ## f. Explicitly not covered
 
 - **Supabase Storage object bytes and recovery:** NOT COVERED. Evidence needed is a separate
