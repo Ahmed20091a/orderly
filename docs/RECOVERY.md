@@ -28,7 +28,7 @@ A restored project gets NEW API keys (anon, service role) and a new URL, unless 
 ## Restore steps (new empty Supabase project)
 1. Download the newest `db-backup` artifact from GitHub Actions (owner account) and decrypt with the owner's age key: `age -d -i key.txt prod.dump.age > prod.dump`.
 2. Create a new Supabase project. In the SQL editor enable extensions pgcrypto and pg_trgm as in the live project.
-3. `pg_restore --no-owner -n public -n auth -d "<new connection string>" prod.dump` (ignore "already exists" for built-in schemas, read any other error).
+3. `pg_restore --no-owner -d "<new connection string>" prod.dump` (the restore drill uses this same command shape against its isolated PostgreSQL 17 database; the archive itself contains the `public` and `auth` schemas selected by the backup). Ignore "already exists" only for expected built-in schemas, and investigate any other error.
 4. Compare counts with `scripts/backup-checks.sql` on the new project and against `prod-checks.txt` shipped in the artifact.
 5. Redo the Auth settings above, set Vercel envs to the new keys, redeploy, then run /api/health and one login.
 6. Sign in as admin: the TOTP factor returns with the dump. If it does not, follow docs/admin-mfa.md.
