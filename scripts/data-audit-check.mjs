@@ -41,7 +41,7 @@ try {
   // Run the production audit SQL exactly as committed.
   const output = execFileSync(
     "psql",
-    [db.url, "-X", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|", "-f", auditPath],
+    [db.url, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|", "-f", auditPath],
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
   );
 
