@@ -177,3 +177,17 @@ Auth users, schema, RLS/policies/triggers, functions, Storage objects, secrets, 
 | audit_log actor orphans | Retain append-only history | High: deletion weakens audit trail |
 | Missing store slug/config | Manual review; no automatic repair | Medium: could change storefront routing/defaults |
 | Broken FK metadata or orphan rows | Repair only after relationship-specific review | Critical |
+ 
+## Production ad hoc SQL execution safety
+
+The current ad hoc production SQL credential is write-capable. The connector credential
+therefore does not itself enforce read-only access. The exact database role name is
+**UNVERIFIED** until the same connection runs `SELECT current_user;`; record the returned
+role literally in the execution evidence. Do not guess or substitute a role name.
+
+Every production audit invocation must use a read-only transaction
+(`BEGIN READ ONLY;` ... `ROLLBACK;`), `psql -X -v ON_ERROR_STOP=1`, and SELECT-only
+statements. This is a session safeguard, not proof of least-privilege role enforcement.
+A dedicated read-only database role or permission change requires a separate reviewed
+change and explicit approval. No credential, role, grant, or production setting is changed
+by this plan.
