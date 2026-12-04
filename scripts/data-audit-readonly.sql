@@ -231,6 +231,30 @@ check_catalog(check_name) AS (
  ('required NULL: order_payments.gateway'),
  ('required NULL: order_payments.provider_txn')
 ),
+seller_dependency_rows AS (
+ SELECT seller_id, 'public.orders'::text AS child_table, count(*)::bigint AS row_count FROM public.orders GROUP BY seller_id
+ UNION ALL SELECT seller_id, 'public.products', count(*)::bigint FROM public.products GROUP BY seller_id
+ UNION ALL SELECT seller_id, 'public.leads', count(*)::bigint FROM public.leads GROUP BY seller_id
+ UNION ALL SELECT seller_id, 'public.order_payments', count(*)::bigint FROM public.order_payments GROUP BY seller_id
+ UNION ALL SELECT seller_id, 'public.help_tickets', count(*)::bigint FROM public.help_tickets GROUP BY seller_id
+ UNION ALL SELECT seller_id, 'public.platform_events', count(*)::bigint FROM public.platform_events GROUP BY seller_id
+ UNION ALL SELECT seller_id, 'public.store_configs', count(*)::bigint FROM public.store_configs GROUP BY seller_id
+ UNION ALL SELECT seller_id, 'public.seller_sources', count(*)::bigint FROM public.seller_sources GROUP BY seller_id
+),
+seller_fk_catalog AS (
+ SELECT format('%I.%I.%I -> %I.%I.%I [validated=%s]',
+   child_ns.nspname, child_rel.relname, child_att.attname,
+   parent_ns.nspname, parent_rel.relname, parent_att.attname, c.convalidated) AS fk_description
+ FROM pg_constraint c
+ JOIN pg_class child_rel ON child_rel.oid=c.conrelid
+ JOIN pg_namespace child_ns ON child_ns.oid=child_rel.relnamespace
+ JOIN pg_class parent_rel ON parent_rel.oid=c.confrelid
+ JOIN pg_namespace parent_ns ON parent_ns.oid=parent_rel.relnamespace
+ CROSS JOIN LATERAL unnest(c.conkey,c.confkey) AS key_pair(child_attnum,parent_attnum)
+ JOIN pg_attribute child_att ON child_att.attrelid=child_rel.oid AND child_att.attnum=key_pair.child_attnum
+ JOIN pg_attribute parent_att ON parent_att.attrelid=parent_rel.oid AND parent_att.attnum=key_pair.parent_attnum
+ WHERE c.contype='f' AND c.confrelid='public.sellers'::regclass AND parent_att.attname='id'
+),
 table_totals AS (
  SELECT 'table total: orders'::text AS check_name,count(*)::bigint AS finding_count FROM public.orders
  UNION ALL SELECT 'table total: sellers',count(*) FROM public.sellers
@@ -239,6 +263,8 @@ table_totals AS (
  UNION ALL SELECT 'table total: order_payments',count(*) FROM public.order_payments
  UNION ALL SELECT 'table total: leads',count(*) FROM public.leads
  UNION ALL SELECT 'table total: customers',count(*) FROM public.customers
+ UNION ALL SELECT 'seller dependencies: direct FK tables',count(*)::bigint FROM seller_dependency_rows
+ UNION ALL SELECT 'seller FK catalog: constraints referencing sellers.id',count(*)::bigint FROM seller_fk_catalog
 )
 SELECT c.check_name,coalesce(f.finding_count,0)::bigint AS finding_count,
  CASE WHEN coalesce(f.finding_count,0)=0 THEN '0 of 0'
@@ -247,6 +273,14 @@ FROM check_catalog c
 LEFT JOIN findings f USING(check_name)
 UNION ALL
 SELECT check_name,finding_count,'total rows' FROM table_totals
+UNION ALL
+SELECT 'seller dependency detail: ' || child_table, count(*)::bigint,
+       string_agg(seller_id::text || '=' || row_count::text, ', ' ORDER BY seller_id::text COLLATE "C")
+FROM seller_dependency_rows GROUP BY child_table
+UNION ALL
+SELECT 'seller FK catalog detail', count(*)::bigint,
+       string_agg(fk_description, '; ' ORDER BY fk_description COLLATE "C")
+FROM seller_fk_catalog
 ORDER BY check_name;
  
 -- Per-seller dependent-row inventory for known direct seller_id relationships.
