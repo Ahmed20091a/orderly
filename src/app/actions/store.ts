@@ -10,6 +10,7 @@ import {
   uuidSchema,
 } from "@/lib/validation";
 import { enforceClientLimit, enforceRateLimit, tooMany } from "@/lib/rate-limit";
+import { mapOpenProducts, mapOpenStores, type OpenProduct, type OpenStore } from "@/lib/marketplace-data";
 import { beginEmailSignup } from "@/lib/signup-code";
 import { background } from "@/lib/background";
 import { notifyOwnerSignup } from "@/lib/owner-notify";
@@ -449,9 +450,7 @@ export async function dismissLeadAction(id: string): Promise<Result<null>> {
   return { ok: true, data: null };
 }
 
-export type OpenStore = { slug: string; storeName: string };
-
-export type OpenProduct = { name: string; price: number; currency: string; storeSlug: string; storeName: string };
+export type { OpenStore, OpenProduct };
 
 /** Products of open stores, for browsing. Only name, price, currency and the store's name and link leave the database. */
 export async function listOpenProductsAction(query?: string): Promise<Result<OpenProduct[]>> {
@@ -459,10 +458,8 @@ export async function listOpenProductsAction(query?: string): Promise<Result<Ope
   if (!byClient.ok) return tooMany(byClient);
   const q = typeof query === "string" ? query.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 60) : "";
   const { data, error } = await serviceRpc("list_open_products", { p_q: q || null, p_limit: 48 });
-  if (error || !Array.isArray(data)) return { ok: false, error: "تعذر تحميل المنتجات" };
-  const items = (data as Record<string, unknown>[])
-    .filter((r) => typeof r.name === "string" && typeof r.storeSlug === "string" && typeof r.storeName === "string" && Number.isFinite(Number(r.price)))
-    .map((r) => ({ name: r.name as string, price: Number(r.price), currency: typeof r.currency === "string" ? r.currency : "EGP", storeSlug: r.storeSlug as string, storeName: r.storeName as string }));
+  const items = mapOpenProducts(data);
+  if (error || items === null) return { ok: false, error: "تعذر تحميل المنتجات" };
   return { ok: true, data: items };
 }
 
@@ -471,10 +468,8 @@ export async function listOpenStoresAction(): Promise<Result<OpenStore[]>> {
   const byClient = await enforceClientLimit("stores-list", 30, 60 * 1000);
   if (!byClient.ok) return tooMany(byClient);
   const { data, error } = await serviceRpc("list_open_stores", { p_limit: 60 });
-  if (error || !Array.isArray(data)) return { ok: false, error: "تعذر تحميل المتاجر" };
-  const stores = (data as Record<string, unknown>[])
-    .filter((s) => typeof s.slug === "string" && typeof s.storeName === "string")
-    .map((s) => ({ slug: s.slug as string, storeName: s.storeName as string }));
+  const stores = mapOpenStores(data);
+  if (error || stores === null) return { ok: false, error: "تعذر تحميل المتاجر" };
   return { ok: true, data: stores };
 }
 

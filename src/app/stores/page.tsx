@@ -1,11 +1,17 @@
-"use client";
-
 import Link from "next/link";
 import { Logo } from "@/components/site/navbar";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Marketplace } from "@/components/site/marketplace";
+import { loadMarketplace } from "@/lib/marketplace-data";
 
-export default function StoresPage() {
+/**
+ * Server-rendered and revalidated: the first screen of stores and products is in the HTML, so the page
+ * no longer paints a skeleton while two client round trips finish. 60 s of staleness is the trade.
+ */
+export const revalidate = 60;
+
+export default async function StoresPage() {
+  const { stores, products } = await loadMarketplace();
   return (
     <div className="min-h-screen bg-sand-50">
       <div className="mx-auto max-w-5xl px-4 py-8">
@@ -24,7 +30,7 @@ export default function StoresPage() {
         <p className="mt-1 text-[13px] text-ink-mute">اختار متجر، حدد منتجاتك وابعت الطلب. المتجر بيراجعه ويرد عليك.</p>
 
         <div className="mt-6">
-          <Marketplace />
+          <Marketplace initialStores={stores} initialProducts={products} />
         </div>
       </div>
     </div>

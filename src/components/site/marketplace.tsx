@@ -9,10 +9,20 @@ import { createLatestWins } from "@/lib/latest-wins";
 import { isMarketplaceEmpty } from "@/lib/marketplace-state";
 import { withTimeout } from "@/lib/with-timeout";
 
-/** Open stores and their products. `compact` is the homepage strip; the full view adds search. */
-export function Marketplace({ compact = false }: { compact?: boolean }) {
-  const [stores, setStores] = useState<OpenStore[] | null>(null);
-  const [products, setProducts] = useState<OpenProduct[] | null>(null);
+/** Open stores and their products. `compact` is the homepage strip; the full view adds search.
+ * `initialStores` / `initialProducts` are the server-rendered first screen: when the page already has
+ * the data, the client skips its opening round trip and only re-reads on search. */
+export function Marketplace({
+  compact = false,
+  initialStores = null,
+  initialProducts = null,
+}: {
+  compact?: boolean;
+  initialStores?: OpenStore[] | null;
+  initialProducts?: OpenProduct[] | null;
+}) {
+  const [stores, setStores] = useState<OpenStore[] | null>(initialStores);
+  const [products, setProducts] = useState<OpenProduct[] | null>(initialProducts);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -21,41 +31,46 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     let active = true;
-    withTimeout(listOpenStoresAction())
-      .then((r) => {
-        if (!active) return;
-        if (r.ok) setStores(r.data);
-        else {
-          setError(r.error);
+    if (initialStores === null) {
+      withTimeout(listOpenStoresAction())
+        .then((r) => {
+          if (!active) return;
+          if (r.ok) setStores(r.data);
+          else {
+            setError(r.error);
+            setStores([]);
+          }
+        })
+        .catch(() => {
+          if (!active) return;
+          setError("تعذر تحميل المتاجر");
           setStores([]);
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        setError("تعذر تحميل المتاجر");
-        setStores([]);
-      });
-    const initialIsCurrent = productsGate.current.begin();
-    withTimeout(listOpenProductsAction())
-      .then((r) => {
-        if (!active || !initialIsCurrent()) return;
-        if (r.ok) setProducts(r.data);
-        else {
-          setError(r.error);
+        });
+    }
+    let initialIsCurrent = () => true;
+    if (initialProducts === null) {
+      initialIsCurrent = productsGate.current.begin();
+      withTimeout(listOpenProductsAction())
+        .then((r) => {
+          if (!active || !initialIsCurrent()) return;
+          if (r.ok) setProducts(r.data);
+          else {
+            setError(r.error);
+            setProducts([]);
+          }
+        })
+        .catch(() => {
+          if (!active || !initialIsCurrent()) return;
+          setError("تعذر تحميل المنتجات");
           setProducts([]);
-        }
-      })
-      .catch(() => {
-        if (!active || !initialIsCurrent()) return;
-        setError("تعذر تحميل المنتجات");
-        setProducts([]);
-      });
+        });
+    }
     return () => {
       active = false;
       productsGate.current.cancel();
       if (timer.current) clearTimeout(timer.current);
     };
-  }, []);
+  }, [initialStores, initialProducts]);
 
   function onSearch(value: string) {
     setQuery(value);

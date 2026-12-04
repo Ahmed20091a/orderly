@@ -86,6 +86,8 @@ describe("service role review (every use is enumerated)", () => {
       "src/app/s/[slug]/page.tsx:get_public_store",
       "src/app/s/[slug]/page.tsx:store_reviews",
       "src/app/sitemap.ts:list_open_stores",
+      "src/lib/marketplace-data.ts:list_open_products",
+      "src/lib/marketplace-data.ts:list_open_stores",
       "src/lib/payment-exceptions.ts:claim_failed_payment_exceptions",
       "src/lib/payment-exceptions.ts:list_pending_payment_exceptions",
       "src/lib/payment-exceptions.ts:mark_payment_exception_alert",
