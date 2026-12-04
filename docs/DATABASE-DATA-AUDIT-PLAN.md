@@ -1,68 +1,178 @@
-# Item 6: one-phase read-only data audit and cleanup plan
+# Data audit and single-split plan (item 6)
 
-## Scope and execution boundary
+Board item: "فحص البيانات وتنظيفها (خطة فصل واحدة)".
+Date: 2026-12-04 (EET). Target: production database of orderly-eg.
+Method: read-only. Every number below comes from `scripts/data-audit.sql`, run against production
+at 2026-12-04 12:11 UTC. **Nothing was deleted or changed. No cleanup runs without Ahmed's explicit go-ahead.**
 
-This is one bounded audit/cleanup phase. The audit is read-only and must be run with a database role that has SELECT access only. It does not repair data.
+## 1. What the audit found
 
-- Script: `scripts/data-audit-readonly.sql`
-- Output: one row per check, with a finding count and up to five sample row IDs. The foreign-key metadata check reports constraint identifiers instead of row IDs because it checks schema metadata.
-- No personal data is printed: no email addresses, names, phone numbers, addresses, notes, provider transaction references, or payment amounts.
-- No temporary tables, DDL, DML, `DO` blocks, explicit `LOCK`, advisory locks, or `FOR UPDATE/SHARE` clauses are used.
-- PostgreSQL still takes its ordinary implicit AccessShare relation locks for SELECT statements. A literal zero-lock SELECT is not possible in PostgreSQL; this plan introduces no explicit or row-level locking.
-- Expected runtime: approximately 1–5 seconds at the last recorded scale (289 orders, 10 sellers, 2 products, 5 payment rows). This is an estimate, not a measured result. The full-table email and relationship scans will take longer as data grows. Record actual runtime when the script is first run.
+### 1.1 Orphans (rows pointing at a row that no longer exists)
 
-Do not run cleanup as part of this phase. No database writes, migrations, schema changes, environment changes, or production cleanup are authorized by this plan.
+| check | count |
+| --- | --- |
+| orders -> sellers | 0 |
+| order_items -> orders | 0 |
+| order_payments -> orders | 0 |
+| order_payments -> sellers | 0 |
+| products -> sellers | 0 |
+| leads -> sellers | 0 |
+| help_messages -> help_tickets | 0 |
+| help_tickets -> sellers | 0 |
+| platform_events -> orders / sellers | 0 / 0 |
+| push_subscriptions -> users | 0 |
+| seller_sources / store_configs -> sellers | 0 / 0 |
+| sellers -> auth.users | 0 |
+| **audit_log.actor -> auth.users** | **4** |
 
-## Rules derived from repository schema and migrations
+The only orphan is `public.audit_log` rows 1-4, actor `3f053cec-15cf-4cb8-bbd9-7a3c9c25d7f6`, written
+2026-11-29/30 - the test account that was deleted afterwards. `audit_log.actor` has no foreign key on
+purpose, so the rows are legal history, not corruption. Recommendation: keep them. An audit log that
+gets edited is worth less than one with four dangling actors.
 
-| Rule | Evidence | Classification |
+### 1.2 Duplicates
+
+| check | count |
+| --- | --- |
+| auth.users by email | 0 |
+| sellers by email | 0 |
+| sellers by store_slug | 0 |
+| orders by public_id | 0 |
+| products by name per seller | 0 |
+| help_tickets by claim_secret | 0 |
+
+No duplicates anywhere. Two sellers share the store name "متجر النور" and three share "احمد", but names
+are not unique keys and both accounts are separate, so this is not a duplicate.
+
+### 1.3 Money consistency
+
+| check | count |
+| --- | --- |
+| order total != sum(items) | 0 |
+| paid order with no paid payment row | 0 |
+| **unpaid order with a paid payment row** | **2** |
+| negative total / shipping / discount | 0 |
+| payment problems in the last 24h | 0 |
+
+The first check now includes shipping and discount (`total = sum(price*qty) + shipping_fee - discount`);
+before that fix it reported 2 false positives, which were simply orders with a shipping fee.
+
+The 2 real rows are the documented test-callback artifacts from `docs/RUNNING-RECORD.md`:
+- order `c4a35807-d26c-4d73-bff5-75b9006850c2` (public `29805bc2...`), seller `e45e6402`, payment `143caaa6...`, paymob_order 999000112
+- order `dded5981-87eb-47ac-aa3b-6d07c98311c5` (public `2ed2c031...`), seller `e45e6402`, payment `1f7e57a8...`, paymob_order 669292307
+
+Both sit on the test-payments seller, `review_status = pending`, and the running record already says how
+they were produced (a Paymob test callback that marked the payment paid while the order stayed unpaid).
+
+### 1.4 Stale rows
+
+| check | count |
+| --- | --- |
+| sellers pending > 7 days | 0 |
+| unpaid new orders > 30 days | 0 |
+| **expired signup_codes** | **3** |
+| **expired password_reset_codes** | **1** |
+| rate_limits > 2 days | 0 |
+| **admin_email_codes expired > 1 day** | **19** |
+| waiting_support tickets > 7 days | 0 |
+| platform_events > 90 days | 0 |
+
+Expired one-time codes are the only real junk: 23 rows that can never be used again. They are harmless
+(codes are checked against `expires_at`) but they are the only thing in the database that is genuinely
+dead weight.
+
+### 1.5 Where the data actually lives (10 sellers)
+
+| seller id | store | slug | status | orders | products | leads |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2a858b03-2bea-4613-90bd-122ad2a78b9f | متجر اختبار شوبيفاي | - | active | **286** | 0 | 0 |
+| e45e6402-bf5e-4680-b66d-ca46bc6391d9 | متجر اختبار المدفوعات | paytest3 | active | **3** | 1 | **11** |
+| 03e30f5f-b630-4dc2-bb49-4a7d966ac2c3 | متجر تشخيص التسجيل | - | active | 0 | 0 | 0 |
+| 195b0dcd-106a-4119-a311-c9068de561c2 | متجر اختبار التسجيل | - | pending | 0 | 0 | 0 |
+| c23a9e8b-277b-4fc2-8465-c90f3996ce25 | الهدي | - | active | 0 | **1** | 0 |
+| 10d9a4e8 / 2e4a7628 / 6ccd92df | احمد (x3) | - | active | 0 | 0 | 0 |
+| baf2e01b / c149f66e | متجر النور (x2) | - | active | 0 | 0 | 0 |
+
+Totals: orders 289, order_items 289, order_payments 5, customers 1, leads 11, platform_events 287,
+audit_log 163, rate_limits 251, storage objects 0.
+
+**The single fact that decides the whole plan: all 289 orders, all 11 leads and 4 of the 5 payment rows
+belong to two test sellers. Production has zero real orders today.** Everything else is accounts with no
+data behind them, plus one real product (الهدي).
+
+## 2. The single split
+
+One cut, made once, in one direction: **test data leaves the live tables, real data stays.** Not a
+per-table cleanup, not a series of deletions.
+
+Definition of the cut: a seller is *test* if it was created to test the platform, i.e.
+`2a858b03` (شوبيفاي), `e45e6402` (المدفوعات), `03e30f5f` (تشخيص التسجيل), `195b0dcd` (اختبار التسجيل).
+Every row that hangs off those four sellers is test data.
+
+Step 1 (reversible, no deletion): create schema `archive_2026_12` with the same table shapes, and move
+the test rows into it with `INSERT ... SELECT` + `DELETE ... WHERE seller_id IN (...)` inside one
+transaction, in dependency order (order_items, order_payments, leads, products, platform_events,
+orders). Row counts before and after must match the audit numbers above.
+Step 2: the four test sellers get `status = 'archived'` (or stay as they are - their rows are gone either
+way), and their storefronts stay closed so no customer can order into an archived seller.
+Step 3: re-run `scripts/data-audit.sql`. Expected result: orders 0, order_items 0, order_payments 0,
+leads 0, orphans 0, duplicates 0, money checks 0.
+
+Rollback: `INSERT ... SELECT` back from `archive_2026_12` in reverse order. Nothing is destroyed, and a
+fresh backup artifact is taken immediately before step 1 (the `db-backup` workflow already produces one).
+
+## 3. Proposed cleanup list (each needs Ahmed's explicit go-ahead)
+
+| # | action | rows | risk | why |
+| --- | --- | --- | --- | --- |
+| C1 | archive the four test sellers' data (section 2) | 289 orders, 289 items, 5 payments, 11 leads, 1 product | low, reversible | the whole live dataset is test data |
+| C2 | delete expired one-time codes | 23 (signup 3, reset 1, admin 19) | none | unusable by definition |
+| C3 | the 2 unpaid-with-paid-payment orders | 2 orders, 2 payments | none | they go with C1; if C1 is refused, resolve them explicitly instead |
+| C4 | audit_log rows 1-4 (dangling actor) | 4 | none | **recommend keeping** - history, not junk |
+| C5 | pending test seller `195b0dcd` (created by me today) | 1 seller | none | it was a signup test |
+| C6 | platform_events 287 / rate_limits 251 / audit_log 163 | - | - | **recommend keeping**, nothing stale |
+
+Order of execution if approved: backup -> C1 -> verify -> C2 -> C5 -> re-run audit -> report numbers.
+C2 and C5 are independent of C1 and can be skipped without affecting it.
+
+## 4. What this plan does not touch
+
+Auth users (12), the schema, RLS/policies/triggers, code, storage (0 objects), and any seller account
+that holds no data. No table is dropped, no column changed, no code deploys with this.
+
+
+## 5. Combined review notes retained from the independent plan
+
+### Additional audit limitations and risk controls
+
+The companion SQL in this branch retains the FK metadata check from the first plan and adds
+identifier-only sample output, table totals, test-seller heuristics including Arabic markers and
+order concentration, order/payment state mismatches, duplicate public IDs and claim secrets, and
+staleness checks. It does not emit names, email addresses, phone numbers, addresses, codes, hashes,
+payment amounts, or provider transaction references.
+
+The test-data candidate rule is intentionally a review flag, not an automatic classification:
+seller labels are matched across Arabic and Latin markers, and a seller with at least 80% of all
+orders (with a minimum threshold of 50) is also flagged. This is why the high-volume Shopify test
+seller is not silently missed. The live audit evidence in this document is the source of the
+candidate seller IDs; the SQL output only emits IDs and counts.
+
+| Finding class | Proposed action | Risk |
 |---|---|---|
-| `sellers.id` is the seller primary key and references `auth.users(id)`; seller email is NOT NULL. | `0001_init.sql` | Read from schema |
-| `sellers.email` has no direct unique constraint in `0001_init.sql`. Canonical mailbox uniqueness is enforced on `auth.users.email` by `canonical_email()` and a trigger. | `0001_init.sql`, `0017_one_account_per_email.sql` | Read from schema |
-| Email duplicate checks must use `public.canonical_email()`, not plain lowercase alone. | `0017_one_account_per_email.sql` | Read from schema |
-| `orders.seller_id` references `sellers.id`; `order_items.order_id` references `orders.id`; `order_payments.order_id` references `orders.id`. | `0001_init.sql`, `0010_gateways.sql` | Read from schema |
-| An order total is items subtotal + shipping fee - discount, floored at zero. | `0001_init.sql`, `0008_store_pricing_leads.sql` | Read from trigger/function definitions |
-| A successful paid payment should match `round(orders.total * 100)` in `amount_cents`. | `0010_gateways.sql` | Read from payment callback |
-| `amount_mismatch` and other payment exception outcomes are intentional recorded exception states, not automatically dirty data. | `0070_payment_exceptions.sql` | Read from schema/function definitions |
-| `store_configs.seller_id` is a primary key and FK to sellers, but quote loading falls back to an empty config when no row exists. | `0008_store_pricing_leads.sql` | Read from schema; absence is not automatically an error |
-| `sellers.store_slug` is nullable; a seller without a public slug may simply not have published a store. | `0007_storefront_customers.sql` | Read from schema; severity is inferred |
-| The seed migration inserts platform settings only; the admin seed is commented out. It does not define demo seller fixtures. | `0002_seed.sql` | Read from migration |
-| The labels `paytest`, `demo`, `test`, `sample`, `fixture`, and `seed` are used as search heuristics, not authoritative proof that a row is disposable. The checked seller fields are store name, slug, and email; order fields are notes and customer name; payment field is provider transaction reference. No canonical test-data registry was found in the reviewed migrations. | No canonical fixture registry found in the reviewed migrations | Inferred heuristic |
+| Seller/order test-data candidates | Verify each seller against the single-split definition and preserve the rows in an archive before any approved move | High: false positives could move genuine orders or financial records |
+| Unpaid order with a paid payment row | Reconcile the provider callback and preserve the payment record; do not rewrite state without evidence | Critical: financial state and refunds may be affected |
+| Expired signup/reset/admin codes | Consider deletion only after verifying expiry semantics and retention requirements | Medium: code records are security-related evidence |
+| audit_log actor without auth user | Keep the append-only history; do not delete or rewrite it | High: audit integrity |
+| Duplicate public IDs / claim secrets | Investigate uniqueness assumptions and affected lookup paths before correction | High: public references and ticket access may be affected |
+| Stale rate limits, tickets, platform events, pending sellers/orders | Apply documented retention policy; do not infer deletion from age alone | Medium to High depending on record class |
+| Unvalidated/disabled foreign-key metadata | Investigate constraint state; any validation or repair needs a separate reviewed change | Critical: referential integrity may not be enforced |
 
-The script reports both all-outcome payment amount differences and the narrower `paid` subset. Exception outcomes such as `amount_mismatch`, `failed`, `duplicate_paid`, `order_closed`, and `order_mismatch` are expected to differ by design. The script's required-NULL checks cover selected non-null business columns identified in the initial schema and payment migration; they are not yet an exhaustive dynamic scan of every NOT NULL column in every table. PostgreSQL constraints should prevent new NULLs; the audit is intended to detect historical or constraint-bypass anomalies.
+The live counts and proposed split above were read from the independent Item 6 audit run recorded
+in this document. The revised SQL has not been re-run against production in this PR; matching
+those counts is therefore UNVERIFIED until a fresh SELECT-only run is recorded.
 
-## Finding classes, proposed action, and risk
+### Execution boundary
 
-| Finding class | What is counted | Proposed action | Risk note |
-|---|---|---|---|
-| Duplicate seller emails | Seller rows sharing the canonical email key | Verify account ownership and intended seller identity; retain the legitimate owner and decide whether to correct the duplicate record | High: merging sellers can affect orders, products, gateways, and integrations |
-| Duplicate auth emails | Auth users sharing the canonical email key | Inspect trigger history and account state; do not merge or delete automatically | Critical: auth identity changes can lock out users |
-| Order total mismatch | Stored total differs from items + shipping - discount, floored at zero | Reconcile each order against its items, shipping, discounts, refunds, and payment history | Critical: changing totals can alter money owed or refund invariants |
-| Payment amount differences | Any payment outcome whose recorded amount differs from the linked order total; includes legitimate failed/mismatch/duplicate exception states | Reconcile provider outcome and order history; prioritize `paid` mismatches, do not treat other outcomes as corruption by default | Critical for `paid`; informational/expected for exception outcomes unless independently suspicious |
-| Orphan order items / payments | Child row has no parent order | Verify whether an FK was bypassed or parent deletion history exists; preserve evidence before any proposed repair | High: deletion or reassignment can destroy financial/order history |
-| Orders without seller | Order's seller reference has no matching seller | Investigate seller/account deletion and FK validity | High: seller ownership and access boundaries may be affected |
-| Sellers without store config | Seller has no `store_configs` row | Confirm whether the default empty config is intended; create a config only if an approved product rule requires it | Low: the application explicitly supports an empty-config fallback |
-| Sellers without public store slug | Seller has no published slug | Treat as informational unless the seller is expected to have a public store | Low: nullable slug is permitted by schema |
-| Unvalidated/disabled FKs | FK is not validated or its internal trigger is disabled | Inspect constraint and trigger state; validate only after a separately approved remediation plan | Critical: integrity guarantees may be bypassed |
-| Required NULLs | NULL in the listed required business columns | Identify the exact constraint/history issue; propose row-specific repair only after review | High: required values may be security, ownership, or financial fields |
-| Demo/test candidates | Seller/order/payment IDs match marker heuristics | Confirm each candidate with owner/product evidence; preserve anything tied to a real transaction | High: names and references can contain the word "test" in legitimate records |
-
-## Single-phase procedure
-
-1. Koko reviews the SQL and this plan against the exact schema/migration history.
-2. Run the SQL using a SELECT-only role against a consistent snapshot. Capture the execution timestamp, runtime, role name (not credentials), database target label, and unmodified output.
-3. Classify each finding with an owner and evidence. For marker-based test/demo candidates, manually verify the underlying business context without copying personal data into the report.
-4. Ahmed approves or rejects each specific proposed cleanup item in writing. No approval of the audit itself implies cleanup approval.
-5. For each approved destructive change, prepare its own row-scoped rollback before execution: export the exact affected rows and dependent references to a protected encrypted backup, record pre-change IDs/counts/checksums, run the minimal change in a transaction, verify invariants, and retain a tested restore path. If the transaction has not committed, ROLLBACK; after commit, restore only the approved row set from the protected backup under a separately approved recovery procedure.
-6. Re-run the same read-only audit and compare the before/after evidence. Close only findings that Koko and Ahmed have explicitly accepted as resolved.
-
-## Explicit exclusions
-
-- No automatic deletion, update, merge, reassignment, deduplication, or normalization.
-- No changes to constraints, indexes, policies, functions, schema, Supabase settings, or environment variables.
-- No cleanup of demo/test data based only on text matching.
-- No Storage object cleanup, auth-user deletion, payment/refund correction, or seller merge without its own itemized approval and rollback plan.
-
-## Status
-
-Plan and SQL are proposed for review. No production audit has been run and no data has been changed. Runtime and live findings remain UNVERIFIED until supported by an actual SELECT-only execution record.
+The audit remains a single audit-and-split plan, not a sequence of automatic cleanup operations.
+No cleanup is run by the SQL. Every proposed archive, delete, merge, reassignment, or correction
+requires Ahmed's explicit approval of the exact affected rows and a separate rollback plan.
