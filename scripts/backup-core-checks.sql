@@ -24,7 +24,7 @@ SELECT format(
                coalesce(
                  string_agg(
                    %s::text,
-                   E'\\n'
+                   E'\n'
                    ORDER BY (%s)::text COLLATE "C"
                  ),
                  ''
@@ -69,4 +69,4 @@ WHERE n.nspname IN ('public', 'auth')
   AND c.relkind IN ('r', 'p')
   AND NOT c.relispartition
 ORDER BY n.nspname, c.relname
-\\gexec
+\gexec
