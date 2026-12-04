@@ -38,11 +38,35 @@ try {
   );
 
   const auditPath = resolve("scripts/data-audit-readonly.sql");
+  // Run the production audit SQL exactly as committed.
   const output = execFileSync(
     "psql",
     [db.url, "-X", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|", "-f", auditPath],
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
   );
+
+  // Independent negative control: this separate psql session must reject a
+  // write inside an explicit READ ONLY transaction. It does not append to,
+  // depend on, or alter the audit SQL file or its transaction boundaries.
+  let writeAttemptRejected = false;
+  let writeAttemptDiagnostic = "";
+  try {
+    execFileSync(
+      "psql",
+      [
+        db.url, "-X", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
+        "-c",
+        "BEGIN READ ONLY; UPDATE public.orders SET total = total WHERE false; ROLLBACK;",
+      ],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+  } catch (error) {
+    const stderr = error.stderr?.toString() ?? "";
+    const stdout = error.stdout?.toString() ?? "";
+    writeAttemptDiagnostic = (stderr || stdout || error.message || "").trim();
+    writeAttemptRejected = /cannot execute UPDATE in a read-only transaction/i.test(writeAttemptDiagnostic);
+  }
+
   const rows = output.trim().split("\n").filter(Boolean).map((line) => {
     const [name, countText, sample] = line.split("|");
     if (!name || !/^\d+$/.test(countText ?? "") || sample === undefined) {
@@ -52,6 +76,9 @@ try {
   });
 
   suite.check("audit SQL executes with psql ON_ERROR_STOP=1", rows.length > 0, `rows=${rows.length}`);
+  suite.check("read-only negative control rejects UPDATE independently of audit SQL",
+    writeAttemptRejected,
+    writeAttemptDiagnostic || "write attempt unexpectedly succeeded");
   suite.check("table totals include all seven required tables", [
     "orders", "sellers", "products", "order_items", "order_payments", "leads", "customers",
   ].every((table) => rows.some((row) => row.name === `table total: ${table}`)));
