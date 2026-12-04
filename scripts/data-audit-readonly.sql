@@ -160,9 +160,9 @@ finding_rows AS (
 ),
 findings AS (
  SELECT check_name,count(*)::bigint AS finding_count,
-        string_agg(sample_id, ', ' ORDER BY sample_id) FILTER (WHERE sample_rank<=5) AS samples
+        string_agg(sample_id, ', ' ORDER BY sample_id::text COLLATE "C") FILTER (WHERE sample_rank<=5) AS samples
  FROM (
-   SELECT check_name,sample_id,row_number() OVER(PARTITION BY check_name ORDER BY sample_id) AS sample_rank
+   SELECT check_name,sample_id,row_number() OVER(PARTITION BY check_name ORDER BY sample_id::text COLLATE "C") AS sample_rank
    FROM finding_rows
  ) q GROUP BY check_name
 ),
