@@ -27,6 +27,7 @@ remain inside the encrypted bundle and must not be logged or uploaded separately
 2. The workflow downloads the newest encrypted bundle and verifies its SHA-256.
 3. It decrypts the bundle using process substitution; the private key is not written to disk.
 4. It restores the dump into a disposable local PostgreSQL 17 database.
+   The drill currently tolerates a non-zero `pg_restore` exit (`restore-drill.yml` invokes it with `|| true`) because the schema and core-data comparison is the acceptance gate; a real recovery must not copy this tolerance, and every `pg_restore` error must be understood and explained before continuing.
 5. It compares schema metadata and every public/auth table. The comparison fails for zero tables,
    a different table set, a count mismatch, or a SHA-256 mismatch. Each table prints expected and
    actual count/hash with PASS or FAIL.
