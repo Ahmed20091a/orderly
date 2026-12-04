@@ -1,272 +1,141 @@
--- Item 6: read-only data audit.
--- Run with a SELECT-only database role against a consistent snapshot.
--- This file contains SELECT statements only: no temp tables, DML, DDL, DO blocks,
--- explicit LOCK, advisory locks, or row-locking clauses.
--- Sample output contains row IDs only; no email, phone, address, names, or payment refs.
-
+-- Item 6: SELECT-only audit plus one-split evidence checks.
+-- Output columns: check_name | finding_count | samples (IDs/constraint names only).
+-- Samples explicitly report "N of total"; no personal fields, code hashes, secrets,
+-- provider transaction references, names, phone numbers, addresses, or payment amounts.
+-- Run with psql -X -v ON_ERROR_STOP=1 -At -F'|'.
+\pset pager off
 WITH
-duplicate_seller_emails AS (
-  SELECT s.id
-  FROM public.sellers AS s
-  WHERE nullif(btrim(s.email), '') IS NOT NULL
-    AND public.canonical_email(s.email) IN (
-      SELECT public.canonical_email(email)
-      FROM public.sellers
-      WHERE nullif(btrim(email), '') IS NOT NULL
-      GROUP BY public.canonical_email(email)
-      HAVING count(*) > 1
-    )
+seller_order_counts AS (
+  SELECT s.id, s.store_name, s.store_slug, count(o.id)::bigint AS orders
+  FROM public.sellers s LEFT JOIN public.orders o ON o.seller_id=s.id
+  GROUP BY s.id,s.store_name,s.store_slug
 ),
-duplicate_auth_emails AS (
-  SELECT u.id
-  FROM auth.users AS u
-  WHERE nullif(btrim(u.email), '') IS NOT NULL
-    AND public.canonical_email(u.email) IN (
-      SELECT public.canonical_email(email)
-      FROM auth.users
-      WHERE nullif(btrim(email), '') IS NOT NULL
-      GROUP BY public.canonical_email(email)
-      HAVING count(*) > 1
-    )
+test_sellers AS (
+  SELECT id FROM seller_order_counts
+  WHERE lower(coalesce(store_name,'') || ' ' || coalesce(store_slug,'')) ~
+    '(test|demo|sample|fixture|seed|paytest|shopify|تجربة|اختبار|تشخيص|شوبيفاي|مدفوعات)'
+     OR orders >= greatest(50, (SELECT count(*)*0.80 FROM public.orders))
 ),
-order_total_mismatches AS (
-  SELECT o.id
-  FROM public.orders AS o
-  LEFT JOIN (
-    SELECT order_id, sum(quantity::numeric * price) AS items_total
-    FROM public.order_items
-    GROUP BY order_id
-  ) AS i ON i.order_id = o.id
-  WHERE o.total IS DISTINCT FROM
-    greatest(coalesce(i.items_total, 0) + o.shipping_fee - o.discount, 0)
+test_seller_orders AS (
+  SELECT o.id FROM public.orders o JOIN test_sellers s ON s.id=o.seller_id
 ),
-payment_amount_differences_all_outcomes AS (
-  SELECT p.id
-  FROM public.order_payments AS p
-  JOIN public.orders AS o ON o.id = p.order_id
-  WHERE p.amount_cents IS DISTINCT FROM round(o.total * 100)::bigint
+orph_orders_seller AS (SELECT o.id FROM public.orders o WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=o.seller_id)),
+orph_items AS (SELECT i.id FROM public.order_items i WHERE NOT EXISTS (SELECT 1 FROM public.orders o WHERE o.id=i.order_id)),
+orph_pay_order AS (SELECT p.id FROM public.order_payments p WHERE NOT EXISTS (SELECT 1 FROM public.orders o WHERE o.id=p.order_id)),
+orph_pay_seller AS (SELECT p.id FROM public.order_payments p WHERE p.seller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=p.seller_id)),
+orph_products AS (SELECT p.id FROM public.products p WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=p.seller_id)),
+orph_leads AS (SELECT l.id FROM public.leads l WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=l.seller_id)),
+orph_msgs AS (SELECT m.id FROM public.help_messages m WHERE NOT EXISTS (SELECT 1 FROM public.help_tickets t WHERE t.id=m.ticket_id)),
+orph_ticket_seller AS (SELECT t.id FROM public.help_tickets t WHERE t.seller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=t.seller_id)),
+orph_pe_order AS (SELECT e.id FROM public.platform_events e WHERE e.order_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.orders o WHERE o.id=e.order_id)),
+orph_pe_seller AS (SELECT e.id FROM public.platform_events e WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=e.seller_id)),
+orph_push AS (SELECT p.id FROM public.push_subscriptions p WHERE NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=p.admin_user)),
+orph_sources AS (SELECT x.id FROM public.seller_sources x WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=x.seller_id)),
+orph_configs AS (SELECT c.seller_id AS id FROM public.store_configs c WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=c.seller_id)),
+orph_sellers_user AS (SELECT s.id FROM public.sellers s WHERE NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=s.id)),
+orph_audit_actor AS (SELECT a.id FROM public.audit_log a WHERE a.actor_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=a.actor_id)),
+dup_users AS (SELECT min(id::text) AS id FROM auth.users GROUP BY lower(email) HAVING count(*)>1),
+dup_sellers_email AS (SELECT min(id::text) AS id FROM public.sellers GROUP BY lower(email) HAVING count(*)>1),
+dup_slug AS (SELECT min(id::text) AS id FROM public.sellers WHERE store_slug IS NOT NULL GROUP BY store_slug HAVING count(*)>1),
+dup_public_id AS (SELECT min(id::text) AS id FROM public.orders GROUP BY public_id HAVING count(*)>1),
+dup_product_name AS (SELECT min(id::text) AS id FROM public.products GROUP BY seller_id,lower(name) HAVING count(*)>1),
+dup_claim AS (SELECT min(id::text) AS id FROM public.help_tickets GROUP BY claim_secret HAVING count(*)>1),
+total_mismatch AS (
+ SELECT o.id FROM public.orders o
+ WHERE coalesce(o.total,0) IS DISTINCT FROM
+   greatest(coalesce((SELECT sum(i.price*i.quantity) FROM public.order_items i WHERE i.order_id=o.id),0)
+   +coalesce(o.shipping_fee,0)-coalesce(o.discount,0),0)
 ),
-paid_payment_amount_mismatches AS (
-  SELECT p.id
-  FROM public.order_payments AS p
-  JOIN public.orders AS o ON o.id = p.order_id
-  WHERE p.outcome = 'paid'
-    AND p.amount_cents IS DISTINCT FROM round(o.total * 100)::bigint
+paid_no_payment AS (
+ SELECT o.id FROM public.orders o WHERE o.payment_status='paid'
+ AND NOT EXISTS(SELECT 1 FROM public.order_payments p WHERE p.order_id=o.id AND p.outcome='paid')
 ),
-orphan_order_items AS (
-  SELECT i.id
-  FROM public.order_items AS i
-  LEFT JOIN public.orders AS o ON o.id = i.order_id
-  WHERE o.id IS NULL
+unpaid_with_payment AS (
+ SELECT o.id FROM public.orders o WHERE o.payment_status='unpaid'
+ AND EXISTS(SELECT 1 FROM public.order_payments p WHERE p.order_id=o.id AND p.outcome='paid')
 ),
-orphan_order_payments AS (
-  SELECT p.id
-  FROM public.order_payments AS p
-  LEFT JOIN public.orders AS o ON o.id = p.order_id
-  WHERE o.id IS NULL
+negatives AS (SELECT id FROM public.orders WHERE coalesce(total,0)<0 OR coalesce(shipping_fee,0)<0 OR coalesce(discount,0)<0),
+payment_problems_now AS (
+ SELECT p.id FROM public.order_payments p
+ WHERE p.outcome IN ('amount_mismatch','order_mismatch','duplicate_paid','order_closed')
+ AND p.review_state IS NULL AND p.created_at>now()-interval '24 hours'
 ),
-orders_without_seller AS (
-  SELECT o.id
-  FROM public.orders AS o
-  LEFT JOIN public.sellers AS s ON s.id = o.seller_id
-  WHERE s.id IS NULL
-),
-sellers_without_store_config AS (
-  SELECT s.id
-  FROM public.sellers AS s
-  LEFT JOIN public.store_configs AS c ON c.seller_id = s.id
-  WHERE c.seller_id IS NULL
-),
-sellers_without_public_store_slug AS (
-  SELECT s.id
-  FROM public.sellers AS s
-  WHERE nullif(btrim(s.store_slug), '') IS NULL
-),
-required_nulls AS (
-  SELECT 'sellers.email'::text AS field_name, s.id
-  FROM public.sellers AS s WHERE s.email IS NULL
-  UNION ALL
-  SELECT 'sellers.store_name', s.id
-  FROM public.sellers AS s WHERE s.store_name IS NULL
-  UNION ALL
-  SELECT 'orders.seller_id', o.id
-  FROM public.orders AS o WHERE o.seller_id IS NULL
-  UNION ALL
-  SELECT 'orders.total', o.id
-  FROM public.orders AS o WHERE o.total IS NULL
-  UNION ALL
-  SELECT 'order_items.order_id', i.id
-  FROM public.order_items AS i WHERE i.order_id IS NULL
-  UNION ALL
-  SELECT 'order_items.quantity', i.id
-  FROM public.order_items AS i WHERE i.quantity IS NULL
-  UNION ALL
-  SELECT 'order_items.price', i.id
-  FROM public.order_items AS i WHERE i.price IS NULL
-  UNION ALL
-  SELECT 'order_payments.order_id', p.id
-  FROM public.order_payments AS p WHERE p.order_id IS NULL
-  UNION ALL
-  SELECT 'order_payments.seller_id', p.id
-  FROM public.order_payments AS p WHERE p.seller_id IS NULL
-  UNION ALL
-  SELECT 'order_payments.amount_cents', p.id
-  FROM public.order_payments AS p WHERE p.amount_cents IS NULL
-  UNION ALL
-  SELECT 'order_payments.outcome', p.id
-  FROM public.order_payments AS p WHERE p.outcome IS NULL
-  UNION ALL
-  SELECT 'orders.customer_name', o.id
-  FROM public.orders AS o WHERE o.customer_name IS NULL
-  UNION ALL
-  SELECT 'orders.customer_phone', o.id
-  FROM public.orders AS o WHERE o.customer_phone IS NULL
-  UNION ALL
-  SELECT 'orders.channel', o.id
-  FROM public.orders AS o WHERE o.channel IS NULL
-  UNION ALL
-  SELECT 'orders.status', o.id
-  FROM public.orders AS o WHERE o.status IS NULL
-  UNION ALL
-  SELECT 'orders.payment_status', o.id
-  FROM public.orders AS o WHERE o.payment_status IS NULL
-  UNION ALL
-  SELECT 'orders.payment_method', o.id
-  FROM public.orders AS o WHERE o.payment_method IS NULL
-  UNION ALL
-  SELECT 'orders.delivery_status', o.id
-  FROM public.orders AS o WHERE o.delivery_status IS NULL
-  UNION ALL
-  SELECT 'order_items.name', i.id
-  FROM public.order_items AS i WHERE i.name IS NULL
-  UNION ALL
-  SELECT 'order_payments.gateway', p.id
-  FROM public.order_payments AS p WHERE p.gateway IS NULL
-  UNION ALL
-  SELECT 'order_payments.provider_txn', p.id
-  FROM public.order_payments AS p WHERE p.provider_txn IS NULL
-),
-required_null_summary AS (
-  SELECT field_name, count(*)::bigint AS finding_count,
-         (SELECT string_agg(x.id::text, ', ' ORDER BY x.id)
-          FROM (SELECT rn.id FROM required_nulls AS rn
-                WHERE rn.field_name = required_nulls.field_name
-                ORDER BY rn.id LIMIT 5) AS x) AS sample_ids
-  FROM required_nulls
-  GROUP BY field_name
-),
+pending_sellers_7d AS (SELECT id FROM public.sellers WHERE status='pending' AND created_at<now()-interval '7 days'),
+old_new_orders AS (SELECT id FROM public.orders WHERE status='new' AND payment_status='unpaid' AND created_at<now()-interval '30 days'),
+expired_signup_codes AS (SELECT user_id AS id FROM public.signup_codes WHERE expires_at<now()),
+expired_reset_codes AS (SELECT user_id AS id FROM public.password_reset_codes WHERE expires_at<now()),
+old_rate_limits AS (SELECT id FROM public.rate_limits WHERE window_started_at<now()-interval '2 days'),
+old_admin_codes AS (SELECT user_id::text || ':' || session_id::text AS id FROM public.admin_email_codes WHERE expires_at<now()-interval '1 day' AND verified_at IS NULL),
+stale_tickets AS (SELECT id FROM public.help_tickets WHERE status='waiting_support' AND coalesce(last_message_at,created_at)<now()-interval '7 days'),
+old_platform_events AS (SELECT id FROM public.platform_events WHERE created_at<now()-interval '90 days'),
+stale_sellers AS (SELECT id FROM public.sellers WHERE status='pending' AND created_at<now()-interval '7 days'),
 fk_metadata AS (
-  SELECT c.oid, format('%I.%I:%I', ns.nspname, tbl.relname, c.conname) AS label
-  FROM pg_constraint AS c
-  JOIN pg_class AS tbl ON tbl.oid = c.conrelid
-  JOIN pg_namespace AS ns ON ns.oid = tbl.relnamespace
-  WHERE c.contype = 'f'
-    AND ns.nspname IN ('public', 'auth')
-    AND (
-      NOT c.convalidated
-      OR EXISTS (
-        SELECT 1
-        FROM pg_trigger AS t
-        WHERE t.tgconstraint = c.oid
-          AND t.tgisinternal
-          AND t.tgenabled = 'D'
-      )
-    )
+ SELECT format('%I.%I:%I',ns.nspname,t.relname,c.conname) AS label
+ FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
+ JOIN pg_namespace ns ON ns.oid=t.relnamespace
+ WHERE c.contype='f' AND ns.nspname IN ('public','auth')
+ AND (NOT c.convalidated OR EXISTS(SELECT 1 FROM pg_trigger tr WHERE tr.tgconstraint=c.oid AND tr.tgisinternal AND tr.tgenabled='D'))
 ),
-demo_test_sellers AS (
-  SELECT s.id
-  FROM public.sellers AS s
-  WHERE lower(coalesce(s.store_name, '') || ' ' ||
-              coalesce(s.store_slug, '') || ' ' ||
-              coalesce(s.email, '')) ~
-        '(paytest|demo|test|sample|fixture|seed|@example[.]com$|@test[.])'
-),
-demo_test_orders AS (
-  SELECT o.id
-  FROM public.orders AS o
-  WHERE lower(coalesce(o.notes, '')) ~
-        '(paytest|demo|test fixture|seeded fixture|sample order)'
-     OR lower(coalesce(o.customer_name, '')) ~ '^(demo|test|sample)([ -]|$)'
-),
-demo_test_payments AS (
-  SELECT p.id
-  FROM public.order_payments AS p
-  WHERE lower(coalesce(p.provider_txn, '')) ~ '(paytest|demo|test|fixture|seed)'
+finding_rows AS (
+ SELECT 'orphan: orders->sellers'::text AS check_name,id::text AS sample_id FROM orph_orders_seller
+ UNION ALL SELECT 'orphan: order_items->orders',id::text FROM orph_items
+ UNION ALL SELECT 'orphan: order_payments->orders',id::text FROM orph_pay_order
+ UNION ALL SELECT 'orphan: order_payments->sellers',id::text FROM orph_pay_seller
+ UNION ALL SELECT 'orphan: products->sellers',id::text FROM orph_products
+ UNION ALL SELECT 'orphan: leads->sellers',id::text FROM orph_leads
+ UNION ALL SELECT 'orphan: help_messages->tickets',id::text FROM orph_msgs
+ UNION ALL SELECT 'orphan: help_tickets->sellers',id::text FROM orph_ticket_seller
+ UNION ALL SELECT 'orphan: platform_events->orders',id::text FROM orph_pe_order
+ UNION ALL SELECT 'orphan: platform_events->sellers',id::text FROM orph_pe_seller
+ UNION ALL SELECT 'orphan: push_subscriptions->users',id::text FROM orph_push
+ UNION ALL SELECT 'orphan: seller_sources->sellers',id::text FROM orph_sources
+ UNION ALL SELECT 'orphan: store_configs->sellers',id::text FROM orph_configs
+ UNION ALL SELECT 'orphan: sellers->auth.users',id::text FROM orph_sellers_user
+ UNION ALL SELECT 'orphan: audit_log.actor->auth.users',id::text FROM orph_audit_actor
+ UNION ALL SELECT 'duplicate: auth.users email',id FROM dup_users
+ UNION ALL SELECT 'duplicate: sellers email',id FROM dup_sellers_email
+ UNION ALL SELECT 'duplicate: sellers store_slug',id FROM dup_slug
+ UNION ALL SELECT 'duplicate: orders public_id',id FROM dup_public_id
+ UNION ALL SELECT 'duplicate: products name per seller',id FROM dup_product_name
+ UNION ALL SELECT 'duplicate: help_tickets claim_secret',id FROM dup_claim
+ UNION ALL SELECT 'money: order total differs from items+shipping-discount',id::text FROM total_mismatch
+ UNION ALL SELECT 'money: paid order without paid payment',id::text FROM paid_no_payment
+ UNION ALL SELECT 'money: unpaid order with paid payment',id::text FROM unpaid_with_payment
+ UNION ALL SELECT 'money: negative order total/shipping/discount',id::text FROM negatives
+ UNION ALL SELECT 'money: unresolved payment exception in last 24h',id::text FROM payment_problems_now
+ UNION ALL SELECT 'stale: pending sellers > 7 days',id::text FROM pending_sellers_7d
+ UNION ALL SELECT 'stale: unpaid new orders > 30 days',id::text FROM old_new_orders
+ UNION ALL SELECT 'stale: expired signup_codes',id::text FROM expired_signup_codes
+ UNION ALL SELECT 'stale: expired password_reset_codes',id::text FROM expired_reset_codes
+ UNION ALL SELECT 'stale: rate_limits > 2 days',id::text FROM old_rate_limits
+ UNION ALL SELECT 'stale: unverified admin_email_codes expired > 1 day',id FROM old_admin_codes
+ UNION ALL SELECT 'stale: waiting_support tickets > 7 days',id::text FROM stale_tickets
+ UNION ALL SELECT 'stale: platform_events > 90 days',id::text FROM old_platform_events
+ UNION ALL SELECT 'test-data: sellers matching multilingual/test markers or dominant order volume',id::text FROM test_sellers
+ UNION ALL SELECT 'test-data: orders owned by candidate test sellers',id::text FROM test_seller_orders
+ UNION ALL SELECT 'foreign-key metadata: unvalidated or disabled',label FROM fk_metadata
 ),
 findings AS (
-  SELECT 'duplicate_seller_emails'::text AS check_name, count(*)::bigint AS finding_count,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM duplicate_seller_emails ORDER BY id LIMIT 5) q) AS sample_ids
-  FROM duplicate_seller_emails
-  UNION ALL
-  SELECT 'duplicate_auth_emails', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM duplicate_auth_emails ORDER BY id LIMIT 5) q)
-  FROM duplicate_auth_emails
-  UNION ALL
-  SELECT 'order_total_mismatches', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM order_total_mismatches ORDER BY id LIMIT 5) q)
-  FROM order_total_mismatches
-  UNION ALL
-  SELECT 'payment_amount_differences_all_outcomes', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM payment_amount_differences_all_outcomes ORDER BY id LIMIT 5) q)
-  FROM payment_amount_differences_all_outcomes
-  UNION ALL
-  SELECT 'paid_payment_amount_mismatches', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM paid_payment_amount_mismatches ORDER BY id LIMIT 5) q)
-  FROM paid_payment_amount_mismatches
-  UNION ALL
-  SELECT 'orphan_order_items', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM orphan_order_items ORDER BY id LIMIT 5) q)
-  FROM orphan_order_items
-  UNION ALL
-  SELECT 'orphan_order_payments', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM orphan_order_payments ORDER BY id LIMIT 5) q)
-  FROM orphan_order_payments
-  UNION ALL
-  SELECT 'orders_without_seller', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM orders_without_seller ORDER BY id LIMIT 5) q)
-  FROM orders_without_seller
-  UNION ALL
-  SELECT 'sellers_without_store_config', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM sellers_without_store_config ORDER BY id LIMIT 5) q)
-  FROM sellers_without_store_config
-  UNION ALL
-  SELECT 'sellers_without_public_store_slug', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM sellers_without_public_store_slug ORDER BY id LIMIT 5) q)
-  FROM sellers_without_public_store_slug
-  UNION ALL
-  SELECT 'unvalidated_or_disabled_foreign_keys', count(*)::bigint,
-         (SELECT string_agg(label, ', ' ORDER BY label)
-          FROM (SELECT label FROM fk_metadata ORDER BY label LIMIT 5) q)
-  FROM fk_metadata
-  UNION ALL
-  SELECT 'demo_or_test_sellers', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM demo_test_sellers ORDER BY id LIMIT 5) q)
-  FROM demo_test_sellers
-  UNION ALL
-  SELECT 'demo_or_test_orders', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM demo_test_orders ORDER BY id LIMIT 5) q)
-  FROM demo_test_orders
-  UNION ALL
-  SELECT 'demo_or_test_payments', count(*)::bigint,
-         (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM demo_test_payments ORDER BY id LIMIT 5) q)
-  FROM demo_test_payments
-  UNION ALL
-  SELECT 'required_null:' || field_name, finding_count, sample_ids
-  FROM required_null_summary
+ SELECT check_name,count(*)::bigint AS finding_count,
+        string_agg(sample_id, ', ' ORDER BY sample_id) FILTER (WHERE sample_rank<=5) AS samples
+ FROM (
+   SELECT check_name,sample_id,row_number() OVER(PARTITION BY check_name ORDER BY sample_id) AS sample_rank
+   FROM finding_rows
+ ) q GROUP BY check_name
+),
+table_totals AS (
+ SELECT 'table total: orders'::text AS check_name,count(*)::bigint AS finding_count FROM public.orders
+ UNION ALL SELECT 'table total: sellers',count(*) FROM public.sellers
+ UNION ALL SELECT 'table total: products',count(*) FROM public.products
+ UNION ALL SELECT 'table total: order_items',count(*) FROM public.order_items
+ UNION ALL SELECT 'table total: order_payments',count(*) FROM public.order_payments
+ UNION ALL SELECT 'table total: leads',count(*) FROM public.leads
+ UNION ALL SELECT 'table total: customers',count(*) FROM public.customers
 )
-SELECT check_name, finding_count, coalesce(sample_ids, '') AS sample_row_ids
+SELECT check_name,finding_count,
+ CASE WHEN finding_count=0 THEN '0 of 0'
+      ELSE least(finding_count,5)::text || ' of ' || finding_count::text || ': ' || coalesce(samples,'') END AS samples
 FROM findings
+UNION ALL
+SELECT check_name,finding_count,'total rows' FROM table_totals
 ORDER BY check_name;
