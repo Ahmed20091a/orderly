@@ -80,6 +80,15 @@ jobs:
             exit 1
           fi
 
+          # The audit_log sanitizer normalizes actor_email on INSERT.
+          NON_NULL_ACTOR_EMAIL=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest \
+            -c "SELECT count(*) FROM public.audit_log WHERE actor_email IS NOT NULL")
+          if [ "$NON_NULL_ACTOR_EMAIL" != "0" ]; then
+            echo "AUDIT LOG SANITIZE FAIL: found $NON_NULL_ACTOR_EMAIL non-null actor_email values after restore"
+            exit 1
+          fi
+          echo "AUDIT LOG SANITIZE OK: actor_email is null on every restored audit_log row"
+
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
           diff -u prod-checks.txt restored-checks.txt
           echo "RESTORE CHECK OK: restored schema metadata matches encrypted baseline"
@@ -88,7 +97,7 @@ jobs:
           python3 scripts/compare-backup-core-checks.py prod-core.txt restored-core.txt
           echo "CORE CHECK OK: every restored table count and SHA-256 matches encrypted baseline"
 
-          # The negative control may touch schema_migrations only on the isolated copy.
+          # Negative controls touch only the isolated copy: one schema_migrations row and one audit_log row.
           HAS_SCHEMA_MIGRATIONS=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest \
             -c "SELECT to_regclass('public.schema_migrations') IS NOT NULL")
           if [ "$HAS_SCHEMA_MIGRATIONS" != "t" ]; then
@@ -105,10 +114,20 @@ jobs:
             exit 1
           fi
 
+          AUDIT_CHANGED=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest -c \
+            "UPDATE public.audit_log
+             SET action = action || '__restore_negative_control__'
+             WHERE id = (SELECT min(id) FROM public.audit_log)
+             RETURNING id")
+          if [ "$(printf '%s\n' "$AUDIT_CHANGED" | sed '/^$/d' | wc -l)" -ne 1 ]; then
+            echo "NEGATIVE CONTROL FAIL: expected exactly one audit_log row to change"
+            exit 1
+          fi
+
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-core-checks.sql > negative-control-core.txt
           if python3 scripts/compare-backup-core-checks.py prod-core.txt negative-control-core.txt; then
             echo "NEGATIVE CONTROL FAIL: altered restored row was not detected"
             exit 1
           else
-            echo "NEGATIVE CONTROL PASS: altered restored row was detected"
+            echo "NEGATIVE CONTROL PASS: schema_migrations and audit_log tampering were detected"
           fi
