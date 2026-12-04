@@ -143,6 +143,8 @@ jobs:
         run: npm run test:round12
       - name: سلسلة اختبارات قاعدة البيانات كاملة (28 مجموعة كما في test:db)
         run: npm run test:db
+      - name: تدقيق البيانات read-only على PostgreSQL مزروع
+        run: npm run test:data-audit
       - name: تكرار سباق أول أدمن (5 جولات)
         run: |
           for i in 1 2 3 4 5; do
