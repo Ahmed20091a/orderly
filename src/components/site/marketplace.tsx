@@ -23,6 +23,9 @@ export function Marketplace({
 }) {
   const [stores, setStores] = useState<OpenStore[] | null>(initialStores);
   const [products, setProducts] = useState<OpenProduct[] | null>(initialProducts);
+  /** The server props are read once: a re-render with new array identities must not re-run the opening fetch. */
+  const initialStoresRef = useRef(initialStores);
+  const initialProductsRef = useRef(initialProducts);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -31,7 +34,7 @@ export function Marketplace({
 
   useEffect(() => {
     let active = true;
-    if (initialStores === null) {
+    if (initialStoresRef.current === null) {
       withTimeout(listOpenStoresAction())
         .then((r) => {
           if (!active) return;
@@ -48,7 +51,7 @@ export function Marketplace({
         });
     }
     let initialIsCurrent = () => true;
-    if (initialProducts === null) {
+    if (initialProductsRef.current === null) {
       initialIsCurrent = productsGate.current.begin();
       withTimeout(listOpenProductsAction())
         .then((r) => {
@@ -70,7 +73,7 @@ export function Marketplace({
       productsGate.current.cancel();
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [initialStores, initialProducts]);
+  }, []);
 
   function onSearch(value: string) {
     setQuery(value);

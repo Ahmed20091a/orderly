@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 01:26 EET (db 4 اتقفل؛ db 6 partial: التصميم جاهز بس GitHub Actions واقف بسبب الفاتورة؛ speed 4 partial)",
+ "updated": "2026-12-05 01:45 EET (db 4 اتقفل؛ db 6 partial؛ speed 4 partial + إصلاح جولة المراجعة)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324)",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -380,7 +380,7 @@
     [
      "partial",
      "ISR لصفحة المتجر",
-     "71d70d1: /stores بقى server-rendered — أول شاشة المتاجر والمنتجات بتتحضّر على السيرفر (unstable_cache، 60 ثانية) وبتوصل جوّه الـ HTML: 24577 بايت مقابل 23292 قبل، placeholders الهيكل العظمي 0 مقابل 1، TTFB دافي 0.24s. | ISR كامل لسه متعطّل: RootLayout بيقرأ cookies (الثيم/تقليل الحركة/تلميح الدور/الجلسة) فكل الصفحات dynamic — تحويل الصفحات العامة لـ static محتاج نقل قراءة الثيم للعميل، وده بند منفصل"
+     "71d70d1: /stores بقى server-rendered — أول شاشة المتاجر والمنتجات بتتحضّر على السيرفر (unstable_cache، 60 ثانية) وبتوصل جوّه الـ HTML: 24577 بايت مقابل 23292 قبل، placeholders الهيكل العظمي 0 مقابل 1، TTFB دافي 0.24s. | ISR كامل لسه متعطّل: RootLayout بيقرأ cookies (الثيم/تقليل الحركة/تلميح الدور/الجلسة) فكل الصفحات dynamic — تحويل الصفحات العامة لـ static محتاج نقل قراءة الثيم للعميل، وده بند منفصل | جولة مراجعة (Gemini+Muse): الفشل بقى بيرجع null مش [] فمش بيتخزن كـ\"مفيش متاجر\"، وفيه timeout وlogServerError وtags:[\"marketplace\"]، والصفحة بقت Suspense child فالهيدر مش بيستنى الداتا، وexport revalidate اتشال لأنه ميت على راوت dynamic | الدليل الحالي على الحالة الفاضية بس: مفيش ولا متجر store_open في الإنتاج (10 sellers، 0 store_open، 2 منتجات) — محتاج فتح متجر واحد علشان دليل المحتوى"
     ],
     [
      "open",
