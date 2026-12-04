@@ -9,10 +9,31 @@ const ENTRY_POINTS = {
   "demo-store": "src/lib/demo/store.ts",
 };
 
+// Ownership is path-based, never inherited from whichever entry point reached a file.
+// api/demo.ts is part of the demo-store implementation: it is the demo adapter
+// that consumes demoStore, not part of HelpWidget merely because HelpWidget imports
+// the shared API provider barrel.
+const MODULE_PREFIXES = {
+  "help-widget": [
+    "src/components/site/help-widget.tsx",
+    "src/components/site/help-widget/",
+  ],
+  "demo-store": [
+    "src/lib/api/demo.ts",
+    "src/lib/demo/store.ts",
+    "src/lib/demo/store/",
+  ],
+};
+
 function areaFor(file, root) {
   const relative = path.relative(root, file).split(path.sep).join("/");
-  if (relative === ENTRY_POINTS["help-widget"] || relative.startsWith("src/components/site/help-widget/")) return "help-widget";
-  if (relative === ENTRY_POINTS["demo-store"] || relative.startsWith("src/lib/demo/store/")) return "demo-store";
+  for (const [owner, prefixes] of Object.entries(MODULE_PREFIXES)) {
+    if (prefixes.some((prefix) => (
+      prefix.endsWith("/")
+        ? relative.startsWith(prefix)
+        : relative === prefix
+    ))) return owner;
+  }
   return null;
 }
 
@@ -40,43 +61,57 @@ export function checkBoundaries(projectRoot = process.cwd()) {
   if (config.error) throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, "\n"));
   const options = ts.parseJsonConfigFileContent(config.config, ts.sys, root).options;
   const issues = [];
-  const counts = {};
+  const visited = new Set();
+  const ownedFiles = Object.fromEntries(Object.keys(MODULE_PREFIXES).map((owner) => [owner, new Set()]));
+  const queue = Object.values(ENTRY_POINTS).map((entry) => path.resolve(root, entry));
 
-  for (const owner of Object.keys(ENTRY_POINTS)) {
-    const entry = path.resolve(root, ENTRY_POINTS[owner]);
-    if (!fs.existsSync(entry)) throw new Error("Missing " + owner + " entry point: " + entry);
-    const queue = [entry];
-    const visited = new Set();
-    while (queue.length) {
-      const file = path.resolve(queue.shift());
-      if (visited.has(file)) continue;
-      visited.add(file);
-      const relative = path.relative(root, file);
-      if (relative.startsWith("..") || relative.split(path.sep).includes("node_modules")) continue;
-      const source = ts.sys.readFile(file);
-      if (source === undefined) continue;
-      const scriptKind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-      const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKind);
-      for (const item of moduleSpecifiers(ast)) {
-        const resolved = ts.resolveModuleName(item.specifier, file, options, ts.sys).resolvedModule;
-        if (!resolved) continue;
-        const target = path.resolve(resolved.resolvedFileName);
-        const targetArea = areaFor(target, root);
-        if ((owner === "help-widget" && targetArea === "demo-store") || (owner === "demo-store" && targetArea === "help-widget")) {
-          issues.push({
-            owner,
-            importer: path.relative(root, file).split(path.sep).join("/"),
-            target: path.relative(root, target).split(path.sep).join("/"),
-            kind: item.kind,
-          });
-        }
-        const targetRelative = path.relative(root, target);
-        if (!targetRelative.startsWith("..") && !targetRelative.split(path.sep).includes("node_modules") && !visited.has(target)) queue.push(target);
+  for (const [owner, entryPath] of Object.entries(ENTRY_POINTS)) {
+    if (!fs.existsSync(path.resolve(root, entryPath))) {
+      throw new Error("Missing " + owner + " entry point: " + path.resolve(root, entryPath));
+    }
+  }
+
+  while (queue.length) {
+    const file = path.resolve(queue.shift());
+    if (visited.has(file)) continue;
+    visited.add(file);
+
+    const relative = path.relative(root, file);
+    if (relative.startsWith("..") || relative.split(path.sep).includes("node_modules")) continue;
+    const source = ts.sys.readFile(file);
+    if (source === undefined) continue;
+
+    const importerOwner = areaFor(file, root);
+    if (importerOwner) ownedFiles[importerOwner].add(relative.split(path.sep).join("/"));
+
+    const scriptKind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKind);
+    for (const item of moduleSpecifiers(ast)) {
+      const resolved = ts.resolveModuleName(item.specifier, file, options, ts.sys).resolvedModule;
+      if (!resolved) continue;
+      const target = path.resolve(resolved.resolvedFileName);
+      const targetOwner = areaFor(target, root);
+
+      if (importerOwner && targetOwner && importerOwner !== targetOwner) {
+        issues.push({
+          owner: importerOwner,
+          importer: relative.split(path.sep).join("/"),
+          target: path.relative(root, target).split(path.sep).join("/"),
+          kind: item.kind,
+        });
+      }
+
+      const targetRelative = path.relative(root, target);
+      if (!targetRelative.startsWith("..") && !targetRelative.split(path.sep).includes("node_modules") && !visited.has(target)) {
+        queue.push(target);
       }
     }
-    counts[owner] = visited.size;
   }
-  return { issues, counts };
+
+  return {
+    issues,
+    counts: Object.fromEntries(Object.entries(ownedFiles).map(([owner, files]) => [owner, files.size])),
+  };
 }
 
 function main() {
