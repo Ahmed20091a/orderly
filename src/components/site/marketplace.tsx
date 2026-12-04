@@ -5,17 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Search, ShoppingBag, Store } from "lucide-react";
 import { listOpenProductsAction, listOpenStoresAction, type OpenProduct, type OpenStore } from "@/app/actions/store";
 import { formatMoney } from "@/lib/utils";
-
-/** Server actions do not carry a total-time bound; a stalled call must not leave the page on skeletons. */
-const ACTION_TIMEOUT_MS = 15_000;
-function withTimeout<T>(promise: Promise<T>): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) => {
-      setTimeout(() => reject(new Error("marketplace_request_timeout")), ACTION_TIMEOUT_MS);
-    }),
-  ]);
-}
+import { createLatestWins } from "@/lib/latest-wins";
+import { withTimeout } from "@/lib/with-timeout";
 
 /** Open stores and their products. `compact` is the homepage strip; the full view adds search. */
 export function Marketplace({ compact = false }: { compact?: boolean }) {
@@ -24,6 +15,8 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Products requests (initial load and searches): only the newest may write state; unmount cancels all. */
+  const productsGate = useRef(createLatestWins());
 
   useEffect(() => {
     let active = true;
@@ -41,9 +34,10 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
         setError("تعذر تحميل المتاجر");
         setStores([]);
       });
+    const initialIsCurrent = productsGate.current.begin();
     withTimeout(listOpenProductsAction())
       .then((r) => {
-        if (!active) return;
+        if (!active || !initialIsCurrent()) return;
         if (r.ok) setProducts(r.data);
         else {
           setError(r.error);
@@ -51,21 +45,25 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
         }
       })
       .catch(() => {
-        if (!active) return;
+        if (!active || !initialIsCurrent()) return;
         setError("تعذر تحميل المنتجات");
         setProducts([]);
       });
     return () => {
       active = false;
+      productsGate.current.cancel();
+      if (timer.current) clearTimeout(timer.current);
     };
   }, []);
 
   function onSearch(value: string) {
     setQuery(value);
     if (timer.current) clearTimeout(timer.current);
+    const isCurrent = productsGate.current.begin();
     timer.current = setTimeout(() => {
       withTimeout(listOpenProductsAction(value))
         .then((r) => {
+          if (!isCurrent()) return;
           if (r.ok) setProducts(r.data);
           else {
             setError(r.error);
@@ -73,6 +71,7 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
           }
         })
         .catch(() => {
+          if (!isCurrent()) return;
           setError("تعذر تحميل المنتجات");
           setProducts([]);
         });
