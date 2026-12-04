@@ -41,8 +41,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=orderly-prod-backup&per_page=1" --jq '.artifacts[0].id')
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=orderly-prod-backup&per_page=30" --jq '[.artifacts[]] | sort_by(.created_at) | last | .id')
           echo "artifact id: $ID"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID" --jq '"created_at: \(.created_at) run: \(.workflow_run.id)"'
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > a.zip
           unzip -q a.zip -d art
           ls -l art
@@ -74,4 +75,5 @@ jobs:
           psql $R -At -F'|' -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
           cat restored-checks.txt
           diff art/*.checks.txt restored-checks.txt && echo "DRILL OK: the owner key opened the real backup and the restored copy matches the checks file"
-          psql $R -At -d restoretest -c "select 'auth_users', count(*) from auth.users union all select 'mfa_factors', count(*) from auth.mfa_factors"
+          echo "--- core tables on the restored copy (compare with the same file run on production)"
+          psql $R -At -F'|' -d restoretest -f scripts/backup-core-checks.sql | tee core-restored.txt
