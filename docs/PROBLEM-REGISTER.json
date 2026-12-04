@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 01:22 EET (db 4 اتقفل؛ speed 4 بقى partial بعد سيرفر-رندر المتاجر على الإنتاج 71d70d1؛ db 6 لسه open)",
+ "updated": "2026-12-05 01:25 EET (db 4 اتقفل؛ db 6 بقى partial بعد نسخ كل ساعة + drill أسبوعي؛ speed 4 partial بعد سيرفر-رندر المتاجر)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324)",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -332,9 +332,9 @@
      "0129: ٥ فهارس FK (order_payments/help_tickets seller+user, push_subscriptions admin_user, payment_exception_notifications seller) مطبقة على الإنتاج 16:29 | أُغلق 4-12 بأمر أحمد بعد تحقق لايف على الإنتاج: الفهارس الخمسة موجودة (0129، 21a5cbc)، 0 مفتاح أجنبي غير مغطّى من 33"
     ],
     [
-     "open",
+     "partial",
      "قاعدة بيانات واحدة (نقطة فشل واحدة)",
-     "مقبول حاليًا"
+     "نسخ مشفّر كل ساعة: db-backup بقى cron 0 * * * * جنب اليومي 17 2 * * *، واحتفاظ 7 أيام للساعي و30 لليومي واليدوي، وrestore-drill بقى أسبوعي (30 4 * * 0) وبيفتح أحدث نسخة بمفتاح المالك فبيختبر نسخة عمرها ≤ ساعة، والاتنين بيفتحوا issue لو فشلوا | RPO من 24 ساعة لأقل من ساعة، كله مجاني: ≈900 من 2000 دقيقة Actions شهريًا و≈120MB من 500MB | لسه مش fixed: قاعدة واحدة، مفيش replica ولا failover (مجانًا مش موجود)، RTO زي ما هو، والـ storage مش مغطّى — التفاصيل في DR-READINESS قسم g"
     ],
     [
      "fixed",

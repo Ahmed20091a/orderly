@@ -111,3 +111,34 @@ printed `CORE CHECK OK`; `restore-drill` run 47376427179 printed `CORE CHECK OK`
   successful isolated managed restore and application checks.
 - **Auth dashboard settings, external secrets, off-site artifact retention, and a timed restore
   into a real Supabase project:** NOT COVERED by this local PostgreSQL restore drill.
+
+## g. Hourly cadence on the free plan (2026-12-05)
+
+The owner reports that the project's free Supabase plan has no managed backups and no PITR. That is a
+plan-level fact and is still not readable from the database, so treat it as owner-stated until the
+dashboard or the Management API confirms it. The answer built for it is frequency and proof, not
+redundancy:
+
+- `db-backup` now runs hourly (`cron: "0 * * * *"`) as well as daily (`cron: "17 2 * * *"`). Both runs
+  do exactly what the daily run already did: one exported repeatable-read snapshot, `pg_dump`,
+  SHA-256 checks, age encryption to the owner recipient, upload.
+- Retention is per run: hourly artifacts are kept 7 days, the daily run and any manual run are kept
+  30 days. Same artifact name, so `restore-drill` always picks the newest one.
+- `restore-drill` now also runs weekly (`cron: "30 4 * * 0"`) and keeps its manual trigger. It opens
+  the newest artifact with the owner's key, so the copy it proves is at most an hour old.
+- Both workflows open an issue when they fail, so a missed backup or a failed drill is visible
+  without anyone watching the Actions tab.
+
+Cost, measured from the runs already on record (dump 38 s, encrypt under 1 s, upload 2 s, whole job
+74 s): 24 hourly runs a day is about 30 minutes of runner time a day, roughly 900 minutes a month of
+the 2000 free private-repo minutes. Artifact storage is about 168 hourly copies at 0.6 MB (~100 MB)
+plus 30 daily copies (~18 MB) against the 500 MB free allowance.
+
+What this buys: the recovery point drops from up to 24 hours to under an hour, and the weekly drill
+tests a copy that is under an hour old instead of a day old.
+
+What it does not buy, and must not be read as: the project is still one database instance with no
+replica and no failover, so a regional or instance failure is still an outage until a restore
+finishes. RTO is unchanged (about 74 s of machine work plus the human steps in section d). Storage
+objects, auth dashboard settings, external secrets and off-site retention are all still open, exactly
+as listed in sections b, c and d.

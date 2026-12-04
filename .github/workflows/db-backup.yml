@@ -1,10 +1,13 @@
 name: db-backup
-# Daily encrypted pg_dump and isolated restore verification.
+# Hourly and daily encrypted pg_dump. The free Supabase plan has no PITR and no managed backups,
+# so this workflow is the whole recovery position: hourly keeps the recovery point under an hour,
+# the daily run keeps a 30-day copy, and restore-drill proves the newest one opens.
 # BACKUP_DB_URL must use a direct/session-mode PostgreSQL connection on port 5432.
 # The production connection is read-only. No connection string or secret is printed.
 on:
   schedule:
     - cron: "17 2 * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -208,12 +211,14 @@ jobs:
           shred -u prod.dump prod-checks.txt prod-core.txt "orderly-prod-$D.bundle.tar.gz" || rm -f prod.dump prod-checks.txt prod-core.txt "orderly-prod-$D.bundle.tar.gz"
           mkdir out
           mv orderly-prod-*.bundle.tar.gz.age orderly-prod-*.bundle.tar.gz.age.sha256 out/
-      - name: Keep encrypted copy 30 days
+      - name: Keep the encrypted copy (hourly 7 days, daily 30 days)
         uses: actions/upload-artifact@v4
         with:
           name: orderly-prod-backup
           path: out/*
-          retention-days: 30
+          # 168 hourly copies at ~0.6 MB is ~100 MB of the 500 MB free artifact storage;
+          # the daily and any manual run keep 30 days.
+          retention-days: ${{ github.event.schedule == '0 * * * *' && 7 || 30 }}
           if-no-files-found: error
   alert:
     needs: backup
@@ -224,4 +229,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "DB backup FAILED $(date -u +%F)" --body "The db-backup workflow failed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID . No backup was kept for this week. Check the run log."
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "DB backup FAILED $(date -u +%F %H:%M)" --body "The db-backup workflow failed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID . No backup was kept for this run. Check the run log."
