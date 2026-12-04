@@ -9,6 +9,11 @@
  */
 export type AdminMfaPolicy = { enforced: boolean; enrolled: boolean } | null;
 
+/** Which form the admin may be shown. "unknown" means the policy did not arrive, and the
+ *  page must show its error state instead of guessing — guessing used to open the emailed
+ *  form for an admin who could not use it. */
+export type AdminMfaForm = "app" | "email" | "unknown";
+
 /** True only when the emailed code can actually unlock the admin panel. */
 export function adminEmailCodeAllowed(policy: AdminMfaPolicy): boolean {
   if (!policy) return false;
@@ -17,13 +22,11 @@ export function adminEmailCodeAllowed(policy: AdminMfaPolicy): boolean {
 
 /**
  * The form the admin lands on. A verified authenticator, or a policy that closes the emailed
- * path, both open on the app-code field; anything else opens on the emailed code.
+ * path, both open on the app-code field. Anything the page cannot decide opens on nothing at
+ * all: a null policy with no factor returns "unknown", never "email".
  */
-export function adminMfaMethodFor(input: { hasFactor: boolean; policy: AdminMfaPolicy }): "app" | "email" {
+export function adminMfaMethodFor(input: { hasFactor: boolean; policy: AdminMfaPolicy }): AdminMfaForm {
   if (input.hasFactor) return "app";
-  // No verified factor yet means the policy cannot be enforced+enrolled for this admin, so
-  // an unresolved policy still opens on the emailed code. Once a factor exists the app field
-  // wins, which is also what keeps the unusable option off the screen.
-  if (input.policy && !adminEmailCodeAllowed(input.policy)) return "app";
-  return "email";
+  if (!input.policy) return "unknown";
+  return adminEmailCodeAllowed(input.policy) ? "email" : "app";
 }

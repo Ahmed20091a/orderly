@@ -64,7 +64,9 @@ describe("the emailed admin code is closed when TOTP is enforced and enrolled", 
     expect(adminMfaMethodFor({ hasFactor: true, policy: locked })).toBe("app");
     expect(adminMfaMethodFor({ hasFactor: true, policy: { enforced: false, enrolled: true } })).toBe("app");
     expect(adminMfaMethodFor({ hasFactor: false, policy: { enforced: false, enrolled: true } })).toBe("email");
-    expect(adminMfaMethodFor({ hasFactor: false, policy: null })).toBe("email");
+    // An unknown policy never opens the emailed form: with a factor the app field is safe,
+    // without one the page must show its error state instead of guessing.
+    expect(adminMfaMethodFor({ hasFactor: false, policy: null })).toBe("unknown");
     expect(adminMfaMethodFor({ hasFactor: true, policy: null })).toBe("app");
   });
 
@@ -82,10 +84,28 @@ describe("the emailed admin code is closed when TOTP is enforced and enrolled", 
     expect(scan.guardAt).toBeLessThan(scan.callAt);
   });
 
+  it("a failed policy request never falls back to the email form", () => {
+    // The shape the page uses: a rejected request is not "no factor, no policy".
+    const methods = [
+      adminMfaMethodFor({ hasFactor: false, policy: null }),
+      adminMfaMethodFor({ hasFactor: false, policy: null }),
+    ];
+    for (const m of methods) expect(m).not.toBe("email");
+    expect(methods.every((m) => m === "unknown")).toBe(true);
+
+    const page = read(PAGE);
+    // allSettled, so a rejection is seen as a failure rather than as a false answer.
+    expect(page, "a rejected policy call must be detected").toContain("Promise.allSettled");
+    expect(page).toContain('factorResult.status === "rejected" || policyResult.status === "rejected"');
+    // and that failure state renders an error card, not a form
+    expect(page).toContain('if (method === "unknown")');
+    expect(page).toContain("تعذر التحقق من إعدادات الأمان");
+  });
+
   it("the page cannot draw the email form before the policy resolves", () => {
     const page = read(PAGE);
     // method starts unknown, so neither branch can render on the first paint
-    expect(page).toContain('useState<"email" | "app" | null>(null)');
+    expect(page).toContain("useState<AdminMfaForm | null>(null)");
     expect(page, "the blank shell must also cover the unresolved-method state").toMatch(/if \(!ready \|\| method === null\)/);
     // and the emailed form is reachable only through the resolved method
     expect(page).toContain('method === "email"');

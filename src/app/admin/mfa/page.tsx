@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
 import { adminMfaPolicyAction, mfaEnrollAction, mfaHasVerifiedFactorAction, mfaVerifyAction, sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
 import { IS_DEMO } from "@/lib/config";
-import { adminEmailCodeAllowed, adminMfaMethodFor, type AdminMfaPolicy } from "@/lib/admin-mfa";
+import { adminEmailCodeAllowed, adminMfaMethodFor, type AdminMfaForm, type AdminMfaPolicy } from "@/lib/admin-mfa";
 
 type Mode = "enroll" | "verify";
 
@@ -26,7 +26,7 @@ export default function AdminMfaPage() {
   const [ready, setReady] = useState(false);
   // null until the policy resolves: neither form may render before we know whether the
   // emailed code can unlock anything (see src/lib/admin-mfa.ts).
-  const [method, setMethod] = useState<"email" | "app" | null>(null);
+  const [method, setMethod] = useState<AdminMfaForm | null>(null);
   const [policy, setPolicy] = useState<AdminMfaPolicy>(null);
   const [sent, setSent] = useState(false);
   const [info, setInfo] = useState("");
@@ -91,13 +91,17 @@ export default function AdminMfaPage() {
     // the policy says whether the emailed code is allowed at all. Drawing the email form
     // first and switching afterwards is what flashed an unusable option at an admin whose
     // authenticator is enrolled while the policy enforces it.
-    void Promise.all([
-      mfaHasVerifiedFactorAction().catch(() => false),
-      adminMfaPolicyAction().catch(() => null),
-    ]).then(([hasFactor, resolvedPolicy]) => {
+    // allSettled, not all: a failed request must not look like "no factor, no policy". A
+    // rejection keeps the page on its error state and never on the emailed form.
+    void Promise.allSettled([mfaHasVerifiedFactorAction(), adminMfaPolicyAction()]).then(([factorResult, policyResult]) => {
       if (cancelled) return;
-      setPolicy(resolvedPolicy);
-      setMethod(adminMfaMethodFor({ hasFactor, policy: resolvedPolicy }));
+      if (factorResult.status === "rejected" || policyResult.status === "rejected") {
+        setMethod("unknown");
+        setReady(true);
+        return;
+      }
+      setPolicy(policyResult.value);
+      setMethod(adminMfaMethodFor({ hasFactor: factorResult.value, policy: policyResult.value }));
       setReady(true);
     });
     return () => {
@@ -151,6 +155,27 @@ export default function AdminMfaPage() {
   }
 
   if (!ready || method === null) return <div className="min-h-screen bg-ink" />;
+
+  // The policy did not arrive, so neither form may be drawn: an emailed code that cannot be
+  // checked against the policy is exactly what put an unusable option on this screen before.
+  if (method === "unknown") {
+    return (
+      <div className="grid min-h-screen place-items-center bg-ink px-4 py-10">
+        <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center">
+          <h1 className="text-[16px] font-extrabold text-ink">تعذر التحقق من إعدادات الأمان</h1>
+          <p className="mt-2 text-[12.5px] leading-6 text-ink-mute">
+            مقدرناش نقرأ إعدادات التحقق بخطوتين دلوقتي، فمش هنسيبك تدخل بطريقة ممكن تكون مقفولة.
+          </p>
+          <Button className="mt-4 w-full" onClick={() => router.refresh()}>
+            حاول تاني
+          </Button>
+          <Link href="/admin/login" className="mt-3 block text-[11.5px] text-ink-mute hover:text-ink">
+            استخدام حساب تاني
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="grid min-h-screen place-items-center bg-ink px-4 py-10">
