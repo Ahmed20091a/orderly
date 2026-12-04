@@ -1,5 +1,6 @@
 "use client";
 
+import { SPAM_HINT } from "@/lib/spam-hint";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -49,7 +50,7 @@ export default function AdminMfaPage() {
     }
     setSent(true);
     setResendIn(60);
-    setInfo("بعتنا كود لبريدك. ممكن يتأخر دقيقة، راجع الـ Spam كمان.");
+    setInfo(`بعتنا كود لبريدك. ممكن يتأخر دقيقة. ${SPAM_HINT}`);
   }
 
   // Auto-submit once a 6-digit code is complete, so the admin never leaves the keyboard.

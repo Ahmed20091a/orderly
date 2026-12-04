@@ -9,8 +9,15 @@ Written 2026-12-02 (v10.1.42). No domain is owned, so no custom SPF, DKIM or DMA
 
 ## Free measures applied (v10.1.42)
 - Date header now present; Auto-Submitted: auto-generated and X-Auto-Response-Suppress headers added (marks the mail as a system mail, stops auto-replies).
-- Already in place: sender name "Orderly", Reply-To set, multipart/alternative with a real plain-text part, UTF-8 base64, unique Message-ID, code first in the subject, no links or attachments in code mails, short and clear body.
+- Already in place: sender name "Orderly", Reply-To set, multipart/alternative with a real plain-text part, UTF-8 base64, unique Message-ID, code first in the subject, no links, images or URLs in code mails, short and clear body.
 - The pages tell users the mail can take a minute and to check Spam (no claim of inbox delivery).
+
+## Enforced in code (الإيميل 6, round 2, 2026-12-04)
+- Code mails (sign-up, admin, reset) are built with the plain layout: no `<a>`, no `<img>` and no http URL anywhere in the HTML, and the wordmark is styled text. Notice mails keep the logo.
+- A code mail's subject is the code and nothing else: no time stamp is appended. Notice mails keep the ` · HH:MM:SS` stamp. (`outgoingSubject` in `src/lib/mailer.ts`)
+- Message-ID uses the From address's domain instead of a fixed one (`messageIdDomain`, fallback `orderly-eg.vercel.app`).
+- The Spam hint has one wording in `src/lib/spam-hint.ts`, used by the sign-up code step (first send and resend), forgot-password and admin MFA, so the pages cannot drift apart.
+- `src/tests/code-mail.test.ts` fails if a code mail gains a link, an image or an http URL, if a code subject gains a time stamp, if a notice subject loses it, or if a new code mail is added that does not send with kind `code`.
 
 ## Not possible without a domain (needs a decision by the owner, no spend needed to decide)
 1. Own sending domain with SPF, DKIM and DMARC on it. A domain costs money, so it is not done. Free subdomain services exist but are unreliable and often blocked by mail providers.

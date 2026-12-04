@@ -1,5 +1,6 @@
 "use client";
 
+import { SPAM_HINT } from "@/lib/spam-hint";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -50,7 +51,7 @@ export default function ForgotPasswordPage() {
     }
     setSent(true);
     setWait(WAIT_SECONDS);
-    setMessage("لو البريد مسجل عندنا، هيوصلك كود من 6 أرقام. الكود صالح 10 دقايق. لو مش لاقيه راجع الـ Spam.");
+    setMessage(`لو البريد مسجل عندنا، هيوصلك كود من 6 أرقام. الكود صالح 10 دقايق. ${SPAM_HINT}`);
   }
 
   async function save(event: React.FormEvent) {

@@ -12,3 +12,114 @@ describe("verification code mails put the code first", () => {
     });
   }
 });
+
+import { readdirSync, readFileSync } from "node:fs";
+import { buildMessage, messageIdDomain, outgoingSubject } from "@/lib/mailer";
+import { noticeMail } from "@/lib/email-templates";
+import { SPAM_HINT } from "@/lib/spam-hint";
+import { DEFAULT_MAIL_DOMAIN } from "@/lib/mail-defaults";
+
+const SKIP_DIRS = new Set(["node_modules", "dist", "build", "coverage", "__tests__", "tests", "test", "fixtures"]);
+
+/** Every .ts/.tsx/.js/.jsx/.mjs file under root, skipping dependencies, build output and test trees. */
+function collectSourceFiles(root: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (entry.name.startsWith(".") || SKIP_DIRS.has(entry.name)) continue;
+    const full = root === "." ? entry.name : `${root}/${entry.name}`;
+    if (entry.isDirectory()) collectSourceFiles(full, out);
+    else if (/\.(ts|tsx|js|jsx|mjs)$/.test(entry.name)) out.push(full);
+  }
+  return out;
+}
+
+describe("code mails carry no remote image and no link", () => {
+  for (const purpose of ["signup", "admin", "reset"] as const) {
+    it(`${purpose}: no <a>, no <img>, no http(s) URL in html or text`, () => {
+      const m = codeMail("816627", purpose);
+      expect(m.html).not.toMatch(/<a\s|<img\s/i);
+      expect(m.html).not.toMatch(/https?:\/\//i);
+      expect(m.text).not.toMatch(/https?:\/\//i);
+      expect(m.html).toContain(">Orderly</span>");
+    });
+  }
+  it("notice mails keep their logo (unchanged)", () => {
+    expect(noticeMail("x", [["a", "b"]]).html).toContain("email-logo.png");
+  });
+});
+
+describe("Message-ID follows the sender domain", () => {
+  it("uses the From domain", () => {
+    expect(messageIdDomain("Orderly <noreply@12961246.brevosend.com>")).toBe("12961246.brevosend.com");
+    const raw = buildMessage("Orderly <noreply@12961246.brevosend.com>", "a@b.co", "s", "t");
+    expect(raw).toMatch(/Message-ID: <[0-9a-f-]+@12961246\.brevosend\.com>/);
+  });
+  it("falls back for a broken From", () => {
+    expect(messageIdDomain("nonsense")).toBe(DEFAULT_MAIL_DOMAIN);
+  });
+  it("rejects a domain with an empty label (consecutive dots)", () => {
+    expect(messageIdDomain("a@b..com")).toBe(DEFAULT_MAIL_DOMAIN);
+  });
+  it("rejects a label that starts with a hyphen", () => {
+    expect(messageIdDomain("a@-b.com")).toBe(DEFAULT_MAIL_DOMAIN);
+  });
+  it("rejects a label that ends with a hyphen", () => {
+    expect(messageIdDomain("a@b-.com")).toBe(DEFAULT_MAIL_DOMAIN);
+  });
+  it("rejects more than one @", () => {
+    expect(messageIdDomain("a@b@c.com")).toBe(DEFAULT_MAIL_DOMAIN);
+  });
+  it("rejects a missing domain", () => {
+    expect(messageIdDomain("user@")).toBe(DEFAULT_MAIL_DOMAIN);
+    expect(messageIdDomain("user")).toBe(DEFAULT_MAIL_DOMAIN);
+  });
+  it("rejects a domain longer than DNS allows", () => {
+    expect(messageIdDomain(`x@${"a".repeat(250)}.com`)).toBe(DEFAULT_MAIL_DOMAIN);
+  });
+  it("accepts a valid domain with digits and hyphens", () => {
+    expect(messageIdDomain("Orderly <no-reply@mail-2.example.co.uk>")).toBe("mail-2.example.co.uk");
+  });
+});
+
+describe("one spam hint on every code page", () => {
+  it("mentions Spam, Promotions and not-spam", () => {
+    expect(SPAM_HINT).toContain("Spam");
+    expect(SPAM_HINT).toContain("Promotions");
+    expect(SPAM_HINT).toContain("مش سبام");
+  });
+  for (const f of ["src/components/site/code-step.tsx", "src/app/forgot-password/page.tsx", "src/app/admin/mfa/page.tsx"]) {
+    it(`${f} uses it`, () => {
+      expect(readFileSync(f, "utf8")).toContain("SPAM_HINT");
+    });
+  }
+});
+
+describe("code mails keep their subject; other mails keep the time suffix", () => {
+  const at = new Date("2026-12-04T03:00:00Z");
+  it("code: exact subject, no suffix", () => {
+    expect(outgoingSubject("816627 هو كود تفعيل حسابك في Orderly", "code", at)).toBe("816627 هو كود تفعيل حسابك في Orderly");
+  });
+  it("notice: suffix with Cairo time", () => {
+    expect(outgoingSubject("ملخص", "notice", at)).toBe("ملخص · 05:00:00");
+  });
+  it("a subject with a line break is flattened for both", () => {
+    expect(outgoingSubject("a\r\nb", "code", at)).toBe("a b");
+  });
+  it("every file that builds a code mail sends it with kind code", () => {
+    for (const f of ["src/app/actions/auth.ts", "src/lib/reset-code.ts", "src/lib/signup-code.ts"]) {
+      const src = readFileSync(f, "utf8");
+      const lines = src.split("\n");
+      lines.forEach((line, i) => {
+        if (/codeMail\(/.test(line)) {
+          const window = lines.slice(i, i + 4).join("\n");
+          expect(window, `${f}:${i + 1}`).toMatch(/sendMail\([^\n]*"code"\)/);
+        }
+      });
+    }
+  });
+  it("only these three files build code mails, scanning the whole tree", () => {
+    const scanned = collectSourceFiles(".");
+    expect(scanned.length).toBeGreaterThan(50);
+    const hits = scanned.filter((f) => /codeMail\(/.test(readFileSync(f, "utf8")) && !f.endsWith("email-templates.ts"));
+    expect(hits.sort()).toEqual(["src/app/actions/auth.ts", "src/lib/reset-code.ts", "src/lib/signup-code.ts"]);
+  });
+});

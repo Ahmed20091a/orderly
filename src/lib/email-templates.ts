@@ -1,9 +1,22 @@
 /** Mail layout that follows the site: dark panel, green accent, Arabic right to left, wordmark on top. */
+import { DEFAULT_SITE_URL } from "@/lib/mail-defaults";
+
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://orderly-eg.vercel.app").replace(/\/$/, "");
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/$/, "");
 const FONT = "Cairo, Tahoma, 'Segoe UI', Arial, sans-serif";
 
-function layout(title: string, inner: string, foot: string, preheader: string = title) {
+type LayoutOptions = { preheader?: string; plain?: boolean };
+
+/**
+ * `plain` is used for verification-code mails: no remote image and no link, so the mail carries no vercel.app URL
+ * (a heavily abused shared domain that URL filters distrust). The wordmark becomes styled text.
+ */
+function layout(title: string, inner: string, foot: string, options: LayoutOptions = {}) {
+  const preheader = options.preheader ?? title;
+  const plain = options.plain ?? false;
+  const brand = plain
+    ? `<span style="display:block;font-size:26px;line-height:40px;font-weight:800;color:#f3f7f6;">Orderly</span>`
+    : `<a href="${SITE}" style="text-decoration:none;color:#f3f7f6;"><img src="${SITE}/email-logo.png" width="132" height="40" alt="Orderly" style="display:block;border:0;outline:none;height:40px;width:132px;font-size:26px;font-weight:800;color:#f3f7f6;"></a>`;
   return `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${esc(title)}</title></head>
 <body bgcolor="#0a1215" style="margin:0;padding:0;background:#0a1215;">
@@ -11,7 +24,7 @@ function layout(title: string, inner: string, foot: string, preheader: string = 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0a1215" style="background:#0a1215;"><tr><td align="center" bgcolor="#0a1215" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
 <tr><td align="left" dir="ltr" style="padding:0 4px 20px 4px;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;">
-<a href="${SITE}" style="text-decoration:none;color:#f3f7f6;"><img src="${SITE}/email-logo.png" width="132" height="40" alt="Orderly" style="display:block;border:0;outline:none;height:40px;width:132px;font-size:26px;font-weight:800;color:#f3f7f6;"></a>
+${brand}
 </td></tr>
 <tr><td bgcolor="#111c22" style="background:#111c22;border:1px solid #1d2d35;border-radius:16px;padding:28px 24px;font-family:${FONT};color:#e6efed;text-align:right;">
 ${inner}
@@ -47,7 +60,7 @@ export function codeMail(code: string, purpose: "signup" | "admin" | "reset"): M
       ? "لو مش انت اللي طلبت الكود، تجاهل الرسالة. كلمة السر مش هتتغير من غير الكود."
       : "لو مش انت اللي سجّلت، تجاهل الرسالة وماحدش هيقدر يدخل بالحساب.";
   const text = `${subject}\n\n${lead}\n\nالكود: ${code}\n\nالكود صالح 10 دقايق ويتستخدم مرة واحدة.\n${foot}`;
-  return { subject, text, html: layout(subject, inner, esc(foot), `${subject}. صالح 10 دقايق.`) };
+  return { subject, text, html: layout(subject, inner, esc(foot), { preheader: `${subject}. صالح 10 دقايق.`, plain: true }) };
 }
 
 export function noticeMail(subject: string, lines: [string, string][], note?: string): MailParts {

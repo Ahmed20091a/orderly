@@ -1,5 +1,6 @@
 "use client";
 
+import { SPAM_HINT } from "@/lib/spam-hint";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
@@ -27,7 +28,7 @@ export function CodeStep({
 }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
-  const [info, setInfo] = useState(autoSend ? "" : "بعتنا كود من 6 أرقام على بريدك. ممكن يتأخر دقيقة، راجع الـ Spam كمان.");
+  const [info, setInfo] = useState(autoSend ? "" : `بعتنا كود من 6 أرقام على بريدك. ممكن يتأخر دقيقة. ${SPAM_HINT}`);
   const [busy, setBusy] = useState(false);
   const wait = useCooldown();
   const started = useRef(false);
@@ -42,7 +43,7 @@ export function CodeStep({
       wait.fromError(result.error);
       return;
     }
-    setInfo("بعتنا كود جديد على بريدك. لو مش لاقيه راجع الـ Spam.");
+    setInfo(`بعتنا كود جديد على بريدك. ${SPAM_HINT}`);
     wait.start(RESEND_WAIT);
   }
 

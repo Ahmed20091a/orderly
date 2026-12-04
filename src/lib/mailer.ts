@@ -1,5 +1,6 @@
 import tls from "node:tls";
 import { randomUUID } from "node:crypto";
+import { DEFAULT_MAIL_DOMAIN } from "@/lib/mail-defaults";
 
 /** Cairo wall clock with seconds, appended to every subject so Gmail shows each mail as its own conversation. */
 function stamp(d = new Date()) {
@@ -15,7 +16,31 @@ export function mailerConfigured(env: NodeJS.ProcessEnv = process.env) {
 }
 
 const clean = (v: string) => v.replace(/[\r\n]+/g, " ").trim();
+/** Verification-code mails keep their subject exactly (code first, no time suffix); every other mail gets the time stamp. */
+export function outgoingSubject(subject: string, kind: "code" | "notice", now = new Date()) {
+  return kind === "code" ? clean(subject) : `${clean(subject)} · ${stamp(now)}`;
+}
+
 const b64 = (v: string) => Buffer.from(v, "utf8").toString("base64");
+
+/** Message-ID domain follows the sender domain (aligned with From); anything malformed falls back to the site domain. */
+export function messageIdDomain(from: string): string {
+  const match = from.match(/<([^<>]+)>/);
+  const address = (match?.[1] ?? from).trim();
+  const firstAt = address.indexOf("@");
+  const lastAt = address.lastIndexOf("@");
+  if (firstAt <= 0 || firstAt !== lastAt) return DEFAULT_MAIL_DOMAIN;
+  const local = address.slice(0, firstAt);
+  const domain = address.slice(firstAt + 1).toLowerCase();
+  if (!local || /\s/.test(local) || domain.length > 253) return DEFAULT_MAIL_DOMAIN;
+  const labels = domain.split(".");
+  const valid =
+    labels.length >= 2 &&
+    labels.every(
+      (label) => label.length >= 1 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label),
+    );
+  return valid ? domain : DEFAULT_MAIL_DOMAIN;
+}
 
 export function buildMessage(from: string, to: string, subject: string, body: string, html?: string, replyTo?: string) {
   const head = [
@@ -26,7 +51,7 @@ export function buildMessage(from: string, to: string, subject: string, body: st
     `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,
     "Auto-Submitted: auto-generated",
     "X-Auto-Response-Suppress: OOF, AutoReply",
-    `Message-ID: <${randomUUID()}@orderly-eg.vercel.app>`,
+    `Message-ID: <${randomUUID()}@${messageIdDomain(from)}>`,
     `X-Entity-Ref-ID: ${randomUUID()}`,
     "MIME-Version: 1.0",
   ];
@@ -60,7 +85,7 @@ export async function sendMail(to: string, subject: string, body: string, env: N
     const { reserveMail } = await import("@/lib/mail-gate");
     if (!(await reserveMail(kind))) return false;
   }
-  const sent = await sendRaw(to, subject, body, env, html);
+  const sent = await sendRaw(to, subject, body, env, html, kind);
   // Counted for the Brevo daily-cap alert (src/lib/mail-budget.ts); the alert mail itself is not counted.
   if (sent && !uncounted && env === process.env) {
     const { trackMailSent } = await import("@/lib/mail-budget");
@@ -69,7 +94,7 @@ export async function sendMail(to: string, subject: string, body: string, env: N
   return sent;
 }
 
-function sendRaw(to: string, subject: string, body: string, env: NodeJS.ProcessEnv, html?: string): Promise<boolean> {
+function sendRaw(to: string, subject: string, body: string, env: NodeJS.ProcessEnv, html: string | undefined, kind: "code" | "notice"): Promise<boolean> {
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) return Promise.resolve(false);
   const host = env.SMTP_HOST as string;
   const port = Number(env.SMTP_PORT ?? 465);
@@ -97,7 +122,7 @@ function sendRaw(to: string, subject: string, body: string, env: NodeJS.ProcessE
       { send: `MAIL FROM:<${fromAddr}>`, expect: "250" },
       { send: `RCPT TO:<${to}>`, expect: "250" },
       { send: "DATA", expect: "354" },
-      { send: `${buildMessage(fromHeader, to, `${clean(subject)} · ${stamp()}`, body, html, env.MAIL_REPLY_TO).replace(/^\./gm, "..")}\r\n.`, expect: "250" },
+      { send: `${buildMessage(fromHeader, to, outgoingSubject(subject, kind), body, html, env.MAIL_REPLY_TO).replace(/^\./gm, "..")}\r\n.`, expect: "250" },
       { send: "QUIT", expect: "221" },
     ];
     socket.on("data", (chunk) => {
