@@ -191,3 +191,23 @@ statements. This is a session safeguard, not proof of least-privilege role enfor
 A dedicated read-only database role or permission change requires a separate reviewed
 change and explicit approval. No credential, role, grant, or production setting is changed
 by this plan.
+ 
+## Gateway test-mode evidence required before C1
+
+For the candidate seller associated with five payment rows, C1 is blocked until the payment
+gateway itself proves that all five transactions were created in its sandbox/test environment.
+Required evidence, matched one-to-one to the five local payment rows:
+
+1. Provider dashboard or API evidence explicitly identifying the account/environment as test
+   or sandbox.
+2. Each local payment row mapped to its provider transaction reference; redact references in
+   review artifacts.
+3. Provider-side status, currency, amount, and event timestamps reconciled to the local rows.
+4. Provider webhook/delivery history showing test-mode events, retries, and unresolved delivery
+   states for those transactions.
+5. Provider-side confirmation that none of the five transactions settled or captured as a live
+   charge.
+
+A local test flag, seller/store name, test-looking reference, or application configuration alone
+is insufficient. If provider-side evidence is unavailable for even one of the five transactions,
+exclude that seller's payment/order data from C1 pending independent verification.
