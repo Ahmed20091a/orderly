@@ -7,10 +7,10 @@
     {
       "title": "normal signup creates exactly one seller with trimmed / cleaned profile fields",
       "ok": true,
-      "detail": "{\"id\":\"bbbbbbbb-0000-4000-8000-000000000001\",\"email\":\"ok@x.test\",\"store_name\":\"متجر النور\",\"owner_name\":\"أحمد\",\"phone\":\"+201001234567\",\"whatsapp\":\"+201001234567\",\"currency\":\"EGP\",\"status\":\"active\",\"created_at\":\"2026-12-03T16:07:56.393Z\",\"updated_at\":\"2026-12-03T16:07:56.393Z\",\"show_contact_on_tracking\":false,\"store_slug\":null,\"store_open\":false}"
+      "detail": "{\"id\":\"bbbbbbbb-0000-4000-8000-000000000001\",\"email\":\"ok@x.test\",\"store_name\":\"متجر النور\",\"owner_name\":\"أحمد\",\"phone\":\"+201001234567\",\"whatsapp\":\"+201001234567\",\"currency\":\"EGP\",\"status\":\"pending\",\"created_at\":\"2026-12-04T04:34:10.808Z\",\"updated_at\":\"2026-12-04T04:34:10.808Z\",\"show_contact_on_tracking\":false,\"store_slug\":null,\"store_open\":false}"
     },
     {
-      "title": "new seller is active, EGP, contact opt-in off",
+      "title": "new seller is pending review, EGP, contact opt-in off",
       "ok": true,
       "detail": ""
     },
@@ -32,7 +32,7 @@
     {
       "title": "non-string metadata falls back to defaults (no cast errors, no crash)",
       "ok": true,
-      "detail": "{\"id\":\"bbbbbbbb-0000-4000-8000-000000000004\",\"email\":\"weird@x.test\",\"store_name\":\"متجري\",\"owner_name\":\"\",\"phone\":\"\",\"whatsapp\":\"\",\"currency\":\"EGP\",\"status\":\"active\",\"created_at\":\"2026-12-03T16:07:56.401Z\",\"updated_at\":\"2026-12-03T16:07:56.401Z\",\"show_contact_on_tracking\":false,\"store_slug\":null,\"store_open\":false}"
+      "detail": "{\"id\":\"bbbbbbbb-0000-4000-8000-000000000004\",\"email\":\"weird@x.test\",\"store_name\":\"متجري\",\"owner_name\":\"\",\"phone\":\"\",\"whatsapp\":\"\",\"currency\":\"EGP\",\"status\":\"pending\",\"created_at\":\"2026-12-04T04:34:10.816Z\",\"updated_at\":\"2026-12-04T04:34:10.816Z\",\"show_contact_on_tracking\":false,\"store_slug\":null,\"store_open\":false}"
     },
     {
       "title": "long values are truncated to column limits",

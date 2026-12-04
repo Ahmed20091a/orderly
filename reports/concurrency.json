@@ -1,6 +1,6 @@
 {
   "suite": "concurrency",
-  "total": 60,
+  "total": 65,
   "failed": 0,
   "database": "PostgreSQL 19.0, max_connections=100",
   "results": [
@@ -132,7 +132,7 @@
     {
       "title": "same txn id raced against another order: loser returns 'duplicate', no unique_violation error",
       "ok": true,
-      "detail": "duplicate | paid"
+      "detail": "paid | duplicate"
     },
     {
       "title": "the raced txn id still lands on exactly one order",
@@ -303,6 +303,31 @@
       "title": "marking the same row again returns false (already alerted: nothing matched)",
       "ok": true,
       "detail": "false"
+    },
+    {
+      "title": "an admin suspension blocks while an order insert holds the seller lock",
+      "ok": true,
+      "detail": "insert finished, suspension still waiting"
+    },
+    {
+      "title": "the in-flight order completes, then the suspension lands",
+      "ok": true,
+      "detail": "orders=1"
+    },
+    {
+      "title": "an order insert blocks while the admin suspension holds the seller lock",
+      "ok": true,
+      "detail": "blocked on a lock, not completed"
+    },
+    {
+      "title": "the blocked insert then sees the suspension and fails with seller_suspended",
+      "ok": true,
+      "detail": "seller_suspended"
+    },
+    {
+      "title": "no order was created after suspension",
+      "ok": true,
+      "detail": "orders=1"
     }
   ]
 }

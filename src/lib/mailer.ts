@@ -39,6 +39,8 @@ export function messageIdDomain(from: string): string {
     labels.every(
       (label) => label.length >= 1 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label),
     );
+  // A trailing dot ("mail.example.com.") is a legal root-anchored DNS name but never a mail domain. It fails
+  // the label check on purpose, so it falls back instead of reaching the header.
   if (!valid || PUBLIC_MAILBOX_DOMAINS.has(domain)) return DEFAULT_MAIL_DOMAIN;
   return domain;
 }

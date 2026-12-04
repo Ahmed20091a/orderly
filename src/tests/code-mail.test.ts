@@ -19,13 +19,17 @@ import { noticeMail } from "@/lib/email-templates";
 import { SPAM_HINT } from "@/lib/spam-hint";
 import { DEFAULT_MAIL_DOMAIN } from "@/lib/mail-defaults";
 
-const SKIP_DIRS = new Set(["node_modules", "dist", "build", "coverage", "__tests__", "tests", "test", "fixtures"]);
+// Dependencies and build output can sit at any depth, so those are skipped by name.
+const SKIP_NAMES = new Set(["node_modules", "dist", "build", "coverage"]);
+// Test trees are skipped by path, not by name: a future folder called "tests" or "fixtures" outside these
+// paths is production code and must be scanned.
+const SKIP_PATHS = new Set(["src/tests"]);
 
-/** Every .ts/.tsx/.js/.jsx/.mjs file under root, skipping dependencies, build output and test trees. */
+/** Every .ts/.tsx/.js/.jsx/.mjs file under root, skipping dependencies, build output and the real test roots. */
 function collectSourceFiles(root: string, out: string[] = []): string[] {
   for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (entry.name.startsWith(".") || SKIP_DIRS.has(entry.name)) continue;
     const full = root === "." ? entry.name : `${root}/${entry.name}`;
+    if (entry.name.startsWith(".") || SKIP_NAMES.has(entry.name) || SKIP_PATHS.has(full)) continue;
     if (entry.isDirectory()) collectSourceFiles(full, out);
     else if (/\.(ts|tsx|js|jsx|mjs)$/.test(entry.name)) out.push(full);
   }
@@ -78,6 +82,10 @@ describe("Message-ID follows the sender domain", () => {
   it("accepts a valid domain with digits and hyphens", () => {
     expect(messageIdDomain("Orderly <no-reply@mail-2.example.co.uk>")).toBe("mail-2.example.co.uk");
   });
+  it("a trailing-dot domain falls back on purpose, not by accident", () => {
+    // "mail.example.com." is a legal root-anchored DNS name but never a mail domain, so it is refused.
+    expect(messageIdDomain("a@mail.example.com.")).toBe(DEFAULT_MAIL_DOMAIN);
+  });
   it("falls back for a public mailbox sender instead of claiming its domain", () => {
     expect(messageIdDomain("Orderly <orderlyeg.app@gmail.com>")).toBe(DEFAULT_MAIL_DOMAIN);
     expect(messageIdDomain("a@yahoo.com")).toBe(DEFAULT_MAIL_DOMAIN);
@@ -121,6 +129,33 @@ describe("code mails keep their subject; other mails keep the time suffix", () =
       });
     }
   });
+  it("every sendMail that says kind code uses the codeMail html (reverse guard)", () => {
+    const offenders: string[] = [];
+    let codeSends = 0;
+    for (const f of collectSourceFiles(".")) {
+      const src = readFileSync(f, "utf8");
+      if (!/sendMail\(/.test(src)) continue;
+      const names = [...src.matchAll(/const\s+(\w+)\s*=\s*(?:await\s+)?codeMail\(/g)].map((m) => m[1]);
+      for (const m of src.matchAll(/sendMail\(([^;]*?)\)/gs)) {
+        const args = m[1];
+        // mailer.ts declares sendMail with `kind: "code" | "notice"`; that is the declaration, not a call.
+        if (f.endsWith("src/lib/mailer.ts")) continue;
+        if (!/"code"/.test(args)) continue;
+        codeSends += 1;
+        if (!names.some((n) => args.includes(`${n}.html`))) offenders.push(`${f}: ${args.slice(0, 140)}`);
+      }
+    }
+    expect(codeSends).toBe(3);
+    expect(offenders).toEqual([]);
+  });
+
+  it("noticeMail still calls layout with three arguments, so its logo path is untouched", () => {
+    const src = readFileSync("src/lib/email-templates.ts", "utf8");
+    const notice = src.slice(src.indexOf("export function noticeMail"));
+    expect(notice).toContain('layout(subject, inner, esc(note ?? "رسالة تلقائية من Orderly."))');
+    expect(notice).not.toContain("plain: true");
+  });
+
   it("only these three files build code mails, scanning the whole tree", () => {
     const scanned = collectSourceFiles(".");
     expect(scanned.length).toBeGreaterThan(50);
