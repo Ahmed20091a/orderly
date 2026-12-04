@@ -38,7 +38,7 @@ jobs:
       - name: Capture baseline and dump one read-only snapshot
         env:
           BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
-          PGOPTIONS: "-c default_transaction_read_only=on"
+          PGOPTIONS: "-c default_transaction_read_only=on -c TimeZone=UTC"
         run: |
           set -euo pipefail
           umask 077
