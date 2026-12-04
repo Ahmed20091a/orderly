@@ -28,9 +28,7 @@ the restored copy (`REFUND GUARD OK`).
 The owner-key link is separately proven by `restore-drill` run 47262685417 (commit 6103986,
 the recorded run time): artifact 15806378103, `sha256sum -c` OK, decrypted with the owner's age
 key, `pg_restore took 0 s`, `DRILL OK`. Its core numbers were taken from a backup made at
-03:53:26Z, so two of them differ from today's values for a known reason: `sellers` checksum
-[redacted prefix]... because seller [redacted prefix] was created at 05:34Z, and `auth_mfa_factors` was 2 because
-the backup predates the 05:33Z deletion of the test account whose factor it still contained.
+03:53:26Z, so two of them differ from today's values for a known reason: the backup predates a seller created at 05:34Z, so the seller checksum differs; it also predates the 05:33Z deletion of a test account, so the backup contains one additional MFA factor.
 
 ## b. Storage objects - NOT COVERED, and nothing is stored today
 
