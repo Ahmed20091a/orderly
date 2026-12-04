@@ -1,196 +1,170 @@
 # Data audit and single-split plan (item 6)
 
-## 1. What the audit found
+Board item: "فحص البيانات وتنظيفها (خطة فصل واحدة)".
+Audit target: production database for `orderly`.
+Method: read-only SQL only. No cleanup, archive creation, schema change, or data mutation is included in this PR.
 
-### 1.1 Orphans (rows pointing at a row that no longer exists)
+## 1. Current audit evidence
 
-| check | count |
-| --- | --- |
-| orders -> sellers | 0 |
-| order_items -> orders | 0 |
-| order_payments -> orders | 0 |
-| order_payments -> sellers | 0 |
-| products -> sellers | 0 |
-| leads -> sellers | 0 |
-| help_messages -> help_tickets | 0 |
-| help_tickets -> sellers | 0 |
-| platform_events -> orders / sellers | 0 / 0 |
-| push_subscriptions -> users | 0 |
-| seller_sources / store_configs -> sellers | 0 / 0 |
-| sellers -> auth.users | 0 |
-| **audit_log.actor -> auth.users** | **4** |
+### 1.1 Execution record
 
-The only orphan is `public.audit_log` rows 1-4, actor `3f053cec-15cf-4cb8-bbd9-7a3c9c25d7f6`, written
-2026-11-29/30 - the test account that was deleted afterwards. `audit_log.actor` has no foreign key on
-purpose, so the rows are legal history, not corruption. Recommendation: keep them. An audit log that
-gets edited is worth less than one with four dangling actors.
+- Source: `scripts/data-audit-readonly.sql` from this branch (Item 6 PR #7, head before this documentation revision: `4a567a46fc5441fd945084399846b98ed36d70a7`).
+- Actual invocation: Supabase read-only SQL execution, `execute_sql(project_id="orderly", query=<exact contents of scripts/data-audit-readonly.sql>)`. The statement was a single `WITH ... SELECT`; it performed no writes.
+- Audit query submitted: **2026-12-04 13:30:18.467 UTC**.
+- Per-seller breakdown submitted separately: **2026-12-04 13:31:04.460 UTC**.
+- Result: **69 check rows** returned. This is the assistant's own production read-only run, not the seeded CI run.
+- Human CLI equivalent, when a production read-only connection is available: `psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -F'|' -f scripts/data-audit-readonly.sql`. Never omit `-v ON_ERROR_STOP=1`.
 
-### 1.2 Duplicates
+### 1.2 Actual output summary (69 rows)
 
-| check | count |
-| --- | --- |
-| auth.users by email | 0 |
-| sellers by email | 0 |
-| sellers by store_slug | 0 |
-| orders by public_id | 0 |
-| products by name per seller | 0 |
-| help_tickets by claim_secret | 0 |
+The live SQL output returned the following exact check counts:
 
-No duplicates anywhere. Two sellers share the store name "متجر النور" and three share "احمد", but names
-are not unique keys and both accounts are separate, so this is not a duplicate.
+| Check | Count | Sample |
+| --- | ---: | --- |
+| duplicate auth.users email | 0 | 0 of 0 |
+| duplicate help_tickets claim_secret | 0 | 0 of 0 |
+| duplicate orders public_id | 0 | 0 of 0 |
+| duplicate products name per seller | 0 | 0 of 0 |
+| duplicate sellers email | 0 | 0 of 0 |
+| duplicate sellers store_slug | 0 | 0 of 0 |
+| unvalidated/disabled FK metadata | 0 | 0 of 0 |
+| order total differs from items + shipping - discount | 0 | 0 of 0 |
+| paid order without paid payment | 0 | 0 of 0 |
+| paid payment amount differs from order total | 0 | 0 of 0 |
+| payment amount differs from order total (all outcomes) | 2 | 2 of 2 |
+| unpaid order with paid payment | 2 | 2 of 2 |
+| unresolved payment exception in last 24h | 0 | 0 of 0 |
+| audit_log.actor -> auth.users orphan | 4 | 4 of 4: audit row IDs 1, 2, 3, 4 |
+| all other checked orphan relationships | 0 | 0 of 0 |
+| all checked required-column NULLs | 0 | 0 of 0 |
+| sellers missing public store slug (informational) | 9 | 5 of 9 |
+| sellers missing store config (informational) | 7 | 5 of 7 |
+| expired password_reset_codes | 1 | 1 of 1 |
+| expired signup_codes | 3 | 3 of 3 |
+| expired unverified admin_email_codes | 19 | 5 of 19 |
+| other stale checks (pending sellers, platform events, rate limits, old unpaid orders, waiting support) | 0 | 0 of 0 |
+| test-data orders owned by candidate test sellers | 289 | 5 of 289 |
+| test-data candidate sellers | 4 | 4 of 4 |
 
-### 1.3 Money consistency
+The 23 expired one-time codes are the sum of 3 signup codes, 1 password-reset code, and 19 expired unverified admin email codes. Expired-code findings are review candidates, not permission to delete.
 
-| check | count |
-| --- | --- |
-| order total != sum(items) | 0 |
-| paid order with no paid payment row | 0 |
-| **unpaid order with a paid payment row** | **2** |
-| negative total / shipping / discount | 0 |
-| payment problems in the last 24h | 0 |
+### 1.3 Table totals from the same audit output
 
-The first check now includes shipping and discount (`total = sum(price*qty) + shipping_fee - discount`);
-before that fix it reported 2 false positives, which were simply orders with a shipping fee.
+| Table | Rows |
+| --- | ---: |
+| orders | 289 |
+| sellers | 10 |
+| products | 2 |
+| order_items | 289 |
+| order_payments | 5 |
+| leads | 11 |
+| customers | 1 |
 
-The 2 real rows are the documented test-callback artifacts from `docs/RUNNING-RECORD.md`:
-- order `c4a35807-d26c-4d73-bff5-75b9006850c2` (public `29805bc2...`), seller `e45e6402`, payment `143caaa6...`, paymob_order 999000112
-- order `dded5981-87eb-47ac-aa3b-6d07c98311c5` (public `2ed2c031...`), seller `e45e6402`, payment `1f7e57a8...`, paymob_order 669292307
+### 1.4 Test-seller IDs and dependent-row counts as of this run
 
-Both sit on the test-payments seller, `review_status = pending`, and the running record already says how
-they were produced (a Paymob test callback that marked the payment paid while the order stayed unpaid).
+The audit identified these four candidate test sellers. A second read-only query at **2026-12-04 13:31:04.460 UTC** confirmed their current dependent-row counts:
 
-### 1.4 Stale rows
+| Seller ID | Orders | Products | Leads | Payments |
+| --- | ---: | ---: | ---: | ---: |
+| `03e30f5f-b630-4dc2-bb49-4a7d966ac2c3` | 0 | 0 | 0 | 0 |
+| `195b0dcd-106a-4119-a311-c9068de561c2` | 0 | 0 | 0 | 0 |
+| `2a858b03-2bea-4613-90bd-122ad2a78b9f` | 286 | 0 | 0 | 0 |
+| `e45e6402-bf5e-4680-b66d-ca46bc6391d9` | 3 | 1 | 11 | 5 |
+| **Total** | **289** | **1** | **11** | **5** |
 
-| check | count |
-| --- | --- |
-| sellers pending > 7 days | 0 |
-| unpaid new orders > 30 days | 0 |
-| **expired signup_codes** | **3** |
-| **expired password_reset_codes** | **1** |
-| rate_limits > 2 days | 0 |
-| **admin_email_codes expired > 1 day** | **19** |
-| waiting_support tickets > 7 days | 0 |
-| platform_events > 90 days | 0 |
+**The proposed cut follows this audit output. These four seller IDs and their counts are a snapshot as of the timestamps above, not permanent identities or a standing authorization.** Re-run the audit and revalidate seller ownership immediately before any future approved archive operation. The 80% volume rule and multilingual markers are candidate-detection heuristics, not proof by themselves.
 
-Expired one-time codes are the only real junk: 23 rows that can never be used again. They are harmless
-(codes are checked against `expires_at`) but they are the only thing in the database that is genuinely
-dead weight.
+The remaining product (1 of 2) belongs to a seller outside the four candidate IDs and is excluded from this split. The audit reports all 289 orders as owned by the four candidates.
 
-### 1.5 Where the data actually lives (10 sellers)
+### 1.5 Financial and audit-log exceptions
 
-| seller id | store | slug | status | orders | products | leads |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2a858b03-2bea-4613-90bd-122ad2a78b9f | متجر اختبار شوبيفاي | - | active | **286** | 0 | 0 |
-| e45e6402-bf5e-4680-b66d-ca46bc6391d9 | متجر اختبار المدفوعات | paytest3 | active | **3** | 1 | **11** |
-| 03e30f5f-b630-4dc2-bb49-4a7d966ac2c3 | متجر تشخيص التسجيل | - | active | 0 | 0 | 0 |
-| 195b0dcd-106a-4119-a311-c9068de561c2 | متجر اختبار التسجيل | - | pending | 0 | 0 | 0 |
-| c23a9e8b-277b-4fc2-8465-c90f3996ce25 | الهدي | - | active | 0 | **1** | 0 |
-| 10d9a4e8 / 2e4a7628 / 6ccd92df | احمد (x3) | - | active | 0 | 0 | 0 |
-| baf2e01b / c149f66e | متجر النور (x2) | - | active | 0 | 0 | 0 |
+- Two unpaid orders have a paid payment row. Order IDs: `c4a35807-d26c-4d73-bff5-75b9006850c2` and `dded5981-87eb-47ac-aa3b-6d07c98311c5`.
+- Two payment rows have an amount differing from their order total when all payment outcomes are considered. They require provider/refund/partial-payment context before any action; the audit does not authorize changing amounts or payment state.
+- Four `audit_log` rows have an `actor` value without a matching `auth.users` row. The audit schema intentionally does not enforce an actor FK; preserve append-only history unless an independently approved retention process says otherwise.
 
-Totals: orders 289, order_items 289, order_payments 5, customers 1, leads 11, platform_events 287,
-audit_log 163, rate_limits 251, storage objects 0.
+### 1.6 Output excerpts from the production run
 
-**The single fact that decides the whole plan: all 289 orders, all 11 leads and 4 of the 5 payment rows
-belong to two test sellers. Production has zero real orders today.** Everything else is accounts with no
-data behind them, plus one real product (الهدي).
+The SQL returned 69 rows. Representative exact rows:
+
+```text
+{"check_name":"money: payment amount differs from order total (all outcomes)","finding_count":2,"samples":"2 of 2: 021f67a9-f11f-4fb5-9559-c819304b8ee1, b427e42a-532c-4a0a-9a63-9937aea8ccfa"}
+{"check_name":"money: unpaid order with paid payment","finding_count":2,"samples":"2 of 2: c4a35807-d26c-4d73-bff5-75b9006850c2, dded5981-87eb-47ac-aa3b-6d07c98311c5"}
+{"check_name":"orphan: audit_log.actor->auth.users","finding_count":4,"samples":"4 of 4: 1, 2, 3, 4"}
+{"check_name":"table total: orders","finding_count":289,"samples":"total rows"}
+{"check_name":"table total: sellers","finding_count":10,"samples":"total rows"}
+{"check_name":"table total: products","finding_count":2,"samples":"total rows"}
+{"check_name":"table total: order_items","finding_count":289,"samples":"total rows"}
+{"check_name":"table total: order_payments","finding_count":5,"samples":"total rows"}
+{"check_name":"table total: leads","finding_count":11,"samples":"total rows"}
+{"check_name":"table total: customers","finding_count":1,"samples":"total rows"}
+{"check_name":"test-data: orders owned by candidate test sellers","finding_count":289,"samples":"5 of 289: 005a58bd-2654-44fe-80ba-ae87385d226d, 0175b737-2c15-49ff-9827-4941f53a1ee2, 0289b746-6848-4519-bbaa-53c7a2b1b501, 033f97b6-ad21-43e6-9d1e-3a56cedf524f, 049b1efa-73ff-4cb3-884c-654f7b4ec376"}
+{"check_name":"test-data: sellers matching multilingual/test markers or dominant order volume","finding_count":4,"samples":"4 of 4: 03e30f5f-b630-4dc2-bb49-4a7d966ac2c3, 195b0dcd-106a-4119-a311-c9068de561c2, 2a858b03-2bea-4613-90bd-122ad2a78b9f, e45e6402-bf5e-4680-b66d-ca46bc6391d9"}
+```
+
+### 1.7 CI verification (separate from production evidence)
+
+GitHub Actions run **47341733525**, commit `4a567a46fc5441fd945084399846b98ed36d70a7`, executed `npm run test:data-audit` against the seeded PostgreSQL test database on **2026-12-04 13:16:19 UTC**. It returned 69 check rows and passed **7/7** checks, including `psql -v ON_ERROR_STOP=1`, all seven table totals, the `N of total` sample format, the Arabic/volume test-data fixture, and the unpaid-order/paid-payment fixture. These seeded CI results verify the test harness; they are not the production audit results above.
 
 ## 2. The single split
 
-One cut, made once, in one direction: **test data leaves the live tables, real data stays.** Not a
-per-table cleanup, not a series of deletions.
+One cut, made once, in one direction: **archive candidate test-seller data out of the live tables while keeping all non-candidate seller data live.** This is one coordinated split, not a series of unrelated per-table cleanups.
 
-Definition of the cut: a seller is *test* if it was created to test the platform, i.e.
-`2a858b03` (شوبيفاي), `e45e6402` (المدفوعات), `03e30f5f` (تشخيص التسجيل), `195b0dcd` (اختبار التسجيل).
-Every row that hangs off those four sellers is test data.
+The current audit identifies the four seller IDs in §1.4. The proposed archive scope is the rows belonging to those IDs, currently totaling 289 orders, 289 order_items, 5 order_payments, 11 leads, and 1 product. Re-check the live output immediately before execution; the IDs and counts are explicitly run-scoped.
 
-Step 1 (reversible, no deletion): create schema `archive_2026_12` with the same table shapes, and move
-the test rows into it with `INSERT ... SELECT` + `DELETE ... WHERE seller_id IN (...)` inside one
-transaction, in dependency order (order_items, order_payments, leads, products, platform_events,
-orders). Row counts before and after must match the audit numbers above.
-Step 2: the four test sellers get `status = 'archived'` (or stay as they are - their rows are gone either
-way), and their storefronts stay closed so no customer can order into an archived seller.
-Step 3: re-run `scripts/data-audit.sql`. Expected result: orders 0, order_items 0, order_payments 0,
-leads 0, orphans 0, duplicates 0, money checks 0.
+No archive is performed by this PR. Before any future operation, map every FK-dependent table from the current catalog, including refunds and any newly added dependent tables; do not rely only on the abbreviated list above. Then take and verify a fresh encrypted backup. If Ahmed separately approves the exact archive operation, copy all scoped rows into a reversible archive with constraints and provenance preserved, verify row counts and checksums, and only then remove the corresponding live rows in one transaction using dependency-safe ordering. Keep the four storefronts closed through an existing supported status/control and verify that no new orders can be created for them.
 
-Rollback: `INSERT ... SELECT` back from `archive_2026_12` in reverse order. Nothing is destroyed, and a
-fresh backup artifact is taken immediately before step 1 (the `db-backup` workflow already produces one).
+**Step 3 after the approved split:** re-run `scripts/data-audit-readonly.sql` with `psql -X -v ON_ERROR_STOP=1` (or the same read-only Supabase SQL execution method). Expected result for the split-owned records: orders 0, order_items 0, order_payments 0, leads 0, test-seller candidate rows 0, and no newly introduced orphans. Reconcile any remaining products against the current seller ownership rather than expecting the total products table to be zero; the one non-candidate seller product is intentionally retained.
 
-## 3. Proposed cleanup list (each needs Ahmed's explicit go-ahead)
+Rollback: restore archived rows in reverse dependency order from the verified archive, inside a controlled transaction, then rerun the same read-only audit and compare the expected counts/checksums. The exact rollback script must be prepared and tested against an isolated copy before Ahmed approves any production execution.
 
-| # | action | rows | risk | why |
-| --- | --- | --- | --- | --- |
-| C1 | archive the four test sellers' data (section 2) | 289 orders, 289 items, 5 payments, 11 leads, 1 product | low, reversible | the whole live dataset is test data |
-| C2 | delete expired one-time codes | 23 (signup 3, reset 1, admin 19) | none | unusable by definition |
-| C3 | the 2 unpaid-with-paid-payment orders | 2 orders, 2 payments | none | they go with C1; if C1 is refused, resolve them explicitly instead |
-| C4 | audit_log rows 1-4 (dangling actor) | 4 | none | **recommend keeping** - history, not junk |
-| C5 | pending test seller `195b0dcd` (created by me today) | 1 seller | none | it was a signup test |
-| C6 | platform_events 287 / rate_limits 251 / audit_log 163 | - | - | **recommend keeping**, nothing stale |
+## 3. Proposed cleanup / review list (each requires Ahmed's explicit approval)
 
-Order of execution if approved: backup -> C1 -> verify -> C2 -> C5 -> re-run audit -> report numbers.
-C2 and C5 are independent of C1 and can be skipped without affecting it.
+| # | action | current rows | risk | proposed handling |
+| --- | --- | ---: | --- | --- |
+| C1 | Archive the four candidate test sellers' dependent data as the single split | 289 orders, 289 items, 5 payments, 11 leads, 1 product | High | Revalidate identity and FK graph; archive reversibly with checksum/count verification |
+| C2 | Expired one-time codes | 23 | Medium | Confirm retention/security policy first; prepare a separate rollback/export |
+| C3 | Two unpaid orders with paid payment rows | 2 orders | Critical | Reconcile provider evidence and payment state; archive with C1 only if confirmed test artifacts |
+| C4 | Two payment/order amount mismatches across all outcomes | 2 payment rows | Critical | Inspect payment/refund/partial-payment context; do not edit financial records from this audit alone |
+| C5 | Four audit_log actor orphans | 4 | High | Keep append-only history; no deletion proposed |
+| C6 | Sellers missing store slug/config | 9 / 7 | Low/Medium | Informational review only; do not auto-create config or mutate seller state |
+| C7 | Stale events, rate limits, pending sellers, unpaid orders, waiting support tickets | 0 in each current check | Low | No cleanup indicated by this run |
+
+No cleanup runs until Ahmed approves specific rows/actions. Any destructive or data-moving action requires its own exact change description, tested rollback, and separate explicit approval. Approval for one item does not authorize another.
 
 ## 4. What this plan does not touch
 
-Auth users (12), the schema, RLS/policies/triggers, code, storage (0 objects), and any seller account
-that holds no data. No table is dropped, no column changed, no code deploys with this.
+Auth users, schema, RLS/policies/triggers, functions, Storage objects, secrets, application code, deployments, or any seller outside the four candidate IDs. This PR contains only a read-only audit and a plan. It creates no archive schema and performs no INSERT, UPDATE, DELETE, migration, or production cleanup.
 
-## 5. Audit implementation, schema-derived rules, and runtime
+## 5. Schema-derived rules and inferred rules
 
-The companion `scripts/data-audit-readonly.sql` is a single read-only statement. The runner
-invokes `psql -X -v ON_ERROR_STOP=1`; any SQL error fails the test/run instead of returning
-an empty or partial report. The SQL performs no temporary-table creation, explicit locks,
-or data writes. It reports table totals and count plus up to five row identifiers per finding;
-sample labels state `N of total`. Sensitive rate-limit keys and customer fields are never
-printed.
+### Read directly from migrations/schema
 
-**Expected runtime:** under 2 seconds for the current observed data size (289 orders, 10 sellers,
-and the table totals recorded above). This is an expectation, not a measurement. The seeded CI
-run records its own elapsed time; a fresh production run is required to establish production
-runtime.
-
-### Rules read directly from migrations/schema
-
-- Seller primary key is `sellers.id`, referencing `auth.users.id`; order rows use
-  `orders.id`; order items use `order_items.id`; payments use `order_payments.id`.
-- `platform_events` has composite primary key
-  `(seller_id, platform, external_id)`; it has no `id` column.
+- `platform_events` has composite primary key `(seller_id, platform, external_id)`; it has no `id` column.
 - `push_subscriptions` primary key is `endpoint`; its user reference is `admin_user`.
 - `seller_sources` primary key is `seller_id`; it has no `id` column.
-- `rate_limits` primary key is `key_hash`; that key is intentionally withheld from output.
-- `order_payments.amount_cents` is integer cents; `outcome` is constrained by migrations.
+- `rate_limits` primary key is `key_hash`; the key is intentionally withheld from output.
+- `order_payments.amount_cents` is integer cents; payment `outcome` is constrained by migrations.
 - `orders.payment_status` includes unpaid/partial/paid/refunded.
-- `help_tickets.claim_secret` is a required secret value; duplicate detection emits only a ticket row ID.
+- `help_tickets.claim_secret` is required; duplicate detection emits ticket row IDs only.
+- Required-column NULL checks are based on actual NOT NULL declarations; FK metadata checks read the PostgreSQL catalogs.
 
 ### Inferred audit rules (not database constraints)
 
-- Duplicate seller/auth email comparison uses `public.canonical_email`, as defined in migration
-  0017; the unique identity constraint remains the authority for actual account uniqueness.
-- Order total expectation is `sum(item price * quantity) + shipping_fee - discount`. This is
-  an application/business invariant, not inferred from a CHECK constraint.
-- Payment amount comparison uses the stored order total converted to cents. Refunds, partial
-  payments, provider-specific fees, and exception states require manual interpretation; a
-  mismatch is a review finding, not an instruction to rewrite a payment.
-- Test/demo seller markers (Arabic and Latin) and the 80% order-volume threshold are triage
-  heuristics, not definitive proof a seller is test data.
+- Duplicate seller/auth email comparison uses `public.canonical_email`, defined in migration 0017.
+- Order total expectation is `sum(item price * quantity) + shipping_fee - discount`; this is an application/business invariant.
+- Payment amount comparison uses stored order total converted to cents. Refunds, partial payments, fees, and exception states require manual interpretation.
+- Multilingual test/demo markers and the 80% order-volume threshold are triage heuristics, not proof that a seller is test data.
 - Staleness thresholds (7/30/90 days) are review heuristics, not retention authorization.
-- Required-null checks are selected from columns observed as NOT NULL in migrations; they
-  supplement, and do not replace, catalog constraint validation.
+- The four seller IDs in §1.4 are the output of this dated run only; they must be revalidated before the split.
 
-### One split and action gate
+## 6. Risks and proposed actions
 
-The single split remains: archive the four identified test sellers' dependent data together,
-preserving it reversibly, while leaving the real seller/product/account data in live tables.
-The PR contains the plan only. No archive schema, INSERT, DELETE, UPDATE, cleanup, or production
-execution is included. Every destructive or data-moving action requires Ahmed's separate,
-specific approval and a tested rollback for that exact action.
-
-| Finding | Proposed action | Risk |
-|---|---|---|
-| Test-seller candidates and dependent rows | Validate identity, then archive as one reversible split | High: heuristic false positives could move real commerce records |
-| Unpaid order with paid payment | Reconcile provider event and retain payment evidence | Critical: financial state/refund implications |
-| Expired one-time codes | Check retention/security policy before removal | Medium: security evidence may be needed |
-| audit_log actor orphans | Retain append-only history | High: deleting weakens audit trail |
-| Duplicate public IDs or claim secrets | Investigate uniqueness and dependent lookup paths | High: public references/access may break |
-| Stale rate limits/events/tickets/sellers/orders | Apply only an approved retention policy | Medium/High |
+| Finding class | Proposed action | Risk |
+| --- | --- | --- |
+| Candidate test sellers and dependent rows | Revalidate, then archive together in the one reversible split | High: heuristic false positives could move real commerce data |
+| Unpaid order with paid payment | Reconcile provider event and preserve payment evidence | Critical: financial state/refund implications |
+| Payment amount mismatch | Inspect gateway/refund/partial-payment semantics before action | Critical: changing amounts can corrupt financial records |
+| Expired one-time codes | Apply only an approved retention rule with rollback/export | Medium: security evidence may be needed |
+| audit_log actor orphans | Retain append-only history | High: deletion weakens audit trail |
+| Missing store slug/config | Manual review; no automatic repair | Medium: could change storefront routing/defaults |
 | Broken FK metadata or orphan rows | Repair only after relationship-specific review | Critical |
