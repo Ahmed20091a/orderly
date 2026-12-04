@@ -232,14 +232,22 @@ check_catalog(check_name) AS (
  ('required NULL: order_payments.provider_txn')
 ),
 seller_dependency_rows AS (
- SELECT seller_id, 'public.orders'::text AS child_table, count(*)::bigint AS row_count FROM public.orders GROUP BY seller_id
- UNION ALL SELECT seller_id, 'public.products', count(*)::bigint FROM public.products GROUP BY seller_id
- UNION ALL SELECT seller_id, 'public.leads', count(*)::bigint FROM public.leads GROUP BY seller_id
- UNION ALL SELECT seller_id, 'public.order_payments', count(*)::bigint FROM public.order_payments GROUP BY seller_id
- UNION ALL SELECT seller_id, 'public.help_tickets', count(*)::bigint FROM public.help_tickets GROUP BY seller_id
- UNION ALL SELECT seller_id, 'public.platform_events', count(*)::bigint FROM public.platform_events GROUP BY seller_id
- UNION ALL SELECT seller_id, 'public.store_configs', count(*)::bigint FROM public.store_configs GROUP BY seller_id
- UNION ALL SELECT seller_id, 'public.seller_sources', count(*)::bigint FROM public.seller_sources GROUP BY seller_id
+ SELECT s.id AS seller_id, 'public.orders'::text AS child_table, count(o.id)::bigint AS row_count
+ FROM public.sellers s LEFT JOIN public.orders o ON o.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.products', count(p.id)::bigint
+ FROM public.sellers s LEFT JOIN public.products p ON p.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.leads', count(l.id)::bigint
+ FROM public.sellers s LEFT JOIN public.leads l ON l.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.order_payments', count(p.id)::bigint
+ FROM public.sellers s LEFT JOIN public.order_payments p ON p.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.help_tickets', count(t.id)::bigint
+ FROM public.sellers s LEFT JOIN public.help_tickets t ON t.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.platform_events', count(e.external_id)::bigint
+ FROM public.sellers s LEFT JOIN public.platform_events e ON e.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.store_configs', count(c.seller_id)::bigint
+ FROM public.sellers s LEFT JOIN public.store_configs c ON c.seller_id=s.id GROUP BY s.id
+ UNION ALL SELECT s.id, 'public.seller_sources', count(x.seller_id)::bigint
+ FROM public.sellers s LEFT JOIN public.seller_sources x ON x.seller_id=s.id GROUP BY s.id
 ),
 seller_fk_catalog AS (
  SELECT format('%I.%I.%I -> %I.%I.%I [validated=%s]',
