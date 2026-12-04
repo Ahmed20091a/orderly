@@ -43,22 +43,24 @@ jobs:
           set -euo pipefail
           umask 077
 
-          # Fail closed if this is not a session-mode connection on port 5432.
+          # Fail closed unless this is an explicit session-mode URI with TLS.
           python3 - <<'PY'
           import os
-          from urllib.parse import urlsplit
+          from urllib.parse import parse_qs, urlsplit
           value = os.environ["BACKUP_DB_URL"]
-          # Accept only an explicit PostgreSQL URI. libpq keyword conninfo
-          # strings (for example "host=... port=5432") are deliberately rejected.
           if not value.startswith(("postgres://", "postgresql://")):
-              raise SystemExit("BACKUP_DB_URL must be a PostgreSQL URI for the session-mode endpoint on port 5432")
+              raise SystemExit("BACKUP_DB_URL must be an explicit PostgreSQL URI")
           try:
               parsed = urlsplit(value)
               port = parsed.port
+              sslmodes = parse_qs(parsed.query, keep_blank_values=True).get("sslmode", [])
           except ValueError:
-              raise SystemExit("BACKUP_DB_URL must be a valid PostgreSQL URI for the session-mode endpoint on port 5432")
-          if parsed.scheme not in ("postgres", "postgresql") or not parsed.hostname or port != 5432 or not parsed.path or parsed.path == "/":
-              raise SystemExit("BACKUP_DB_URL must use the explicit session-mode PostgreSQL endpoint on port 5432")
+              raise SystemExit("BACKUP_DB_URL must be a valid PostgreSQL URI")
+          if (parsed.scheme not in ("postgres", "postgresql") or not parsed.hostname
+                  or port != 5432 or not parsed.path or parsed.path == "/"
+                  or len(sslmodes) != 1
+                  or sslmodes[0] not in ("require", "verify-ca", "verify-full")):
+              raise SystemExit("BACKUP_DB_URL requires port 5432 and sslmode=require, verify-ca, or verify-full")
           PY
 
           # Export one REPEATABLE READ snapshot. Keep this read-only session open
