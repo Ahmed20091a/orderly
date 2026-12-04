@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 01:25 EET (db 4 اتقفل؛ db 6 بقى partial بعد نسخ كل ساعة + drill أسبوعي؛ speed 4 partial بعد سيرفر-رندر المتاجر)",
+ "updated": "2026-12-05 01:26 EET (db 4 اتقفل؛ db 6 partial: التصميم جاهز بس GitHub Actions واقف بسبب الفاتورة؛ speed 4 partial)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324)",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -334,7 +334,7 @@
     [
      "partial",
      "قاعدة بيانات واحدة (نقطة فشل واحدة)",
-     "نسخ مشفّر كل ساعة: db-backup بقى cron 0 * * * * جنب اليومي 17 2 * * *، واحتفاظ 7 أيام للساعي و30 لليومي واليدوي، وrestore-drill بقى أسبوعي (30 4 * * 0) وبيفتح أحدث نسخة بمفتاح المالك فبيختبر نسخة عمرها ≤ ساعة، والاتنين بيفتحوا issue لو فشلوا | RPO من 24 ساعة لأقل من ساعة، كله مجاني: ≈900 من 2000 دقيقة Actions شهريًا و≈120MB من 500MB | لسه مش fixed: قاعدة واحدة، مفيش replica ولا failover (مجانًا مش موجود)، RTO زي ما هو، والـ storage مش مغطّى — التفاصيل في DR-READINESS قسم g"
+     "نسخ مشفّر كل ساعة: db-backup بقى cron 0 * * * * جنب اليومي 17 2 * * *، واحتفاظ 7 أيام للساعي و30 لليومي واليدوي، وrestore-drill بقى أسبوعي (30 4 * * 0) وبيفتح أحدث نسخة بمفتاح المالك فبيختبر نسخة عمرها ≤ ساعة، والاتنين بيفتحوا issue لو فشلوا | RPO من 24 ساعة لأقل من ساعة، كله مجاني: ≈900 من 2000 دقيقة Actions شهريًا و≈120MB من 500MB | لسه مش fixed: قاعدة واحدة، مفيش replica ولا failover (مجانًا مش موجود)، RTO زي ما هو، والـ storage مش مغطّى — التفاصيل في DR-READINESS قسم g | تنبيه 5-12 01:25: GitHub Actions وقف يشغّل أي job على الحساب من 23:15Z (رسالة الفاتورة/حد الإنفاق) فمفيش نسخة ساعية بتتعمل لحد ما الحساب يتظبط — التفاصيل في DR-READINESS قسم g.1"
     ],
     [
      "fixed",

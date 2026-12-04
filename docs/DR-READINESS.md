@@ -142,3 +142,16 @@ replica and no failover, so a regional or instance failure is still an outage un
 finishes. RTO is unchanged (about 74 s of machine work plus the human steps in section d). Storage
 objects, auth dashboard settings, external secrets and off-site retention are all still open, exactly
 as listed in sections b, c and d.
+
+### g.1 Blocked at the runner, not in the design (2026-12-05 01:25 EET)
+
+The cadence above is committed, and it is not running. GitHub Actions stopped starting jobs on this
+account at 23:15Z (01:15 EET): the check annotation on run 47446499570-class runs reads "The job was
+not started because recent account payments have failed or your spending limit needs to be increased."
+The last green run is exchange-checks on ceb095c at 22:01Z; every run after it, including a manual
+`db-backup` dispatch at 23:24Z, failed before its first step.
+
+So today the recovery position is still the last artifact the daily workflow produced before the
+block, and the weekly drill cannot run either. Fixing the account's Actions billing (or raising the
+spending limit) is what turns section g on; nothing in the workflow needs to change. Until then this
+file must not be read as evidence of hourly backups.
