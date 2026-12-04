@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
 import { adminMfaPolicyAction, mfaEnrollAction, mfaHasVerifiedFactorAction, mfaVerifyAction, sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
 import { IS_DEMO } from "@/lib/config";
+import { adminEmailCodeAllowed, adminMfaMethodFor, type AdminMfaPolicy } from "@/lib/admin-mfa";
 
 type Mode = "enroll" | "verify";
 
@@ -23,12 +24,15 @@ export default function AdminMfaPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
-  const [method, setMethod] = useState<"email" | "app">("email");
+  // null until the policy resolves: neither form may render before we know whether the
+  // emailed code can unlock anything (see src/lib/admin-mfa.ts).
+  const [method, setMethod] = useState<"email" | "app" | null>(null);
+  const [policy, setPolicy] = useState<AdminMfaPolicy>(null);
   const [sent, setSent] = useState(false);
   const [info, setInfo] = useState("");
   const [resendIn, setResendIn] = useState(0);
   // With mandatory TOTP, an enrolled admin cannot fall back to the emailed code here.
-  const [emailAllowed, setEmailAllowed] = useState(true);
+  const emailAllowed = adminEmailCodeAllowed(policy);
 
   // Resend countdown: mirrors the server's ~1 minute too_soon window so the button
   // is only clickable when a new code can actually be issued.
@@ -78,24 +82,27 @@ export default function AdminMfaPage() {
     const params = new URLSearchParams(window.location.search);
     const nextMode = params.get("mode") === "enroll" ? "enroll" : "verify";
     setMode(nextMode);
-    setReady(true);
-    // If an authenticator is already enrolled, open on the app code directly — one less
-    // step every login for the common case. Email stays one tap away.
-    if (nextMode === "verify") {
-      void mfaHasVerifiedFactorAction()
-        .then((has) => {
-          if (has) setMethod("app");
-        })
-        .catch(() => undefined);
-      void adminMfaPolicyAction()
-        .then((policy) => {
-          if (policy.enforced && policy.enrolled) {
-            setEmailAllowed(false);
-            setMethod("app");
-          }
-        })
-        .catch(() => undefined);
+    if (nextMode === "enroll") {
+      setReady(true);
+      return;
     }
+    let cancelled = false;
+    // Both answers are needed before a form is drawn: the factor says which field is useful,
+    // the policy says whether the emailed code is allowed at all. Drawing the email form
+    // first and switching afterwards is what flashed an unusable option at an admin whose
+    // authenticator is enrolled while the policy enforces it.
+    void Promise.all([
+      mfaHasVerifiedFactorAction().catch(() => false),
+      adminMfaPolicyAction().catch(() => null),
+    ]).then(([hasFactor, resolvedPolicy]) => {
+      if (cancelled) return;
+      setPolicy(resolvedPolicy);
+      setMethod(adminMfaMethodFor({ hasFactor, policy: resolvedPolicy }));
+      setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if (IS_DEMO) {
@@ -143,7 +150,7 @@ export default function AdminMfaPage() {
     router.replace("/admin");
   }
 
-  if (!ready) return <div className="min-h-screen bg-ink" />;
+  if (!ready || method === null) return <div className="min-h-screen bg-ink" />;
 
   return (
     <div className="grid min-h-screen place-items-center bg-ink px-4 py-10">

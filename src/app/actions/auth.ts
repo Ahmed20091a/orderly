@@ -346,6 +346,9 @@ export async function sendAdminCodeAction(): Promise<Result<null>> {
   if (!user || !user.email) return { ok: false, error: "يجب تسجيل الدخول" };
   const access = await readAccess(supabase);
   if (!access.admin) return { ok: false, error: "غير مسموح" };
+  // Enforced TOTP closes the emailed path for good: the code cannot raise the token to aal2,
+  // so sending one would only put a mail in the admin's inbox that can never unlock the panel.
+  if (access.totpEnforced && access.totpEnrolled) return { ok: false, error: "كود البريد مقفول لما التحقق بخطوتين إجباري ومفعّل — استخدم تطبيق المصادقة" };
   if (!pepperAvailable() || !mailerConfigured()) return { ok: false, error: "إرسال كود البريد لسه مش مفعّل على الخادم" };
   const byClient = await enforceClientLimit("admin-code-send", 10, 60 * 60 * 1000);
   if (!byClient.ok) return tooMany(byClient);
@@ -378,6 +381,9 @@ export async function verifyAdminCodeAction(input: string): Promise<Result<null>
   if (!user) return { ok: false, error: "يجب تسجيل الدخول" };
   const access = await readAccess(supabase);
   if (!access.admin) return { ok: false, error: "غير مسموح" };
+  // Same rule on the way back in: an emailed code cannot reach aal2, so it cannot sign an
+  // enforced+enrolled admin in. Refusing here keeps both halves of the rule in one place.
+  if (access.totpEnforced && access.totpEnrolled) return { ok: false, error: "كود البريد مقفول لما التحقق بخطوتين إجباري ومفعّل — استخدم تطبيق المصادقة" };
   if (!pepperAvailable()) return { ok: false, error: "التحقق بالبريد لسه مش مفعّل على الخادم" };
   const byClient = await enforceClientLimit("admin-code-verify", 20, 60 * 60 * 1000);
   if (!byClient.ok) return tooMany(byClient);
