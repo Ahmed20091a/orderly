@@ -77,7 +77,9 @@ jobs:
         run: |
           set -euo pipefail
           D=$(date -u +%Y%m%d-%H%M)
-          age -r "$BACKUP_AGE_RECIPIENT" -o "orderly-prod-$D.dump.age" prod.dump
+          # Two recipients: the original owner key (kept so nothing is lost) and the key made on 2026-12-04 whose private half is the
+          # RESTORE_AGE_KEY secret and the owner's vault entry. Either private key opens the file.
+          age -r "$BACKUP_AGE_RECIPIENT" -r "age1tm2zvwr0vt6x8jsm3e4zse2vh3qrwlxht495ylrufnt2lhtyk9aqd5trrr" -o "orderly-prod-$D.dump.age" prod.dump
           sha256sum "orderly-prod-$D.dump.age" > "orderly-prod-$D.dump.age.sha256"
           cp restored-checks.txt "orderly-prod-$D.checks.txt"
           shred -u prod.dump || rm -f prod.dump
