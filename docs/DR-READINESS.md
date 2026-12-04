@@ -55,7 +55,7 @@ key, `pg_restore took 0 s`, `DRILL OK`. Its core numbers were taken from a backu
 
 Steps (from docs/RECOVERY.md, now exercised in part): download the newest artifact, decrypt with
 the owner's age key, create a new Supabase project, enable pgcrypto and pg_trgm,
-`pg_restore --no-owner -n public -n auth`, compare counts, redo the Auth dashboard settings, set
+`pg_restore --no-owner -n public -n auth`, compare counts and SHA-256 core checksums, redo the Auth dashboard settings, set
 new API keys in Vercel, redeploy, `/api/health`, one login, admin sign-in (the TOTP factor comes
 back with the dump).
 
