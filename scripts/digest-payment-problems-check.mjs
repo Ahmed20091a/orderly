@@ -47,12 +47,17 @@ await payment({ outcome: "amount_mismatch", review: "refund_requested", txn: "91
 d = await digest();
 suite.check("refund_requested still counts", d.payment_problems === 3, `payment_problems=${d.payment_problems}`);
 
-// 4. the 24 hour window is untouched: an old open row is outside it
+// 4. a refunded review row is resolved: the money went back, so it is not a problem any more
+await payment({ outcome: "amount_mismatch", review: "refunded", txn: "910000007" });
+d = await digest();
+suite.check("refunded review row is not a payment problem", d.payment_problems === 3, `payment_problems=${d.payment_problems}`);
+
+// 5. the 24 hour window is untouched: an old open row is outside it
 await payment({ outcome: "amount_mismatch", review: "open", txn: "910000005", ageHours: 30 });
 d = await digest();
 suite.check("a row older than 24 hours is still outside the window", d.payment_problems === 3, `payment_problems=${d.payment_problems}`);
 
-// 5. the rest of the digest is unchanged by this fix
+// 6. the rest of the digest is unchanged by this fix
 const paid = await order();
 await o.query(
   "insert into public.order_payments (order_id, seller_id, gateway, provider_txn, amount_cents, outcome) values ($1,$2,'paymob','910000006',16000,'paid')",
