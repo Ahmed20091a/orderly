@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
 import { adminMfaPolicyAction, mfaEnrollAction, mfaHasVerifiedFactorAction, mfaVerifyAction, sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
 import { IS_DEMO } from "@/lib/config";
-import { adminEmailCodeAllowed, resolveAdminMfa, type AdminMfaForm, type AdminMfaPolicy } from "@/lib/admin-mfa";
+import { adminEmailCodeAllowed, adminMfaHoldsShell, resolveAdminMfa, type AdminMfaForm, type AdminMfaPolicy } from "@/lib/admin-mfa";
 
 type Mode = "enroll" | "verify";
 
@@ -153,7 +153,8 @@ export default function AdminMfaPage() {
     router.replace("/admin");
   }
 
-  if (!ready || method === null) return <div className="min-h-screen bg-ink" />;
+  // Enrolling has no policy decision to wait for, so a null method must not blank it.
+  if (adminMfaHoldsShell({ ready, mode, method })) return <div className="min-h-screen bg-ink" />;
 
   // The policy did not arrive, so neither form may be drawn: an emailed code that cannot be
   // checked against the policy is exactly what put an unusable option on this screen before.

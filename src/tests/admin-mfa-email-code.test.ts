@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
-import { adminEmailCodeAllowed, adminMfaMethodFor, resolveAdminMfa } from "@/lib/admin-mfa";
+import { adminEmailCodeAllowed, adminMfaHoldsShell, adminMfaMethodFor, resolveAdminMfa } from "@/lib/admin-mfa";
 
 const AUTH = "src/app/actions/auth.ts";
 const PAGE = "src/app/admin/mfa/page.tsx";
@@ -151,8 +151,29 @@ describe("the emailed admin code is closed when TOTP is enforced and enrolled", 
     const page = read(PAGE);
     // method starts unknown, so neither branch can render on the first paint
     expect(page).toContain("useState<AdminMfaForm | null>(null)");
-    expect(page, "the blank shell must also cover the unresolved-method state").toMatch(/if \(!ready \|\| method === null\)/);
+    // the blank shell covers the unresolved-method state through the helper, which keeps the
+    // enroll screen (no method to resolve) out of that shell
+    expect(page, "the shell must still cover an unresolved method").toContain("adminMfaHoldsShell({ ready, mode, method })");
+    expect(adminMfaHoldsShell({ ready: true, mode: "verify", method: null })).toBe(true);
     // and the emailed form is reachable only through the resolved method
     expect(page).toContain('method === "email"');
+  });
+});
+
+describe("the enroll screen is not held blank by a missing policy decision", () => {
+  it("adminMfaHoldsShell lets enroll draw as soon as it is ready", () => {
+    expect(adminMfaHoldsShell({ ready: false, mode: "enroll", method: null })).toBe(true);
+    expect(adminMfaHoldsShell({ ready: true, mode: "enroll", method: null })).toBe(false);
+    expect(adminMfaHoldsShell({ ready: true, mode: "verify", method: null })).toBe(true);
+    expect(adminMfaHoldsShell({ ready: true, mode: "verify", method: "app" })).toBe(false);
+    expect(adminMfaHoldsShell({ ready: true, mode: "verify", method: "email" })).toBe(false);
+    // The error card is a screen the page must draw, not a shell to hold.
+    expect(adminMfaHoldsShell({ ready: true, mode: "verify", method: "unknown" })).toBe(false);
+  });
+
+  it("the page asks the helper instead of blanking on a null method", () => {
+    const page = read(PAGE);
+    expect(page, "the guard must go through adminMfaHoldsShell").toContain("adminMfaHoldsShell({ ready, mode, method })");
+    expect(page, "a bare null-method guard blanks the enroll screen").not.toMatch(/!ready \|\| method === null/);
   });
 });

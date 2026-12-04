@@ -47,3 +47,16 @@ export async function resolveAdminMfa(calls: {
     failed: false,
   };
 }
+
+/** True while the page must hold its blank shell instead of drawing a form. Enrolling has no
+ *  policy decision to make, so a null method must never blank that screen: the panel layout
+ *  sends an admin who still has to enrol straight to it. */
+export function adminMfaHoldsShell(input: {
+  ready: boolean;
+  mode: "enroll" | "verify";
+  method: AdminMfaForm | null;
+}): boolean {
+  if (!input.ready) return true;
+  if (input.mode === "enroll") return false;
+  return input.method === null;
+}
