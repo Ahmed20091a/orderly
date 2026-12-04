@@ -2,6 +2,7 @@
 -- Output columns: check_name | finding_count | samples (IDs/constraint names only).
 -- Samples explicitly report "N of total"; no personal fields, code hashes, secrets,
 -- provider transaction references, names, phone numbers, addresses, or payment amounts.
+-- HUMAN RUNNER: always invoke psql with -X -v ON_ERROR_STOP=1 -At -F'|'. Without ON_ERROR_STOP, psql may report success after an SQL error.
 -- Run with psql -X -v ON_ERROR_STOP=1 -At -F'|'. Any SQL error must fail the caller.
 WITH
 seller_order_counts AS (
@@ -74,7 +75,7 @@ expired_reset_codes AS (SELECT user_id AS id FROM public.password_reset_codes WH
 old_rate_limits AS (SELECT 'identifier withheld'::text AS id FROM public.rate_limits WHERE window_started_at<now()-interval '2 days'),
 old_admin_codes AS (SELECT user_id::text || ':' || session_id::text AS id FROM public.admin_email_codes WHERE expires_at<now()-interval '1 day'),
 stale_tickets AS (SELECT id FROM public.help_tickets WHERE status='waiting_support' AND coalesce(last_message_at,created_at)<now()-interval '7 days'),
-old_platform_events AS (SELECT id FROM public.platform_events WHERE created_at<now()-interval '90 days'),
+old_platform_events AS (SELECT external_id AS id FROM public.platform_events WHERE created_at<now()-interval '90 days'),
 stale_sellers AS (SELECT id FROM public.sellers WHERE status='pending' AND created_at<now()-interval '7 days'),
 sellers_without_store AS (
  SELECT s.id FROM public.sellers s
