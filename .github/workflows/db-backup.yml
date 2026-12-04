@@ -56,11 +56,23 @@ jobs:
               sslmodes = parse_qs(parsed.query, keep_blank_values=True).get("sslmode", [])
           except ValueError:
               raise SystemExit("BACKUP_DB_URL must be a valid PostgreSQL URI")
-          if (parsed.scheme not in ("postgres", "postgresql") or not parsed.hostname
+          hostname = parsed.hostname or ""
+          hostname_labels = hostname.rstrip(".").split(".")
+          valid_hostname = (
+              len(hostname) <= 253
+              and all(
+                  label and len(label) <= 63
+                  and label[0].isalnum() and label[-1].isalnum()
+                  and all(ch.isalnum() or ch == "-" for ch in label)
+                  for label in hostname_labels
+              )
+          )
+          if (parsed.scheme not in ("postgres", "postgresql")
+                  or not valid_hostname or any(ch.isspace() for ch in hostname)
                   or port != 5432 or not parsed.path or parsed.path == "/"
                   or len(sslmodes) != 1
                   or sslmodes[0] not in ("require", "verify-ca", "verify-full")):
-              raise SystemExit("BACKUP_DB_URL requires port 5432 and sslmode=require, verify-ca, or verify-full")
+              raise SystemExit("BACKUP_DB_URL requires a valid hostname, port 5432 and sslmode=require, verify-ca, or verify-full")
           PY
 
           # Translate the validated URI to libpq variables and a private pgpass file.
