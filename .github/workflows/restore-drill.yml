@@ -1,9 +1,6 @@
 name: restore-drill
-# Manual only. Proves the REAL backup opens with the OWNER's key and restores: take the newest encrypted artifact,
-# check its sha256, decrypt it with the owner's age private key, restore it into an isolated Postgres 17 container,
-# compare to the checks file shipped with the artifact. Nothing touches production or staging; the container is deleted at the end.
-# Needs ONE repo secret: RESTORE_AGE_KEY (the owner's age private key, the AGE-SECRET-KEY-... line). The owner adds it,
-# runs this once, then deletes the secret. Without it the job stops at the first step with a clear message.
+# Manual only. Proves the real encrypted backup opens with the owner's key and restores
+# into an isolated PostgreSQL 17 container. It never connects to production.
 on:
   workflow_dispatch:
 permissions:
@@ -27,7 +24,7 @@ jobs:
         env:
           RESTORE_AGE_KEY: ${{ secrets.RESTORE_AGE_KEY }}
         run: |
-          if [ -z "$RESTORE_AGE_KEY" ]; then echo "RESTORE_AGE_KEY secret is not set: the owner adds it, then runs this again"; exit 1; fi
+          if [ -z "$RESTORE_AGE_KEY" ]; then echo "RESTORE_AGE_KEY secret is not set"; exit 1; fi
       - name: Install pg client 17 and age
         run: |
           sudo apt-get install -y curl ca-certificates gnupg lsb-release >/dev/null
@@ -36,44 +33,137 @@ jobs:
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update >/dev/null
           sudo apt-get install -y postgresql-client-17 age >/dev/null
-      - name: Download the newest encrypted backup
+      - name: Download newest encrypted backup
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=orderly-prod-backup&per_page=30" --jq '[.artifacts[]] | sort_by(.created_at) | last | .id')
-          echo "artifact id: $ID"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID" --jq '"created_at: \(.created_at) run: \(.workflow_run.id)"'
+          test -n "$ID" && test "$ID" != "null"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > a.zip
           unzip -q a.zip -d art
-          ls -l art
-      - name: Check sha256, decrypt with the owner key
+      - name: Verify and decrypt owner-encrypted bundle
         env:
           RESTORE_AGE_KEY: ${{ secrets.RESTORE_AGE_KEY }}
         run: |
           set -euo pipefail
           umask 077
           cd art
-          sha256sum -c ./*.dump.age.sha256
-          printf '%s\n' "$RESTORE_AGE_KEY" > ../owner.key
-          age -d -i ../owner.key -o ../prod.dump ./*.dump.age
-          shred -u ../owner.key || rm -f ../owner.key
-          ls -l ../prod.dump
-      - name: Restore into the isolated container and compare
+          sha256sum -c ./*.bundle.tar.gz.age.sha256
+          age -d -i <(printf '%s\n' "$RESTORE_AGE_KEY") \
+            -o ../backup-bundle.tar.gz ./*.bundle.tar.gz.age
+          tar -xzf ../backup-bundle.tar.gz -C ..
+          rm -f ../backup-bundle.tar.gz
+          test -s ../prod.dump
+          test -s ../prod-checks.txt
+          test -s ../prod-core.txt
+      - name: Restore, compare, and prove negative control
         env:
           PGPASSWORD: restore
+          PGOPTIONS: "-c TimeZone=UTC"
         run: |
           set -euo pipefail
           R="-h localhost -U postgres"
-          psql $R -q -d postgres -c "create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin; create role supabase_admin nologin; create role authenticator nologin; create role dashboard_user nologin;"
-          psql $R -q -d postgres -c "create database restoretest"
-          psql $R -q -d restoretest -c "create schema extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists pgcrypto; create extension if not exists pg_trgm schema extensions;"
+          cleanup_restore() {
+            dropdb $R --if-exists restoretest >/dev/null 2>&1 || true
+          }
+          trap cleanup_restore EXIT
+
+          psql $R -X -q -v ON_ERROR_STOP=1 -d postgres -c "create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin; create role supabase_admin nologin; create role authenticator nologin; create role dashboard_user nologin;"
+          psql $R -X -q -v ON_ERROR_STOP=1 -d postgres -c "create database restoretest"
+          psql $R -X -q -v ON_ERROR_STOP=1 -d restoretest -c "create schema extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists pg_trgm schema extensions;"
+
           START=$(date +%s)
           pg_restore $R --no-owner -d restoretest prod.dump 2> restore.log || true
           echo "pg_restore took $(( $(date +%s) - START )) s"
-          grep "error:" restore.log | grep -v 'schema "public" already exists' && { echo "unexpected restore errors"; exit 1; } || true
-          psql $R -At -F'|' -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
-          cat restored-checks.txt
-          diff art/*.checks.txt restored-checks.txt && echo "DRILL OK: the owner key opened the real backup and the restored copy matches the checks file"
-          echo "--- core tables on the restored copy (compare with the same file run on production)"
-          psql $R -At -F'|' -d restoretest -f scripts/backup-core-checks.sql | tee core-restored.txt
+          if grep "error:" restore.log | grep -v 'schema "public" already exists'; then
+            echo "unexpected restore errors"
+            exit 1
+          fi
+
+          # The audit_log sanitizer normalizes actor_email on INSERT.
+          NON_NULL_ACTOR_EMAIL=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest \
+            -c "SELECT count(*) FROM public.audit_log WHERE actor_email IS NOT NULL")
+          if [ "$NON_NULL_ACTOR_EMAIL" != "0" ]; then
+            echo "AUDIT LOG SANITIZE FAIL: found $NON_NULL_ACTOR_EMAIL non-null actor_email values after restore"
+            exit 1
+          fi
+          echo "AUDIT LOG SANITIZE OK: actor_email is null on every restored audit_log row"
+
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
+          diff -u prod-checks.txt restored-checks.txt
+          echo "RESTORE CHECK OK: restored schema metadata matches encrypted baseline"
+
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-core-checks.sql > restored-core.txt
+          python3 scripts/compare-backup-core-checks.py prod-core.txt restored-core.txt
+          echo "CORE CHECK OK: every restored table count and SHA-256 matches encrypted baseline"
+
+          # Negative controls run independently against the disposable restored database.
+          HAS_SCHEMA_MIGRATIONS=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest \
+            -c "SELECT to_regclass('public.schema_migrations') IS NOT NULL")
+          if [ "$HAS_SCHEMA_MIGRATIONS" != "t" ]; then
+            echo "NEGATIVE CONTROL FAIL: public.schema_migrations does not exist"
+            exit 1
+          fi
+          ORIGINAL_SCHEMA_NAME_B64=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest -c \
+            "SELECT encode(convert_to(name, 'UTF8'), 'base64')
+             FROM public.schema_migrations
+             WHERE version = (SELECT min(version) FROM public.schema_migrations)")
+          if [ -z "$ORIGINAL_SCHEMA_NAME_B64" ]; then
+            echo "NEGATIVE CONTROL FAIL: could not capture original schema_migrations value"
+            exit 1
+          fi
+          CHANGED=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest -c \
+            "UPDATE public.schema_migrations
+             SET name = name || '__restore_negative_control__'
+             WHERE version = (SELECT min(version) FROM public.schema_migrations)
+             RETURNING version")
+          if [ "$(printf '%s\n' "$CHANGED" | sed '/^$/d' | wc -l)" -ne 1 ]; then
+            echo "NEGATIVE CONTROL FAIL: expected exactly one schema_migrations row to change"
+            exit 1
+          fi
+
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-core-checks.sql > schema-negative-control-core.txt
+          set +e
+          python3 scripts/compare-backup-core-checks.py prod-core.txt schema-negative-control-core.txt > schema-negative-control-result.txt
+          SCHEMA_COMPARE_STATUS=$?
+          set -e
+          if [ "$SCHEMA_COMPARE_STATUS" -ne 1 ] || ! grep -Eq '^public\.schema_migrations \|.* \| FAIL$' schema-negative-control-result.txt; then
+            echo "NEGATIVE CONTROL FAIL: schema_migrations tampering was not independently detected"
+            cat schema-negative-control-result.txt
+            exit 1
+          fi
+          echo "SCHEMA MIGRATIONS NEGATIVE CONTROL OK: isolated tampering detected"
+
+          # Restore the exact original value so the audit_log control is tested independently.
+          psql $R -X -q -v ON_ERROR_STOP=1 -v original_name_b64="$ORIGINAL_SCHEMA_NAME_B64" -d restoretest <<'SQL'
+          UPDATE public.schema_migrations
+          SET name = convert_from(decode(:'original_name_b64', 'base64'), 'UTF8')
+          WHERE version = (SELECT min(version) FROM public.schema_migrations);
+          SQL
+
+          # This trigger change is confined to restoretest, the disposable local database dropped by cleanup_restore.
+          psql $R -X -q -v ON_ERROR_STOP=1 -d restoretest -c \
+            "ALTER TABLE public.audit_log DISABLE TRIGGER audit_log_no_update_delete"
+          AUDIT_CHANGED=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest -c \
+            "UPDATE public.audit_log
+             SET action = action || '__restore_negative_control__'
+             WHERE id = (SELECT min(id) FROM public.audit_log)
+             RETURNING id")
+          if [ "$(printf '%s\n' "$AUDIT_CHANGED" | sed '/^$/d' | wc -l)" -ne 1 ]; then
+            echo "NEGATIVE CONTROL FAIL: expected exactly one audit_log row to change"
+            exit 1
+          fi
+
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-core-checks.sql > audit-negative-control-core.txt
+          set +e
+          python3 scripts/compare-backup-core-checks.py prod-core.txt audit-negative-control-core.txt > audit-negative-control-result.txt
+          AUDIT_COMPARE_STATUS=$?
+          set -e
+          if [ "$AUDIT_COMPARE_STATUS" -ne 1 ] || ! grep -Eq '^public\.audit_log \|.* \| FAIL$' audit-negative-control-result.txt; then
+            echo "NEGATIVE CONTROL FAIL: audit_log tampering was not independently detected"
+            cat audit-negative-control-result.txt
+            exit 1
+          fi
+          echo "AUDIT LOG NEGATIVE CONTROL OK: isolated tampering detected"
+          echo "NEGATIVE CONTROL PASS: schema_migrations and audit_log tampering were independently detected"

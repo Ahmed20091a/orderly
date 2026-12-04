@@ -1,0 +1,113 @@
+# DR readiness: what is proven, what is not (2026-12-04)
+
+Read-only assessment. Nothing in this file changes production. This document records workflow evidence by run ID. Detailed production identifiers and timestamps are intentionally omitted.
+
+## a. Production vs restored core tables - PROVEN, numbers match
+
+Workflow `db-backup` run 47329683646 (commit c12dfa4, the recorded run time) dumped production,
+restored the dump into an isolated Postgres 17, and ran `scripts/backup-core-checks.sql` on both
+sides. The diff was empty and the log printed `CORE CHECK OK: core row counts and checksums match production`.
+
+| check | production | restored copy |
+| --- | --- | --- |
+| orders | 289 / [digest withheld] | identical |
+| sellers | 10 / [digest withheld] | identical |
+| products | 2 / [digest withheld] | identical |
+| order_items | 289 / [digest withheld] | identical |
+| order_payments | 5 / [digest withheld] | identical |
+| order_payments_amount_sum | 89800 | identical |
+| orders_total_sum | 43470.00 | identical |
+| auth_users | 12 | identical |
+| auth_mfa_factors | 1 | identical |
+
+Schema shape was compared too and matched: tables 36, rls_enabled 36, policies 41, triggers 34,
+functions 157, indexes 73, constraints 153, schema_md5 [digest withheld], plus
+`RESTORE CHECK OK: restored copy matches production`. The permanent-refund guard still fires on
+the restored copy (`REFUND GUARD OK`).
+
+The owner-key link is separately proven by `restore-drill` run 47262685417 (commit 6103986,
+the recorded run time): artifact 15806378103, `sha256sum -c` OK, decrypted with the owner's age
+key, `pg_restore took 0 s`, `DRILL OK`. Its core numbers were taken from a backup made at
+03:53:26Z, so two of them differ from today's values for a known reason: the backup predates a seller created at 05:34Z, so the seller checksum differs; it also predates the 05:33Z deletion of a test account, so the backup contains one additional MFA factor.
+
+## b. Storage objects - NOT COVERED, and nothing is stored today
+
+- `pg_dump` runs with `-n public -n auth` only. The `storage` schema and any file bytes are not
+  in the dump.
+- Production holds zero files: `storage.buckets` = 0, `storage.objects` = 0 (checked 2026-12-04).
+- So there is nothing to lose right now, and no recovery path for files if uploads are ever added.
+  If uploads ship, the backup must gain a bucket export first.
+
+## c. Supabase native backups and PITR - PARTLY VISIBLE, plan-level setting NOT verified
+
+- From the database: `archive_mode = on`, `wal_level = logical`,
+  `archive_command = /usr/bin/admin-mgr wal-push %p >> /var/log/wal-g/wal-push.log`, i.e. WAL
+  archiving (wal-g) is running on the instance. That is the machinery PITR rides on.
+- Not visible from here: whether the project's plan has PITR switched on, its retention window,
+  and whether a restore to a point in time has ever been exercised. Those are dashboard facts.
+  There is no Supabase Management API token in the vault, so I could not read them. Reading them
+  needs either the dashboard (I can open it in the browser on the owner's word) or a Management
+  API token.
+- Native daily backups: the same dashboard fact, unverified from here. The team's own encrypted
+  dump is the one with proven evidence.
+
+## d. What a complete recovery takes, and what is still missing
+
+Steps (from docs/RECOVERY.md, now exercised in part): download the newest artifact, decrypt with
+the owner's age key, create a new Supabase project, enable pgcrypto and pg_trgm,
+`pg_restore --no-owner -n public -n auth`, compare counts and SHA-256 core checksums, redo the Auth dashboard settings, set
+new API keys in Vercel, redeploy, `/api/health`, one login, admin sign-in (the TOTP factor comes
+back with the dump).
+
+Measured timings: dump 38 s, restore under 1 s for this data size, encrypt under 1 s, artifact
+upload 2 s, whole job 74 s. Human steps (new project, auth settings, Vercel envs) are the real
+cost and are not timed anywhere.
+
+Still missing for a certified DR position:
+1. PITR: unverified (see c). Without it the recovery point is the last daily artifact, i.e. up to
+   24 hours of loss; with it, minutes. Nobody has stated the acceptable RPO.
+2. Auth dashboard settings are hand-rebuilt from a checklist that lives in a doc, not in the
+   backup. No export exists.
+3. Vercel and gateway secrets (Brevo SMTP, sealing key, cron secret) are re-entered by hand.
+4. No storage coverage (b).
+5. Artifacts live 30 days in the same GitHub org as the code; there is no off-site copy.
+6. No timed end-to-end restore into a real Supabase project, only into a local Postgres 17.
+
+
+## e. Updated deterministic workflow design (2026-12-04)
+
+The table above is the earlier MD5 evidence. The current SHA-256 workflow was executed
+at commit `233aac6` and again at commit `f64bdde`; the corresponding run IDs and success
+markers are recorded below.
+
+The updated `db-backup` workflow now requires an explicit `postgres://` or
+`postgresql://` URI with a hostname, database path, and explicit port 5432. A libpq keyword
+conninfo string is rejected. The production connection uses read-only transaction settings and
+does not echo the connection string or secret. A single exported repeatable-read, read-only
+snapshot is shared by the baseline queries and `pg_dump`.
+
+The updated `restore-drill` compares deterministic per-table SHA-256 checksums and row counts,
+rejects an empty or mismatched table set, and prints expected/actual values with PASS/FAIL.
+Its negative control changes only the isolated restored copy and must be detected by the same
+comparison. The success log markers are `CORE CHECK OK`, `RESTORE CHECK OK`, and
+`NEGATIVE CONTROL PASS`.
+
+The updated workflows were executed successfully on 2026-12-04 at commit `233aac6`.
+`db-backup` run 47361763004 printed `CORE CHECK OK`; `restore-drill` run 47362047710
+printed `RESTORE CHECK OK` and `NEGATIVE CONTROL PASS`. Both runs completed successfully,
+confirming the encrypted backup and isolated PostgreSQL 17 restore checks for this commit.
+
+They were executed successfully again at commit `f64bdde`: `db-backup` run 47376169223
+printed `CORE CHECK OK`; `restore-drill` run 47376427179 printed `CORE CHECK OK`,
+`RESTORE CHECK OK`, and `NEGATIVE CONTROL PASS`. Both runs completed successfully.
+
+## f. Explicitly not covered
+
+- **Supabase Storage object bytes and recovery:** NOT COVERED. Evidence needed is a separate
+  Storage export/restore procedure plus a successful isolated restore with object counts and
+  content checksums.
+- **Supabase PITR and managed recovery:** NOT COVERED / UNVERIFIED. Evidence needed is current
+  dashboard or supported Management API evidence of enablement and retention, followed by a
+  successful isolated managed restore and application checks.
+- **Auth dashboard settings, external secrets, off-site artifact retention, and a timed restore
+  into a real Supabase project:** NOT COVERED by this local PostgreSQL restore drill.
