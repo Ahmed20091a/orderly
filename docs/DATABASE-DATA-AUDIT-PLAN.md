@@ -13,7 +13,7 @@ Method: read-only SQL only. No cleanup, archive creation, schema change, or data
 - Audit query submitted: **2026-12-04 13:30:18.467 UTC**.
 - Per-seller breakdown submitted separately: **2026-12-04 13:31:04.460 UTC**.
 - Result: **69 check rows** returned. This is the assistant's own production read-only run, not the seeded CI run.
-- Human CLI equivalent, when a production read-only connection is available: `psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -F'|' -f scripts/data-audit-readonly.sql`. Never omit `-v ON_ERROR_STOP=1`.
+- Human CLI equivalent, when a production read-only connection is available: `psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -At -F'|' -f scripts/data-audit-readonly.sql`. Never omit `-v ON_ERROR_STOP=1`.
 
 ### 1.2 Actual output summary (69 rows)
 
