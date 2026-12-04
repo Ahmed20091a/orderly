@@ -25,6 +25,20 @@ const { rows } = await client.query(`
          p.prosrc as src
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public'`);
+
+// Row-level security map: read from pg_policies and pg_class so the counts and the deny-all list
+// are never typed by hand and never go stale.
+const rls = (await client.query(`
+  select
+    (select count(*) from pg_policies where schemaname = 'public') as policies,
+    (select count(distinct tablename) from pg_policies where schemaname = 'public') as policy_tables,
+    (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity) as rls_tables,
+    (select coalesce(json_agg(c.relname order by c.relname), '[]'::json) from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity
+        and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname)) as deny_all`
+)).rows[0];
 await client.end();
 
 const SIGNIN = new Set(["admin_access", "admin_email_verified", "admin_issue_email_code", "admin_totp_required", "admin_verify_email_code"]);
@@ -71,7 +85,7 @@ for (const r of rows) {
 const out = [];
 out.push("# Database function audit\n");
 out.push(
-  `Generated from the live database on ${new Date().toISOString().slice(0, 10)} by \`scripts/function-audit.mjs\`, which reads \`pg_proc\`, \`aclexplode\` and the function bodies. ${rows.length} functions in \`public\`.\n`,
+  `Generated from the live database on ${new Date().toISOString().slice(0, 10)} by \`scripts/function-audit.mjs\`, which reads \`pg_proc\`, \`aclexplode\`, the function bodies, \`pg_policies\` and \`pg_class\`. ${rows.length} functions in \`public\`.\n`,
 );
 out.push(
   "Every function is listed with its signature, whether it is `SECURITY DEFINER`, its `search_path` pin, the API roles that may execute it, and the caller check inside it. A `SECURITY DEFINER` function runs as the owner, so row level security does not apply inside it: the check in the body is the only gate, which is why each one is listed with its guard.\n",
@@ -100,6 +114,23 @@ for (const k of ORDER) {
   }
   out.push("");
 }
+out.push("## Paymob webhook trust (curated, not generated)\n");
+out.push(
+  "The HMAC secret is per seller, never shared. The callback URL itself carries the seller id\n" +
+    "(`/api/webhooks/paymob/<seller id>`); the handler loads that seller's own sealed Paymob row with\n" +
+    "`get_gateway_for_webhook` and verifies the signature with that seller's HMAC secret only. A\n" +
+    "callback signed by any other account fails. After the signature, the integration id must be on\n" +
+    "the seller's own allowlist, the Paymob order id must match the intention stored at pay time\n" +
+    "(0072), and the amount is read from the locked order row, never from the payload.\n",
+);
+out.push("## Row-level security map\n");
+out.push(
+  `${rls.policies} policies cover ${rls.policy_tables} tables directly. ${rls.rls_tables} tables have RLS enabled; ` +
+    `${rls.deny_all.length} of them have no policy at all (${rls.deny_all.join(", ")}): intentionally deny-all, ` +
+    "reached only through the service role or security-definer functions. `platform_settings` is read through the whitelist view " +
+    "`platform_settings_public` (0074/0075).\n",
+);
+
 mkdirSync("docs", { recursive: true });
 writeFileSync("docs/security-function-audit.md", out.join("\n"));
 console.log(`docs/security-function-audit.md written: ${rows.length} functions`);

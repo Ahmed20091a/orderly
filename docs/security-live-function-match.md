@@ -1,10 +1,10 @@
 # Live DB vs migrations — function match (condition 2 evidence)
 
-Generated from the LIVE database (pg_proc) and supabase/migrations (130 files), 2026-12-03T15:02:22.407Z.
+Generated from the LIVE database (pg_proc) and supabase/migrations (142 files), 2026-12-04T21:59:58.967Z.
 Functions matched by name + parameter count; last migration definition wins; drops honored.
 
-- Functions expected from migrations: 152
-- Functions live in public schema: 152
+- Functions expected from migrations: 157
+- Functions live in public schema: 157
 - Missing live (in migrations, not in DB): 0
 - Parameter-count drift: 0
 - Extra live (in DB, no migration defines them): 0

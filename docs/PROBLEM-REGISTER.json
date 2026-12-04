@@ -180,9 +180,9 @@
      "مؤجل بقرار أحمد"
     ],
     [
-     "open",
+     "fixed",
      "كل الأدلة من الـ builder وسكربت المطابقة بالاسم+عدد المعاملات (شرط 2)",
-     "مفتوح"
+     "docs/security-function-audit.md (157 دالة، متولّد 2026-12-04) + docs/security-live-function-match.md (157/157، drift 0) — الاتنين من نفس السكربتات"
     ],
     [
      "open",
