@@ -152,6 +152,7 @@ jobs:
       - name: Restore locally and compare the same snapshot
         env:
           PGPASSWORD: restore
+          PGOPTIONS: "-c TimeZone=UTC"
         run: |
           set -euo pipefail
           R="-h localhost -U postgres"
