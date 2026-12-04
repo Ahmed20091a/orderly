@@ -1,7 +1,7 @@
 {
- "updated": "2026-12-05 01:45 EET (db 4 اتقفل؛ db 6 partial؛ speed 4 partial + إصلاح جولة المراجعة)",
+ "updated": "2026-12-05 01:52 EET (5 بنود paid-only اتقفلت بقرار أحمد كـ accepted: email 6/7، security 12، ops 4، db 6؛ والباقي زي ما هو)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324)",
- "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
+ "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
   {
    "id": "email",
@@ -33,14 +33,14 @@
      "v10.1.51 after()"
     ],
     [
-     "partial",
+     "accepted",
      "ميلات الكود/الاستعادة ممكن توصل سبام",
-     "تلميح للمستخدم + هيدرز، مش محلولة"
+     "تلميح للمستخدم + هيدرز، مش محلولة | مقبول بقرار أحمد 5-12: الحل الحقيقي محتاج دومين إرسال مدفوع (SPF/DKIM/DMARC) — مش متصلّح تقنيًا، التلميح والهيدرز اللي موجودين هما أقصى حاجة ببلاش"
     ],
     [
-     "open",
+     "accepted",
      "دومين إرسال خاص (SPF/DKIM/DMARC)",
-     "محتاج دومين مدفوع، مرفوض"
+     "محتاج دومين مدفوع، مرفوض | مقبول بقرار أحمد 5-12: دومين إرسال خاص محتاج شراء دومين — مفيش حل مجاني مطابق"
     ],
     [
      "fixed",
@@ -185,9 +185,9 @@
      "docs/security-function-audit.md (157 دالة، متولّد 2026-12-04) + docs/security-live-function-match.md (157/157، drift 0) — الاتنين من نفس السكربتات"
     ],
     [
-     "open",
+     "accepted",
      "مفيش مراجعة أمنية مستقلة خارجية",
-     "مفتوح"
+     "مفتوح | مقبول بقرار أحمد 5-12: المراجعة الخارجية المستقلة محتاجة مراجع مدفوع — الشغل الداخلي والمراجعات اللي عندنا (Gemini/Muse/ChatGPT) مش بديل عنها، والبند مش متصلّح تقنيًا"
     ],
     [
      "fixed",
@@ -332,9 +332,9 @@
      "0129: ٥ فهارس FK (order_payments/help_tickets seller+user, push_subscriptions admin_user, payment_exception_notifications seller) مطبقة على الإنتاج 16:29 | أُغلق 4-12 بأمر أحمد بعد تحقق لايف على الإنتاج: الفهارس الخمسة موجودة (0129، 21a5cbc)، 0 مفتاح أجنبي غير مغطّى من 33"
     ],
     [
-     "partial",
+     "accepted",
      "قاعدة بيانات واحدة (نقطة فشل واحدة)",
-     "نسخ مشفّر كل ساعة: db-backup بقى cron 0 * * * * جنب اليومي 17 2 * * *، واحتفاظ 7 أيام للساعي و30 لليومي واليدوي، وrestore-drill بقى أسبوعي (30 4 * * 0) وبيفتح أحدث نسخة بمفتاح المالك فبيختبر نسخة عمرها ≤ ساعة، والاتنين بيفتحوا issue لو فشلوا | RPO من 24 ساعة لأقل من ساعة، كله مجاني: ≈900 من 2000 دقيقة Actions شهريًا و≈120MB من 500MB | لسه مش fixed: قاعدة واحدة، مفيش replica ولا failover (مجانًا مش موجود)، RTO زي ما هو، والـ storage مش مغطّى — التفاصيل في DR-READINESS قسم g | تنبيه 5-12 01:25: GitHub Actions وقف يشغّل أي job على الحساب من 23:15Z (رسالة الفاتورة/حد الإنفاق) فمفيش نسخة ساعية بتتعمل لحد ما الحساب يتظبط — التفاصيل في DR-READINESS قسم g.1"
+     "نسخ مشفّر كل ساعة: db-backup بقى cron 0 * * * * جنب اليومي 17 2 * * *، واحتفاظ 7 أيام للساعي و30 لليومي واليدوي، وrestore-drill بقى أسبوعي (30 4 * * 0) وبيفتح أحدث نسخة بمفتاح المالك فبيختبر نسخة عمرها ≤ ساعة، والاتنين بيفتحوا issue لو فشلوا | RPO من 24 ساعة لأقل من ساعة، كله مجاني: ≈900 من 2000 دقيقة Actions شهريًا و≈120MB من 500MB | لسه مش fixed: قاعدة واحدة، مفيش replica ولا failover (مجانًا مش موجود)، RTO زي ما هو، والـ storage مش مغطّى — التفاصيل في DR-READINESS قسم g | تنبيه 5-12 01:25: GitHub Actions وقف يشغّل أي job على الحساب من 23:15Z (رسالة الفاتورة/حد الإنفاق) فمفيش نسخة ساعية بتتعمل لحد ما الحساب يتظبط — التفاصيل في DR-READINESS قسم g.1 | مقبول بقرار أحمد 5-12 (الجزء المدفوع): التكرار التلقائي (replica/failover) وPITR محتاجين خطة مدفوعة. اللي اتعمل مجانًا: نسخ مشفّر كل ساعة + drill أسبوعي (38143d6) — بس لسه مش شغالين لأن GitHub Actions موقوف بسبب الفاتورة/حد الإنفاق. يعني البند مقبول كمخاطرة، مش متصلّح"
     ],
     [
      "fixed",
@@ -516,9 +516,9 @@
      "مفتوح"
     ],
     [
-     "open",
+     "accepted",
      "دومين .com (لا إنفاق)",
-     "مرفوض حاليًا"
+     "مرفوض حاليًا | مقبول بقرار أحمد 5-12: دومين .com محتاج دفع — الموقع شغال على دومين Vercel المجاني"
     ]
    ]
   },

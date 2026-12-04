@@ -10,7 +10,7 @@ def mix(t):
     return ''.join(out)
 
 d=json.load(open(sys.argv[1]));out=sys.argv[2]
-sym={"fixed":("✓","fixed"),"partial":("◐","partial"),"open":("✗","open"),"awaiting":("⏳","awaiting")}
+sym={"fixed":("✓","fixed"),"partial":("◐","partial"),"open":("✗","open"),"awaiting":("⏳","awaiting"),"accepted":("💳","accepted")}
 tot={k:0 for k in sym}
 cards=[]
 for s in d['sections']:
@@ -18,7 +18,7 @@ for s in d['sections']:
     for i,(st,t,n) in enumerate(s['items'],1):
         c[st]+=1;tot[st]+=1
         rows.append(f'<div class="it {st}"><span class="mk">{sym[st][0]}</span><div><div class="t"><span class="no">{i}</span> {mix(t)}</div><div class="n">{mix(n)}</div></div></div>')
-    cards.append(f'<section><h2>{html.escape(s["title"])}<span class="cnt"><b class="g">{c["fixed"]}✓</b> <b class="w">{c["awaiting"]}⏳</b> <b class="a">{c["partial"]}◐</b> <b class="r">{c["open"]}✗</b></span></h2>{"".join(rows)}</section>')
+    cards.append(f'<section><h2>{html.escape(s["title"])}<span class="cnt"><b class="g">{c["fixed"]}✓</b> <b class="w">{c["awaiting"]}⏳</b> <b class="a">{c["partial"]}◐</b> <b class="r">{c["open"]}✗</b> <b class="w">{c["accepted"]}💳</b></span></h2>{"".join(rows)}</section>')
 n=sum(tot.values())
 page=f'''<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>
 *{{box-sizing:border-box}}body{{margin:0;background:#0f1b1a;color:#e8f1ef;font-family:"Noto Sans Arabic","DejaVu Sans",sans-serif;width:4400px;padding:48px}}
@@ -37,9 +37,10 @@ h2{{break-after:avoid;margin:0 0 12px;font-size:36px;display:flex;justify-conten
 .it.awaiting{{background:#12283a}}.it.awaiting .mk{{background:#0369a1;color:#dff3ff}}
 .it.partial{{background:#2c2610}}.it.partial .mk{{background:#a8780b;color:#fff3cf}}
 .it.open{{background:#3a1717;border-right:5px solid #ff5d5d}}.it.open .mk{{background:#d63c3c;color:#fff}}.it.open .t{{font-weight:700;color:#ffd6d6}}
+.it.accepted{{background:#101f2c}}.it.accepted .mk{{background:#2b6cb0;color:#e6f2ff}}.it.accepted .t{{color:#dbe9f6}}
 footer{{color:#8fa8a3;font-size:22px;margin-top:10px}}
 </style><body><header><div><h1>لوحة مشاكل Orderly</h1><div class="sub"><bdi>{html.escape(d["version"])}</bdi> · آخر تحديث <bdi>{html.escape(d["updated"])}</bdi> · <bdi>{n}</bdi> بند</div></div>
-<div class="stats"><div class="st g">{tot["fixed"]}<small>اتصلّح ✓</small></div><div class="st w">{tot["awaiting"]}<small>مستني مراجعة ⏳</small></div><div class="st a">{tot["partial"]}<small>جزئي ◐</small></div><div class="st r">{tot["open"]}<small>مفتوح ✗</small></div></div></header>
+<div class="stats"><div class="st g">{tot["fixed"]}<small>اتصلّح ✓</small></div><div class="st w">{tot["awaiting"]}<small>مستني مراجعة ⏳</small></div><div class="st a">{tot["partial"]}<small>جزئي ◐</small></div><div class="st r">{tot["open"]}<small>مفتوح ✗</small></div><div class="st w">{tot["accepted"]}<small>مقبول بقرار المالك - محتاج دفع</small></div></div></header>
 <div class="legend">✓ اتصلّح وتم التأكد ووافق عليه المراجعون · ⏳ اتصلّح واتأكدنا منه ومستني موافقة المراجعين · ◐ جزئي (مخفف أو مثبت في الكود فقط) · ✗ مفتوح (أحمر) · مفيش ادعاء 100%، والقائمة مرقّمة داخل كل قسم (مثلًا: الإيميل 6)، وبتتحدث مع كل مشكلة جديدة أو إصلاح</div>
 <div class="cols">{"".join(cards)}</div><footer>المصدر: docs/PROBLEM-REGISTER.json في الريبو · فيديو MEDOCODE الستة خطوات مغطّاة في قسمي السرعة وقاعدة البيانات</footer></body></html>'''
 open(out,'w').write(page)
