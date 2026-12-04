@@ -97,6 +97,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: تثبيت عميل PostgreSQL للـ psql audit
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
       - name: تثبيت
         run: npm ci --no-audit --no-fund
       - name: التأكد من اتصال PostgreSQL
