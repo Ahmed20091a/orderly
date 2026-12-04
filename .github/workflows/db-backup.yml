@@ -83,7 +83,7 @@ jobs:
           password = unquote(parsed.password or "")
           if not values["PGDATABASE"] or not values["PGUSER"]:
               raise SystemExit("BACKUP_DB_URL must include a database and username")
-          if any("\\n" in value or "\\r" in value for value in [*values.values(), password]):
+          if any("\n" in value or "\r" in value for value in [*values.values(), password]):
               raise SystemExit("BACKUP_DB_URL contains invalid newline characters")
 
           slash = chr(92)
@@ -93,16 +93,17 @@ jobs:
           entry = ":".join(pgpass_escape(values[key]) for key in
                            ("PGHOST", "PGPORT", "PGDATABASE", "PGUSER"))
           pgpass = Path.home() / ".pgpass"
-          pgpass.write_text(entry + ":" + pgpass_escape(password) + "\\n", encoding="utf-8")
+          pgpass.write_text(entry + ":" + pgpass_escape(password) + "\n", encoding="utf-8")
           pgpass.chmod(0o600)
 
           # GITHUB_ENV persists safe connection fields to later steps; pg.env also
           # exports them into this currently running shell without exposing password.
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               for key, value in values.items():
-                  env.write(f"{key}={value}\\n")
+                  if key != "PGSSLMODE":
+                      env.write(f"{key}={value}\n")
           Path("pg.env").write_text(
-              "\\n".join(f"export {key}={shlex.quote(value)}" for key, value in values.items()) + "\\n",
+              "\n".join(f"export {key}={shlex.quote(value)}" for key, value in values.items()) + "\n",
               encoding="utf-8",
           )
           Path("pg.env").chmod(0o600)
