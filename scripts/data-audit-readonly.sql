@@ -40,11 +40,18 @@ order_total_mismatches AS (
   WHERE o.total IS DISTINCT FROM
     greatest(coalesce(i.items_total, 0) + o.shipping_fee - o.discount, 0)
 ),
-paid_payment_amount_mismatches AS (
+payment_amount_differences_all_outcomes AS (
   SELECT p.id
   FROM public.order_payments AS p
   JOIN public.orders AS o ON o.id = p.order_id
   WHERE p.amount_cents IS DISTINCT FROM round(o.total * 100)::bigint
+),
+paid_payment_amount_mismatches AS (
+  SELECT p.id
+  FROM public.order_payments AS p
+  JOIN public.orders AS o ON o.id = p.order_id
+  WHERE p.outcome = 'paid'
+    AND p.amount_cents IS DISTINCT FROM round(o.total * 100)::bigint
 ),
 orphan_order_items AS (
   SELECT i.id
@@ -142,9 +149,8 @@ required_nulls AS (
 required_null_summary AS (
   SELECT field_name, count(*)::bigint AS finding_count,
          (SELECT string_agg(x.id::text, ', ' ORDER BY x.id)
-          FROM (SELECT rn.id FROM required_nulls AS rn2
-                JOIN required_nulls AS rn ON rn.field_name = rn2.field_name
-                WHERE rn2.field_name = required_nulls.field_name
+          FROM (SELECT rn.id FROM required_nulls AS rn
+                WHERE rn.field_name = required_nulls.field_name
                 ORDER BY rn.id LIMIT 5) AS x) AS sample_ids
   FROM required_nulls
   GROUP BY field_name
@@ -173,7 +179,7 @@ demo_test_sellers AS (
   WHERE lower(coalesce(s.store_name, '') || ' ' ||
               coalesce(s.store_slug, '') || ' ' ||
               coalesce(s.email, '')) ~
-        '(paytest|demo|test|sample|fixture|seed|@example\\.com$|@test\\.)'
+        '(paytest|demo|test|sample|fixture|seed|@example[.]com$|@test[.])'
 ),
 demo_test_orders AS (
   SELECT o.id
@@ -205,8 +211,8 @@ findings AS (
   UNION ALL
   SELECT 'payment_amount_differences_all_outcomes', count(*)::bigint,
          (SELECT string_agg(id::text, ', ' ORDER BY id)
-          FROM (SELECT id FROM paid_payment_amount_mismatches ORDER BY id LIMIT 5) q)
-  FROM paid_payment_amount_mismatches
+          FROM (SELECT id FROM payment_amount_differences_all_outcomes ORDER BY id LIMIT 5) q)
+  FROM payment_amount_differences_all_outcomes
   UNION ALL
   SELECT 'paid_payment_amount_mismatches', count(*)::bigint,
          (SELECT string_agg(id::text, ', ' ORDER BY id)
