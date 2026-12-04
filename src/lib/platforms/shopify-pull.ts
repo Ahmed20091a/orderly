@@ -2,7 +2,7 @@ import { money, type ParsedOrder } from "./orders";
 
 // Shopify Admin GraphQL, orders query (shopify.dev/docs/api/admin-graphql). Needs the read_orders scope.
 export const SHOPIFY_API_VERSION = "2026-07";
-const HOST = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
+const HOST = /^[a-z0-9](?:[a-z0-9-]{0,59}[a-z0-9])?\.myshopify\.com$/;
 const MAX_BYTES = 1_000_000;
 
 /** Accepts "name", "name.myshopify.com" or a pasted https address, and returns the fixed-form host, or null. */

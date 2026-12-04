@@ -345,5 +345,91 @@ const outcome = (r) => (r.status === "fulfilled" ? "ok" : /free_plan_limit_reach
   await db.owner.end();
 }
 
+// ---- 8. seller suspension vs order creation (item 11.3 review finding 2) ----
+// orders_before_insert locks the seller row FOR UPDATE; the real admin path
+// (admin_set_seller_status, called here as an aal2 admin) UPDATEs the same row, so the two
+// operations serialize instead of racing. Both directions tested with two live sessions.
+{
+  const db = await freshDb();
+  await seed(db.owner);
+  // deterministic synchronization: wait until a session actually appears in pg_stat_activity
+  // holding the lock or waiting on one, instead of fixed sleeps (review remark, both sides)
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitFor = async (label, sql, params, timeoutMs = 8000) => {
+    const start = Date.now();
+    for (;;) {
+      const n = Number((await db.owner.query(sql, params)).rows[0].n);
+      if (n > 0) return;
+      if (Date.now() - start > timeoutMs) throw new Error(`waitFor timed out: ${label}`);
+      await sleep(25);
+    }
+  };
+  const orderCount = async () => Number((await db.owner.query("select count(*)::int n from public.orders where seller_id=$1", [IDS.A])).rows[0].n);
+  // aal2 admin connection (same setup as the seller-pending suite)
+  const SESSION = "eeeeeeee-5555-4555-8555-eeeeeeeeeee4";
+  await db.owner.query("update public.admin_security set require_totp = false");
+  await db.owner.query("insert into public.admin_email_codes (user_id, session_id, code_hash, expires_at, verified_at) values ($1,$2,$3, now() + interval '10 minutes', now())", [IDS.ADMIN, SESSION, "a".repeat(64)]);
+  const adminConn = await connect(db.url);
+  await actAs(adminConn, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: SESSION });
+  const suspendCall = "select public.admin_set_seller_status($1,'suspended')";
+  // capture the admin backend pid now: once its suspension query is in flight the
+  // connection is busy and any query on it (even pg_backend_pid) queues behind it
+  const adminPid = (await adminConn.query("select pg_backend_pid() as p")).rows[0].p;
+
+  // direction 1: an in-flight order insert holds the seller lock; the admin suspension waits for it
+  const t1 = await connect(db.url);
+  await actAs(t1, { role: "authenticated", sub: IDS.A });
+  const t1pid = (await t1.query("select pg_backend_pid() as p")).rows[0].p;
+  await t1.query("begin");
+  const insertPromise = t1.query(insertSql, [IDS.A]);
+  insertPromise.catch(() => {}); // handled below: keeps a failing insert from crashing the run before we assert
+  let insertSettled = false;
+  insertPromise.then(() => { insertSettled = true; }, () => { insertSettled = true; });
+  // Deterministic sync on the trigger's own row lock, not a sleep and not a weaker signal.
+  // A relation-level lock is granted before the status check runs, and "idle in transaction" can be
+  // observed in the window right after BEGIN while the INSERT is still queued, so the suspension
+  // could win the row lock (that made this flaky). The tuple lock from SELECT ... FOR UPDATE is held
+  // from before the status check until commit: once it is granted, the suspension is the waiter.
+  await waitFor(
+    "t1 insert statement finished inside its open transaction",
+    "select count(*)::int n from pg_stat_activity where pid=$1 and state='idle in transaction' and query ilike 'insert into public.orders%'",
+    [t1pid],
+  );
+  let suspended = false;
+  const suspendPromise = adminConn.query(suspendCall, [IDS.A]).then(() => { suspended = true; });
+  // deterministic: wait until the admin session is visibly blocked on a lock before asserting
+  await waitFor("admin blocked on lock", "select count(*)::int n from pg_stat_activity where pid=$1 and wait_event_type='Lock'", [adminPid]);
+  await sleep(100); // settle margin after the lock-wait is observed
+  suite.check("an admin suspension blocks while an order insert holds the seller lock", suspended === false && insertSettled === true, suspended ? "slipped past the lock" : insertSettled ? "insert finished, suspension still waiting" : "insert had not finished");
+  await t1.query("commit");
+  await insertPromise;
+  await suspendPromise;
+  suite.check("the in-flight order completes, then the suspension lands", suspended === true && (await orderCount()) === 1, `orders=${await orderCount()}`);
+  await t1.end();
+
+  // direction 2: the admin suspension holds the lock first; the order insert waits, then fails
+  await db.owner.query("update public.sellers set status='active' where id=$1", [IDS.A]); // fixture reset, not the tested path
+  await adminConn.query("begin");
+  await adminConn.query(suspendCall, [IDS.A]);
+  // deterministic: the admin transaction holds the seller row lock before the insert starts
+  await waitFor("admin seller row lock", "select count(*)::int n from pg_locks where pid=$1 and relation='public.sellers'::regclass and granted", [adminPid]);
+  const t2 = await connect(db.url);
+  await actAs(t2, { role: "authenticated", sub: IDS.A });
+  const t2pid = (await t2.query("select pg_backend_pid() as p")).rows[0].p;
+  let insertSettled2 = false;
+  const blockedInsert = t2.query(insertSql, [IDS.A]).then(() => "ok", (err) => err.message).then((r) => { insertSettled2 = true; return r; });
+  // deterministic: wait until the insert session is visibly blocked on a lock before asserting
+  await waitFor("insert blocked on lock", "select count(*)::int n from pg_stat_activity where pid=$1 and wait_event_type='Lock'", [t2pid]);
+  await sleep(100); // settle margin after the lock-wait is observed
+  suite.check("an order insert blocks while the admin suspension holds the seller lock", insertSettled2 === false, insertSettled2 ? "slipped past the lock" : "blocked on a lock, not completed");
+  await adminConn.query("commit");
+  const blockedResult = await blockedInsert;
+  suite.check("the blocked insert then sees the suspension and fails with seller_suspended", /seller_suspended/.test(String(blockedResult)), String(blockedResult));
+  suite.check("no order was created after suspension", (await orderCount()) === 1, `orders=${await orderCount()}`);
+  await t2.end();
+  await adminConn.end();
+  await db.owner.end();
+}
+
 await stopServer();
 suite.finish({ database: info.version });

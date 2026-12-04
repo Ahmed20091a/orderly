@@ -33,6 +33,23 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/gateways/seal", () => ({ unseal: () => ({ token: "shpat_x" }) }));
 
 import { syncShopify } from "@/lib/platforms/pull-sync";
+import { fetchShopifyOrders, normalizeShopHost } from "@/lib/platforms/shopify-pull";
+
+describe("shopify host validation (network layer, item 11.3 finding 3)", () => {
+  const noFetch = (() => { throw new Error("fetch must not be called for a rejected host"); }) as unknown as typeof fetch;
+  it("rejects non-canonical hosts without any network call", async () => {
+    for (const bad of ["evil.com", "127.0.0.1", "localhost", "169.254.169.254", "x.myshopify.com.evil.com", "x-.myshopify.com", "-x.myshopify.com", "x.myshopify.com:443"]) {
+      const r = await fetchShopifyOrders(bad, "t", new Date(), noFetch);
+      expect(r.ok, bad).toBe(false);
+    }
+  });
+  it("normalizes pasted input to the canonical host and rejects the rest", () => {
+    expect(normalizeShopHost("My-Shop")).toBe("my-shop.myshopify.com");
+    expect(normalizeShopHost("https://my-shop.myshopify.com/admin")).toBe("my-shop.myshopify.com");
+    expect(normalizeShopHost("x-.myshopify.com")).toBeNull();
+    expect(normalizeShopHost("evil.com")).toBeNull();
+  });
+});
 
 type O = { id: string; at: string };
 const mkOrders = (n: number, stamp: (i: number) => string): O[] => Array.from({ length: n }, (_, i) => ({ id: String(1000 + i), at: stamp(i) }));

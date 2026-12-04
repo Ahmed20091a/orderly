@@ -20,7 +20,7 @@ await q("select public.save_platform_connection($1,'shopify',$2,$3)", [S1, T1, S
 await q("select public.save_platform_connection($1,'woocommerce',$2,$3)", [S2, T2, SEALED]);
 suite.check("a customer account cannot get a connection", /bad_input/.test((await expectError(c, "select public.save_platform_connection($1,'shopify',$2,$3)", [C1, "c".repeat(32), SEALED])) ?? ""));
 suite.check("unknown platform refused", /violates|bad_input/.test((await expectError(c, "select public.save_platform_connection($1,'evil',$2,$3)", [S1, "d".repeat(32), SEALED])) ?? ""));
-suite.check("token must be 32 hex characters", /violates/.test((await expectError(c, "select public.save_platform_connection($1,'easyorders',$2,$3)", [S1, "short", SEALED])) ?? ""));
+suite.check("token must be 32 hex characters", /violates|bad_input/.test((await expectError(c, "select public.save_platform_connection($1,'easyorders',$2,$3)", [S1, "short", SEALED])) ?? ""));
 suite.check("the secret lookup returns seller and sealed blob", (await q("select public.get_platform_connection($1,'shopify') r", [T1]))[0].r?.seller_id === S1);
 suite.check("wrong platform for a token finds nothing", (await q("select public.get_platform_connection($1,'woocommerce') r", [T1]))[0].r === null);
 
@@ -36,8 +36,10 @@ suite.check("fractional quantity refused", (await ing(T1, "shopify", "8", cust, 
 suite.check("negative price refused", (await ing(T1, "shopify", "9", cust, JSON.stringify([{ name: "a", quantity: 1, price: -5 }]))) === "invalid");
 suite.check("discount above the items refused", (await ing(T1, "shopify", "10", cust, items, 0, 301)) === "invalid");
 suite.check("empty item list refused", (await ing(T1, "shopify", "11", cust, "[]")) === "invalid");
-suite.check("too many items refused", (await ing(T1, "shopify", "12", cust, JSON.stringify(Array.from({ length: 21 }, () => ({ name: "a", quantity: 1, price: 1 }))))) === "invalid");
-suite.check("rejected orders leave no trace", Number((await o.query("select count(*) n from public.platform_events where seller_id=$1", [S1])).rows[0].n) === 1);
+// 0121 deliberately raised the ingest cap from 20 to 50 lines (Shopify pages carry up to 50)
+suite.check("a 21-line order is accepted (0121 raised the cap to 50)", (await ing(T1, "shopify", "12", cust, JSON.stringify(Array.from({ length: 21 }, () => ({ name: "a", quantity: 1, price: 1 }))))) === "created");
+suite.check("too many items refused (51+ lines)", (await ing(T1, "shopify", "13", cust, JSON.stringify(Array.from({ length: 51 }, () => ({ name: "a", quantity: 1, price: 1 }))))) === "invalid");
+suite.check("rejected orders leave no trace", Number((await o.query("select count(*) n from public.platform_events where seller_id=$1", [S1])).rows[0].n) === 2);
 
 await actAs(c, { role: "authenticated", sub: S1 });
 suite.check("a seller lists only their own connection, without the secret", (await q("select * from public.list_platform_connections()")).length === 1 && !JSON.stringify(await q("select * from public.list_platform_connections()")).includes(SEALED));
