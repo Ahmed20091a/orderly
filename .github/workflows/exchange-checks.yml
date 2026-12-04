@@ -23,6 +23,44 @@ jobs:
           cache: npm
       - name: تثبيت
         run: npm ci --no-audit --no-fund
+      - name: Module boundaries checker (stdout and exit code)
+        shell: bash
+        run: |
+          set +e
+          node scripts/check-module-boundaries.mjs
+          checker_exit=$?
+          set -e
+          printf 'CHECKER_EXIT_CODE=%s\n' "$checker_exit"
+          exit "$checker_exit"
+      - name: Module boundaries negative control
+        shell: bash
+        run: |
+          set -euo pipefail
+          target="src/lib/demo/store.ts"
+          backup="$(mktemp)"
+          cp "$target" "$backup"
+          restore() {
+            cp "$backup" "$target"
+            rm -f "$backup"
+          }
+          trap restore EXIT
+
+          printf '\nimport "@/components/site/help-widget";\n' >> "$target"
+
+          set +e
+          node scripts/check-module-boundaries.mjs 2>&1
+          checker_exit=$?
+          set -e
+
+          printf 'NEGATIVE_CONTROL_EXIT_CODE=%s\n' "$checker_exit"
+          restore
+          trap - EXIT
+
+          if [ "$checker_exit" -ne 1 ]; then
+            echo "FAIL: expected checker exit code 1"
+            exit 1
+          fi
+          echo "PASS: checker rejected the planted cross-boundary import"
       - name: أنواع
         run: npm run typecheck --if-present
       - name: اختبارات

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/check-module-boundaries.mjs && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -49,7 +49,8 @@
     "test:payoptions-sync": "node scripts/gateway-payoptions-sync-check.mjs",
     "test:gateway-enable-rpc": "node scripts/gateway-enable-rpc-check.mjs",
     "test:payment-guard-intention": "node scripts/payment-guard-intention-check.mjs",
-    "test:default-privileges": "node scripts/default-privileges-check.mjs"
+    "test:default-privileges": "node scripts/default-privileges-check.mjs",
+    "check:module-boundaries": "node scripts/check-module-boundaries.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
