@@ -54,7 +54,7 @@ try {
     execFileSync(
       "psql",
       [
-        db.url, "-X", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
+        db.url, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
         "-c",
         "BEGIN READ ONLY; UPDATE public.orders SET total = total WHERE false; ROLLBACK;",
       ],
