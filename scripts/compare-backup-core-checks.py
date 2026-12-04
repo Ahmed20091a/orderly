@@ -7,24 +7,37 @@ import sys
 
 def load(path):
     rows = {}
-    with open(path, encoding="utf-8") as handle:
-        for line_number, raw in enumerate(handle, 1):
-            line = raw.strip()
-            if not line:
-                continue
-            fields = line.split("|")
-            if len(fields) != 3:
-                raise ValueError(f"{path}:{line_number}: expected table|count|sha256")
-            table, count, digest = fields
-            if not table or table in rows:
-                raise ValueError(f"{path}:{line_number}: empty or duplicate table name")
-            if not count.isdigit():
-                raise ValueError(f"{path}:{line_number}: invalid row count")
-            if not re.fullmatch(r"[0-9a-f]{64}", digest):
-                raise ValueError(f"{path}:{line_number}: invalid SHA-256")
-            rows[table] = (count, digest)
+    try:
+        with open(path, encoding="utf-8", newline="") as handle:
+            for line_number, raw in enumerate(handle, 1):
+                # Strip physical line endings only; reject padded fields.
+                line = raw.rstrip("\\r\\n")
+                if not line:
+                    continue
+                fields = line.split("|")
+                if len(fields) != 3:
+                    raise ValueError(
+                        f"{path}:{line_number}: malformed row; expected exactly table|count|sha256"
+                    )
+                table, count, digest = fields
+                if not table or table != table.strip() or table in rows:
+                    raise ValueError(
+                        f"{path}:{line_number}: empty, padded, or duplicate table name"
+                    )
+                if not count.isascii() or not count.isdigit():
+                    raise ValueError(
+                        f"{path}:{line_number}: invalid row count; expected non-negative integer"
+                    )
+                if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                    raise ValueError(
+                        f"{path}:{line_number}: invalid SHA-256; expected 64 lowercase hex characters"
+                    )
+                rows[table] = (count, digest)
+    except UnicodeError as error:
+        raise ValueError(f"{path}: input is not valid UTF-8: {error}") from None
+
     if not rows:
-        raise ValueError(f"{path}: zero tables returned")
+        raise ValueError(f"{path}: zero valid table rows found")
     return rows
 
 
