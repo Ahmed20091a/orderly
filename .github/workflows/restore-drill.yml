@@ -60,6 +60,7 @@ jobs:
       - name: Restore, compare, and prove negative control
         env:
           PGPASSWORD: restore
+          PGOPTIONS: "-c TimeZone=UTC"
         run: |
           set -euo pipefail
           R="-h localhost -U postgres"
@@ -135,10 +136,11 @@ jobs:
           echo "SCHEMA MIGRATIONS NEGATIVE CONTROL OK: isolated tampering detected"
 
           # Restore the exact original value so the audit_log control is tested independently.
-          psql $R -X -q -v ON_ERROR_STOP=1 -v original_name_b64="$ORIGINAL_SCHEMA_NAME_B64" -d restoretest -c \
-            "UPDATE public.schema_migrations
-             SET name = convert_from(decode(:'original_name_b64', 'base64'), 'UTF8')
-             WHERE version = (SELECT min(version) FROM public.schema_migrations)"
+          psql $R -X -q -v ON_ERROR_STOP=1 -v original_name_b64="$ORIGINAL_SCHEMA_NAME_B64" -d restoretest <<'SQL'
+          UPDATE public.schema_migrations
+          SET name = convert_from(decode(:'original_name_b64', 'base64'), 'UTF8')
+          WHERE version = (SELECT min(version) FROM public.schema_migrations);
+          SQL
 
           # This trigger change is confined to restoretest, the disposable local database dropped by cleanup_restore.
           psql $R -X -q -v ON_ERROR_STOP=1 -d restoretest -c \
