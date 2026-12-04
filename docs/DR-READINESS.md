@@ -93,10 +93,10 @@ Its negative control changes only the isolated restored copy and must be detecte
 comparison. The success log markers are `CORE CHECK OK`, `RESTORE CHECK OK`, and
 `NEGATIVE CONTROL PASS`.
 
-**UNVERIFIED:** these updated workflow changes have not yet been executed. A successful
-`workflow_dispatch` run of `db-backup` on branch `item-4-deterministic-restore`, followed by
-`restore-drill` on that same branch, is required before the new SHA-256 comparison can be
-claimed as operationally proven.
+The updated workflows were executed successfully on 2026-12-04 at commit `233aac6`.
+`db-backup` run 47361763004 printed `CORE CHECK OK`; `restore-drill` run 47362047710
+printed `RESTORE CHECK OK` and `NEGATIVE CONTROL PASS`. Both runs completed successfully,
+confirming the encrypted backup and isolated PostgreSQL 17 restore checks for this commit.
 
 ## f. Explicitly not covered
 
