@@ -3,7 +3,6 @@
 -- Samples explicitly report "N of total"; no personal fields, code hashes, secrets,
 -- provider transaction references, names, phone numbers, addresses, or payment amounts.
 -- Run with psql -X -v ON_ERROR_STOP=1 -At -F'|'. Any SQL error must fail the caller.
-\pset pager off
 WITH
 seller_order_counts AS (
   SELECT s.id, s.store_name, s.store_slug, count(o.id)::bigint AS orders
