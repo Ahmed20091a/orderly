@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 01:16 EET (db 4 اتقفل: الاسترجاع الحقيقي بمفتاح المالك اتأكد من اللوج الخام؛ الإيميل 4 اتأكد إنه fixed بالكود والاختبارات؛ db 6 لسه open)",
+ "updated": "2026-12-05 01:22 EET (db 4 اتقفل؛ speed 4 بقى partial بعد سيرفر-رندر المتاجر على الإنتاج 71d70d1؛ db 6 لسه open)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324)",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -378,9 +378,9 @@
      "skeletons، مش مقاس"
     ],
     [
-     "open",
+     "partial",
      "ISR لصفحة المتجر",
-     "مستحيل مع CSP nonce لكل طلب"
+     "71d70d1: /stores بقى server-rendered — أول شاشة المتاجر والمنتجات بتتحضّر على السيرفر (unstable_cache، 60 ثانية) وبتوصل جوّه الـ HTML: 24577 بايت مقابل 23292 قبل، placeholders الهيكل العظمي 0 مقابل 1، TTFB دافي 0.24s. | ISR كامل لسه متعطّل: RootLayout بيقرأ cookies (الثيم/تقليل الحركة/تلميح الدور/الجلسة) فكل الصفحات dynamic — تحويل الصفحات العامة لـ static محتاج نقل قراءة الثيم للعميل، وده بند منفصل"
     ],
     [
      "open",
