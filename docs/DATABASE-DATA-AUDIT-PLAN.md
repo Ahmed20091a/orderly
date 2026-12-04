@@ -62,15 +62,26 @@ The 23 expired one-time codes are the sum of 3 signup codes, 1 password-reset co
 
 ### 1.4 Test-seller IDs and dependent-row counts as of this run
 
-The audit identified these four candidate test sellers. A second read-only query at **2026-12-04 13:31:04.460 UTC** confirmed their current dependent-row counts:
+The audit identified four candidate test sellers. The following expanded read-only run completed at **2026-12-04T16:11:48Z UTC**, against commit `5e47cb491965c8b4251ef5f5cda0005cf69d4ab2`, using `scripts/data-audit-readonly.sql` inside `BEGIN READ ONLY`. It exited 0 and returned 87 rows. Seller labels S1-S4 are stable labels for this table only; no production identifiers are included.
 
-| Seller ID | Orders | Products | Leads | Payments | coupon_uses | payment_exception_notifications | platform_connections | platform_pull | platform_requests | seller_gateways | seller_plans |
+| Seller | Orders | Products | Leads | Payments | coupon_uses | payment_exception_notifications | platform_connections | platform_pull | platform_requests | seller_gateways | seller_plans |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `[redacted production UUID]` | 0 | 0 | 0 | 0 | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured |
-| `[redacted production UUID]` | 0 | 0 | 0 | 0 | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured |
-| `[redacted production UUID]` | 286 | 0 | 0 | 0 | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured |
-| `[redacted production UUID]` | 3 | 1 | 11 | 5 | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured |
-| **Total** | **289** | **1** | **11** | **5** | **Not captured** | **Not captured** | **Not captured** | **Not captured** | **Not captured** | **Not captured** | **Not captured** |
+| S1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| S2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| S3 | 286 | 0 | 0 | 0 | 0 | 0 | 2 | 1 | 0 | 0 | 0 |
+| S4 | 3 | 1 | 11 | 5 | 0 | 3 | 1 | 1 | 0 | 1 | 0 |
+| **Total** | **289** | **1** | **11** | **5** | **0** | **3** | **3** | **2** | **0** | **1** | **0** |
+
+Additional tables in the same 15-table dependency scope:
+
+| Table | S1 | S2 | S3 | S4 | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| help_tickets | 0 | 0 | 0 | 0 | 2 |
+| platform_events | 0 | 0 | 286 | 1 | 287 |
+| store_configs | 0 | 0 | 1 | 1 | 3 |
+| seller_sources | 0 | 1 | 1 | 1 | 7 |
+
+**Evidence stamp:** run UTC `2026-12-04T16:11:48Z`; SQL commit `5e47cb491965c8b4251ef5f5cda0005cf69d4ab2`; 87 rows; exit 0; transaction mode `READ ONLY`.
 
 **The proposed cut follows this audit output. These four seller IDs and their counts are a snapshot as of the timestamps above, not permanent identities or a standing authorization.** Re-run the audit and revalidate seller ownership immediately before any future approved archive operation. The 80% volume rule and multilingual markers are candidate-detection heuristics, not proof by themselves.
 
@@ -109,7 +120,7 @@ GitHub Actions run **47341733525**, commit `4a567a46fc5441fd945084399846b98ed36d
 
 One cut, made once, in one direction: **archive candidate test-seller data out of the live tables while keeping all non-candidate seller data live.** This is one coordinated split, not a series of unrelated per-table cleanups.
 
-The current audit identifies the four candidate seller IDs in §1.4. The proposed archive scope covers their rows across all 15 tables in the SQL per-seller dependency inventory: `orders`, `products`, `leads`, `order_payments`, `help_tickets`, `platform_events`, `store_configs`, `seller_sources`, `coupon_uses`, `payment_exception_notifications`, `platform_connections`, `platform_pull`, `platform_requests`, `seller_gateways`, and `seller_plans`. The historical run separately recorded 289 `orders`, 289 related `order_items`, 5 `order_payments`, 11 `leads`, and 1 `products`; these historical totals are not a complete count of the 15-table dependency inventory. Per-seller counts for the seven newer tables (`coupon_uses`, `payment_exception_notifications`, `platform_connections`, `platform_pull`, `platform_requests`, `seller_gateways`, and `seller_plans`) were not captured in that run and are deliberately marked **Not captured**, not assumed to be zero. Re-run the expanded read-only inventory immediately before execution and record each seller's count for every table; include every nonzero dependent row in the reversible archive scope, with seller ID and exact count. Candidate test-seller classification is valid for at most seven days from its evidence timestamp. Re-check it at least every seven days, immediately before any approved archive operation, and sooner whenever seller profile, order, payment, gateway, or platform data changes; evidence older than seven days must not be used to authorize or scope an archive.
+The current audit identifies the four candidate seller IDs in §1.4. The proposed archive scope covers their rows across all 15 tables in the SQL per-seller dependency inventory: `orders`, `products`, `leads`, `order_payments`, `help_tickets`, `platform_events`, `store_configs`, `seller_sources`, `coupon_uses`, `payment_exception_notifications`, `platform_connections`, `platform_pull`, `platform_requests`, `seller_gateways`, and `seller_plans`. The historical run separately recorded 289 `orders`, 289 related `order_items`, 5 `order_payments`, 11 `leads`, and 1 `products`; these historical totals are not a complete count of the 15-table dependency inventory. Per-seller counts for the seven newer tables (`coupon_uses`, `payment_exception_notifications`, `platform_connections`, `platform_pull`, `platform_requests`, `seller_gateways`, and `seller_plans`) were not captured in that run and are deliberately marked **Not captured**, not assumed to be zero. Re-run the expanded read-only inventory immediately before execution and record each seller's count for every table; include every nonzero dependent row in the reversible archive scope, with seller label/ID and exact count. The counts in this table are a dated snapshot, not authorization to archive. Candidate test-seller classification is valid for at most seven days from its evidence timestamp. Re-check it at least every seven days, immediately before any approved archive operation, and sooner whenever seller profile, order, payment, gateway, or platform data changes; evidence older than seven days must not be used to authorize or scope an archive.
 
 No archive is performed by this PR. Before any future operation, map every FK-dependent table from the current catalog, including refunds and any newly added dependent tables; do not rely only on the abbreviated list above. Then take and verify a fresh encrypted backup. If Ahmed separately approves the exact archive operation, copy all scoped rows into a reversible archive with constraints and provenance preserved, verify row counts and checksums, and only then remove the corresponding live rows in one transaction using dependency-safe ordering. Keep the four storefronts closed through an existing supported status/control and verify that no new orders can be created for them.
 
@@ -180,17 +191,9 @@ Auth users, schema, RLS/policies/triggers, functions, Storage objects, secrets, 
  
 ## Production ad hoc SQL execution safety
 
-The current ad hoc production SQL credential is write-capable. The connector credential
-therefore does not itself enforce read-only access. The exact database role name is
-**UNVERIFIED** until the same connection runs `SELECT current_user;`; record the returned
-role literally in the execution evidence. Do not guess or substitute a role name.
+The production audit connection ran as database role **`postgres`** through the Supabase pooler (Supavisor). This role bypasses RLS and is not least-privilege. The pooler drops startup options, so a `PGOPTIONS` read-only setting is not an effective safeguard on this connection; a probe write succeeded when relying on that setting. The explicit `BEGIN READ ONLY` transaction was enforced and rejected the same probe write.
 
-Every production audit invocation must use a read-only transaction
-(`BEGIN READ ONLY;` ... `ROLLBACK;`), `psql -X -v ON_ERROR_STOP=1`, and SELECT-only
-statements. This is a session safeguard, not proof of least-privilege role enforcement.
-A dedicated read-only database role or permission change requires a separate reviewed
-change and explicit approval. No credential, role, grant, or production setting is changed
-by this plan.
+The audit SQL itself must begin with `BEGIN READ ONLY;`, verify `current_setting('transaction_read_only') = 'on'`, emit `current_user` in its output, and end with `ROLLBACK;`. Invoke it with `psql -X -v ON_ERROR_STOP=1`; never rely on session startup options or RLS to make this elevated role read-only. This transaction guard limits this audit execution but does not make the `postgres` role least-privilege. A dedicated read-only database role or permission change requires a separate reviewed change and explicit approval. No credential, role, grant, or production setting is changed by this plan.
  
 ## Gateway test-mode evidence required before C1
 
