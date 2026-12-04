@@ -6,13 +6,28 @@
 -- Run with psql -X -v ON_ERROR_STOP=1 -At -F'|'. Any SQL error must fail the caller.
 
 BEGIN READ ONLY;
-DO $
+DO $audit_guard$
 BEGIN
   IF current_setting('transaction_read_only') <> 'on' THEN
     RAISE EXCEPTION 'data audit requires a read-only transaction';
   END IF;
 END
-$;
+$audit_guard$;
+
+-- Negative control: this UPDATE must be rejected in the same read-only
+-- transaction used by the audit. WHERE false prevents row changes if the
+-- transaction guard is ever accidentally removed.
+DO $audit_negative$
+BEGIN
+  BEGIN
+    UPDATE public.orders SET total = total WHERE false;
+    RAISE EXCEPTION 'read-only negative control failed: UPDATE was permitted';
+  EXCEPTION
+    WHEN read_only_sql_transaction THEN
+      RAISE NOTICE 'READ ONLY NEGATIVE CONTROL PASS';
+  END;
+END
+$audit_negative$;
 WITH
 seller_order_counts AS (
   SELECT s.id, s.store_name, s.store_slug, count(o.id)::bigint AS orders
