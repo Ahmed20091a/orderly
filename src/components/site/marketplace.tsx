@@ -32,10 +32,17 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
       });
     listOpenProductsAction()
       .then((r) => {
-        if (active) setProducts(r.ok ? r.data : []);
+        if (!active) return;
+        if (r.ok) setProducts(r.data);
+        else {
+          setError(r.error);
+          setProducts([]);
+        }
       })
       .catch(() => {
-        if (active) setProducts([]);
+        if (!active) return;
+        setError("تعذر تحميل المنتجات");
+        setProducts([]);
       });
     return () => {
       active = false;
@@ -47,8 +54,17 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       listOpenProductsAction(value)
-        .then((r) => setProducts(r.ok ? r.data : []))
-        .catch(() => setProducts([]));
+        .then((r) => {
+          if (r.ok) setProducts(r.data);
+          else {
+            setError(r.error);
+            setProducts([]);
+          }
+        })
+        .catch(() => {
+          setError("تعذر تحميل المنتجات");
+          setProducts([]);
+        });
     }, 350);
   }
 
