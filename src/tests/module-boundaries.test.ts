@@ -9,7 +9,7 @@ const checker = path.resolve(process.cwd(), "scripts/check-module-boundaries.mjs
 describe("module boundaries", () => {
   it("accepts the current help-widget and demo-store dependency graphs", () => {
     const result = spawnSync(process.execPath, [checker], { cwd: process.cwd(), encoding: "utf8" });
-    expect(result.status).toBe(0);
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
     expect(result.stdout).toContain("PASS module boundaries");
     expect(result.stdout).toContain("no cross-boundary dependency");
   });
