@@ -13,7 +13,7 @@ import { playMessageSound, unlockSound } from "@/lib/notify-sound";
 
 import type { ChatMsg, Stored, ServerThread, TreeNode } from "./help-widget/types";
 import { CONTACT_ID, CONTACT_NODE, TREE, NODE_INDEX, matchFaq, wantsHuman } from "./help-widget/faq";
-import { store, chatStore, OWNER_KEY, LIST_KEY, ACTIVE_KEY, CHAT_NEW_KEY, SUPPORT_NAME_KEY, chatKey, readList, readVisitorId, writeVisitorId, readSupportName, writeSupportName, writeList, readActive, writeActive, readLocalChat } from "./help-widget/storage";
+import { store, chatStore, OWNER_KEY, LIST_KEY, ACTIVE_KEY, CHAT_NEW_KEY, OPEN_KEY, INTAKE_KEY, SUPPORT_NAME_KEY, chatKey, readList, readVisitorId, writeVisitorId, readSupportName, writeSupportName, writeList, readActive, writeActive, readLocalChat } from "./help-widget/storage";
 import { dayLabel, fmtTime } from "./help-widget/date-format";
 
 const POLL_MS = 15_000;
