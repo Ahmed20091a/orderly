@@ -45,6 +45,10 @@ jobs:
           ls -l prod.dump
           psql "$BACKUP_DB_URL" -At -F'|' -f scripts/backup-checks.sql > prod-checks.txt
           cat prod-checks.txt
+          # core tables: row counts and content checksums, so a restore is compared row by row and not
+          # only by schema shape. Taken right after the dump, so both sides describe the same moment.
+          psql "$BACKUP_DB_URL" -At -F'|' -f scripts/backup-core-checks.sql > prod-core.txt
+          cat prod-core.txt
       - name: Restore into an isolated Postgres 17 and compare
         env:
           PGPASSWORD: restore
@@ -59,6 +63,9 @@ jobs:
           psql $R -At -F'|' -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
           cat restored-checks.txt
           diff prod-checks.txt restored-checks.txt && echo "RESTORE CHECK OK: restored copy matches production"
+          psql $R -At -F'|' -d restoretest -f scripts/backup-core-checks.sql > restored-core.txt
+          cat restored-core.txt
+          diff prod-core.txt restored-core.txt && echo "CORE CHECK OK: core row counts and checksums match production"
           N=$(psql $R -At -d restoretest -c "select count(*) from public.order_refunds")
           echo "order_refunds rows in restored copy: $N (must equal production, compared above)"
           set +e
@@ -84,6 +91,7 @@ jobs:
           cp restored-checks.txt "orderly-prod-$D.checks.txt"
           shred -u prod.dump || rm -f prod.dump
           mkdir out && mv orderly-prod-$D.* out/
+          cp prod-core.txt restored-core.txt out/
           ls -l out
       - name: Keep encrypted copy 30 days
         uses: actions/upload-artifact@v4
