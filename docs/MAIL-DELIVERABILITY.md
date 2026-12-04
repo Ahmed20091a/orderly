@@ -14,7 +14,8 @@ Written 2026-12-02 (v10.1.42). No domain is owned, so no custom SPF, DKIM or DMA
 
 ## Enforced in code (الإيميل 6, round 2, 2026-12-04)
 - Code mails (sign-up, admin, reset) are built with the plain layout: no `<a>`, no `<img>` and no http URL anywhere in the HTML, and the wordmark is styled text. Notice mails keep the logo.
-- A code mail's subject is the code and nothing else: no time stamp is appended. Notice mails keep the ` · HH:MM:SS` stamp. (`outgoingSubject` in `src/lib/mailer.ts`)
+- A code mail's subject is the code and nothing else: no time stamp is appended, so the code is the first thing in the inbox line and the phone notification.
+- Notice mails keep the ` · HH:MM:SS` Cairo stamp on purpose, and that is not a leftover. A notice has no code to lead with, and the stamp is what keeps two attempts at the same action (for example two sign-up attempts from the same address) as separate conversations in the inbox instead of one thread that hides the second one. `outgoingSubject` in `src/lib/mailer.ts` is the single place that decides this by `kind`.
 - Message-ID follows the From address's domain only when that domain is one we control; a public mailbox domain (gmail.com and the like) or anything malformed falls back to `orderly-eg.vercel.app`. MAIL_FROM is a gmail.com address, so the Message-ID on the wire is the site domain, not gmail.com.
 - The Spam hint has one wording in `src/lib/spam-hint.ts`, used by the sign-up code step (first send and resend), forgot-password and admin MFA, so the pages cannot drift apart.
 - Brevo adds its own open-tracking pixel to every mail it relays. The delivered HTML has no `<a>` and no vercel.app URL, but it does carry that one pixel. Removing it is a Brevo account setting, not code.
