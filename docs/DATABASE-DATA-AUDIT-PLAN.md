@@ -64,13 +64,13 @@ The 23 expired one-time codes are the sum of 3 signup codes, 1 password-reset co
 
 The audit identified these four candidate test sellers. A second read-only query at **2026-12-04 13:31:04.460 UTC** confirmed their current dependent-row counts:
 
-| Seller ID | Orders | Products | Leads | Payments |
-| --- | ---: | ---: | ---: | ---: |
-| `[redacted production UUID]` | 0 | 0 | 0 | 0 |
-| `[redacted production UUID]` | 0 | 0 | 0 | 0 |
-| `[redacted production UUID]` | 286 | 0 | 0 | 0 |
-| `[redacted production UUID]` | 3 | 1 | 11 | 5 |
-| **Total** | **289** | **1** | **11** | **5** |
+| Seller ID | Orders | Products | Leads | Payments | coupon_uses | payment_exception_notifications | platform_connections | platform_pull | platform_requests | seller_gateways | seller_plans |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `[redacted production UUID]` | 0 | 0 | 0 | 0 | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured |
+| `[redacted production UUID]` | 0 | 0 | 0 | 0 | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured |
+| `[redacted production UUID]` | 286 | 0 | 0 | 0 | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured |
+| `[redacted production UUID]` | 3 | 1 | 11 | 5 | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured | Not captured |
+| **Total** | **289** | **1** | **11** | **5** | **Not captured** | **Not captured** | **Not captured** | **Not captured** | **Not captured** | **Not captured** | **Not captured** |
 
 **The proposed cut follows this audit output. These four seller IDs and their counts are a snapshot as of the timestamps above, not permanent identities or a standing authorization.** Re-run the audit and revalidate seller ownership immediately before any future approved archive operation. The 80% volume rule and multilingual markers are candidate-detection heuristics, not proof by themselves.
 
@@ -109,7 +109,7 @@ GitHub Actions run **47341733525**, commit `4a567a46fc5441fd945084399846b98ed36d
 
 One cut, made once, in one direction: **archive candidate test-seller data out of the live tables while keeping all non-candidate seller data live.** This is one coordinated split, not a series of unrelated per-table cleanups.
 
-The current audit identifies the four seller IDs in §1.4. The proposed archive scope is the rows belonging to those IDs, currently totaling 289 orders, 289 order_items, 5 order_payments, 11 leads, and 1 product. Re-check the live output immediately before execution; the IDs and counts are explicitly run-scoped.
+The current audit identifies the four seller IDs in §1.4. The proposed archive scope is the rows belonging to those IDs. The historical run captured 289 orders, 289 order_items, 5 order_payments, 11 leads, and 1 product. The expanded per-seller dependency inventory also includes `coupon_uses`, `payment_exception_notifications`, `platform_connections`, `platform_pull`, `platform_requests`, `seller_gateways`, and `seller_plans`. Their per-seller counts were not captured in the historical run and are deliberately marked **Not captured**, not assumed to be zero. Re-run the expanded read-only inventory immediately before execution and record each seller's count for all seven tables; include every nonzero dependent row in the reversible archive scope, with the seller ID and exact count. Re-check the live output immediately before execution; the IDs and counts are explicitly run-scoped.
 
 No archive is performed by this PR. Before any future operation, map every FK-dependent table from the current catalog, including refunds and any newly added dependent tables; do not rely only on the abbreviated list above. Then take and verify a fresh encrypted backup. If Ahmed separately approves the exact archive operation, copy all scoped rows into a reversible archive with constraints and provenance preserved, verify row counts and checksums, and only then remove the corresponding live rows in one transaction using dependency-safe ordering. Keep the four storefronts closed through an existing supported status/control and verify that no new orders can be created for them.
 
