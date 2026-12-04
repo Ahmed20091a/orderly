@@ -20,3 +20,5 @@ export type ServerThread = {
 
 /** Bot decision tree: every step stays in the thread as chat messages. */
 export type TreeNode = { id: string; label: string; answer?: string; children?: TreeNode[]; contact?: boolean };
+
+export type VisitorId = { name: string; phone: string };
