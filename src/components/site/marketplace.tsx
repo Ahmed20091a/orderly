@@ -6,6 +6,17 @@ import { ArrowLeft, Search, ShoppingBag, Store } from "lucide-react";
 import { listOpenProductsAction, listOpenStoresAction, type OpenProduct, type OpenStore } from "@/app/actions/store";
 import { formatMoney } from "@/lib/utils";
 
+/** Server actions do not carry a total-time bound; a stalled call must not leave the page on skeletons. */
+const ACTION_TIMEOUT_MS = 15_000;
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => {
+      setTimeout(() => reject(new Error("marketplace_request_timeout")), ACTION_TIMEOUT_MS);
+    }),
+  ]);
+}
+
 /** Open stores and their products. `compact` is the homepage strip; the full view adds search. */
 export function Marketplace({ compact = false }: { compact?: boolean }) {
   const [stores, setStores] = useState<OpenStore[] | null>(null);
@@ -16,7 +27,7 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     let active = true;
-    listOpenStoresAction()
+    withTimeout(listOpenStoresAction())
       .then((r) => {
         if (!active) return;
         if (r.ok) setStores(r.data);
@@ -30,7 +41,7 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
         setError("تعذر تحميل المتاجر");
         setStores([]);
       });
-    listOpenProductsAction()
+    withTimeout(listOpenProductsAction())
       .then((r) => {
         if (!active) return;
         if (r.ok) setProducts(r.data);
@@ -53,7 +64,7 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
     setQuery(value);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      listOpenProductsAction(value)
+      withTimeout(listOpenProductsAction(value))
         .then((r) => {
           if (r.ok) setProducts(r.data);
           else {
