@@ -277,6 +277,16 @@ seller_fk_catalog AS (
  JOIN pg_attribute parent_att ON parent_att.attrelid=parent_rel.oid AND parent_att.attnum=key_pair.parent_attnum
  WHERE c.contype='f' AND c.confrelid='public.sellers'::regclass AND parent_att.attname='id'
 ),
+seller_dependency_ranked AS (
+ SELECT seller_id, child_table, row_count,
+        row_number() OVER (PARTITION BY child_table ORDER BY seller_id::text COLLATE "C") AS sample_rank
+ FROM seller_dependency_rows
+),
+seller_fk_ranked AS (
+ SELECT fk_description,
+        row_number() OVER (ORDER BY fk_description COLLATE "C") AS sample_rank
+ FROM seller_fk_catalog
+),
 table_totals AS (
  SELECT 'table total: orders'::text AS check_name,count(*)::bigint AS finding_count FROM public.orders
  UNION ALL SELECT 'table total: sellers',count(*) FROM public.sellers
@@ -285,8 +295,8 @@ table_totals AS (
  UNION ALL SELECT 'table total: order_payments',count(*) FROM public.order_payments
  UNION ALL SELECT 'table total: leads',count(*) FROM public.leads
  UNION ALL SELECT 'table total: customers',count(*) FROM public.customers
- UNION ALL SELECT 'seller dependencies: direct FK tables',count(*)::bigint FROM seller_dependency_rows
- UNION ALL SELECT 'seller FK catalog: constraints referencing sellers.id',count(*)::bigint FROM seller_fk_catalog
+ UNION ALL SELECT 'table total: seller dependencies: direct FK tables',count(*)::bigint FROM seller_dependency_rows
+ UNION ALL SELECT 'table total: seller FK catalog: constraints referencing sellers.id',count(*)::bigint FROM seller_fk_catalog
 )
 SELECT c.check_name,coalesce(f.finding_count,0)::bigint AS finding_count,
  CASE WHEN coalesce(f.finding_count,0)=0 THEN '0 of 0'
@@ -297,12 +307,14 @@ UNION ALL
 SELECT check_name,finding_count,'total rows' FROM table_totals
 UNION ALL
 SELECT 'seller dependency detail: ' || child_table, count(*)::bigint,
-       count(*)::text || ' of ' || count(*)::text || ': ' ||
+       least(count(*),5)::text || ' of ' || count(*)::text || ': ' ||
        string_agg(seller_id::text || '=' || row_count::text, ', ' ORDER BY seller_id::text COLLATE "C")
-FROM seller_dependency_rows GROUP BY child_table
+         FILTER (WHERE sample_rank <= 5)
+FROM seller_dependency_ranked GROUP BY child_table
 UNION ALL
 SELECT 'seller FK catalog detail', count(*)::bigint,
-       count(*)::text || ' of ' || count(*)::text || ': ' ||
+       least(count(*),5)::text || ' of ' || count(*)::text || ': ' ||
        string_agg(fk_description, '; ' ORDER BY fk_description COLLATE "C")
-FROM seller_fk_catalog
+         FILTER (WHERE sample_rank <= 5)
+FROM seller_fk_ranked
 ORDER BY check_name;
