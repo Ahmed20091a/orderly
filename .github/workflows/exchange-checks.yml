@@ -97,6 +97,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: تثبيت عميل PostgreSQL للـ psql audit
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc >/dev/null
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
       - name: تثبيت
         run: npm ci --no-audit --no-fund
       - name: التأكد من اتصال PostgreSQL
@@ -143,6 +150,8 @@ jobs:
         run: npm run test:round12
       - name: سلسلة اختبارات قاعدة البيانات كاملة (28 مجموعة كما في test:db)
         run: npm run test:db
+      - name: تدقيق البيانات read-only على PostgreSQL مزروع
+        run: npm run test:data-audit
       - name: تكرار سباق أول أدمن (5 جولات)
         run: |
           for i in 1 2 3 4 5; do

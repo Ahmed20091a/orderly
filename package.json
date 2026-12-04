@@ -52,7 +52,8 @@
     "test:default-privileges": "node scripts/default-privileges-check.mjs",
     "test:digest-payment-problems": "node scripts/digest-payment-problems-check.mjs",
     "test:admin-totp-signin": "node scripts/admin-totp-signin-check.mjs",
-    "check:module-boundaries": "node scripts/check-module-boundaries.mjs"
+    "check:module-boundaries": "node scripts/check-module-boundaries.mjs",
+    "test:data-audit": "node scripts/data-audit-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
