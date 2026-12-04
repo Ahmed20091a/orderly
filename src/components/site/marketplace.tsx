@@ -16,17 +16,27 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     let active = true;
-    listOpenStoresAction().then((r) => {
-      if (!active) return;
-      if (r.ok) setStores(r.data);
-      else {
-        setError(r.error);
+    listOpenStoresAction()
+      .then((r) => {
+        if (!active) return;
+        if (r.ok) setStores(r.data);
+        else {
+          setError(r.error);
+          setStores([]);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setError("تعذر تحميل المتاجر");
         setStores([]);
-      }
-    });
-    listOpenProductsAction().then((r) => {
-      if (active) setProducts(r.ok ? r.data : []);
-    });
+      });
+    listOpenProductsAction()
+      .then((r) => {
+        if (active) setProducts(r.ok ? r.data : []);
+      })
+      .catch(() => {
+        if (active) setProducts([]);
+      });
     return () => {
       active = false;
     };
@@ -36,7 +46,9 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
     setQuery(value);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      listOpenProductsAction(value).then((r) => setProducts(r.ok ? r.data : []));
+      listOpenProductsAction(value)
+        .then((r) => setProducts(r.ok ? r.data : []))
+        .catch(() => setProducts([]));
     }, 350);
   }
 
