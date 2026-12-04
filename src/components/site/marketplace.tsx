@@ -6,6 +6,7 @@ import { ArrowLeft, Search, ShoppingBag, Store } from "lucide-react";
 import { listOpenProductsAction, listOpenStoresAction, type OpenProduct, type OpenStore } from "@/app/actions/store";
 import { formatMoney } from "@/lib/utils";
 import { createLatestWins } from "@/lib/latest-wins";
+import { isMarketplaceEmpty } from "@/lib/marketplace-state";
 import { withTimeout } from "@/lib/with-timeout";
 
 /** Open stores and their products. `compact` is the homepage strip; the full view adds search. */
@@ -82,7 +83,7 @@ export function Marketplace({ compact = false }: { compact?: boolean }) {
   const shownProducts = compact ? (products ?? []).slice(0, 8) : (products ?? []);
   const loading = stores === null || products === null;
   const filtering = query.trim().length > 0;
-  const nothing = !loading && (stores?.length ?? 0) === 0 && (products?.length ?? 0) === 0 && !filtering;
+  const nothing = isMarketplaceEmpty({ storesCount: stores?.length ?? null, productsCount: products?.length ?? null, filtering, error });
 
   return (
     <div>
