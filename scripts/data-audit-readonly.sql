@@ -4,6 +4,15 @@
 -- provider transaction references, names, phone numbers, addresses, or payment amounts.
 -- HUMAN RUNNER: always invoke psql with -X -v ON_ERROR_STOP=1 -At -F'|'. Without ON_ERROR_STOP, psql may report success after an SQL error.
 -- Run with psql -X -v ON_ERROR_STOP=1 -At -F'|'. Any SQL error must fail the caller.
+
+BEGIN READ ONLY;
+DO $
+BEGIN
+  IF current_setting('transaction_read_only') <> 'on' THEN
+    RAISE EXCEPTION 'data audit requires a read-only transaction';
+  END IF;
+END
+$;
 WITH
 seller_order_counts AS (
   SELECT s.id, s.store_name, s.store_slug, count(o.id)::bigint AS orders
@@ -295,6 +304,7 @@ table_totals AS (
  UNION ALL SELECT 'table total: order_payments',count(*) FROM public.order_payments
  UNION ALL SELECT 'table total: leads',count(*) FROM public.leads
  UNION ALL SELECT 'table total: customers',count(*) FROM public.customers
+ UNION ALL SELECT 'table total: audit execution role (' || current_user || ')',1::bigint
  UNION ALL SELECT 'table total: seller dependencies: direct FK tables',count(*)::bigint FROM seller_dependency_rows
  UNION ALL SELECT 'table total: seller FK catalog: constraints referencing sellers.id',count(*)::bigint FROM seller_fk_catalog
 )
@@ -318,3 +328,5 @@ SELECT 'seller FK catalog detail', count(*)::bigint,
          FILTER (WHERE sample_rank <= 5)
 FROM seller_fk_ranked
 ORDER BY check_name;
+
+ROLLBACK;
