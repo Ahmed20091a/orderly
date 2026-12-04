@@ -1,7 +1,7 @@
 name: db-backup
-# Daily encrypted pg_dump of the production database plus an automatic restore test.
-# Secrets used: BACKUP_DB_URL (read-only use by pg_dump), BACKUP_AGE_RECIPIENT (public key, only the owner holds the private key).
-# The plain dump exists only inside the job and is never uploaded. Only the age-encrypted file is kept as an artifact (30 days).
+# Daily encrypted pg_dump and isolated restore verification.
+# BACKUP_DB_URL must use a direct/session-mode PostgreSQL connection on port 5432.
+# The production connection is read-only. No connection string or secret is printed.
 on:
   schedule:
     - cron: "17 2 * * *"
@@ -35,64 +35,109 @@ jobs:
           sudo apt-get update >/dev/null
           sudo apt-get install -y postgresql-client-17 age >/dev/null
           pg_dump --version
-      - name: Dump production (read only)
+      - name: Capture baseline and dump one read-only snapshot
         env:
           BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+          PGOPTIONS: "-c default_transaction_read_only=on"
         run: |
           set -euo pipefail
           umask 077
-          pg_dump "$BACKUP_DB_URL" -Fc --no-owner -n public -n auth -f prod.dump
-          ls -l prod.dump
-          psql "$BACKUP_DB_URL" -At -F'|' -f scripts/backup-checks.sql > prod-checks.txt
-          cat prod-checks.txt
-          # core tables: row counts and content checksums, so a restore is compared row by row and not
-          # only by schema shape. Taken right after the dump, so both sides describe the same moment.
-          psql "$BACKUP_DB_URL" -At -F'|' -f scripts/backup-core-checks.sql > prod-core.txt
-          cat prod-core.txt
-      - name: Restore into an isolated Postgres 17 and compare
+
+          # Fail closed if this is not a session-mode connection on port 5432.
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+          value = os.environ["BACKUP_DB_URL"]
+          parsed = urlsplit(value)
+          if (parsed.port or 5432) != 5432:
+              raise SystemExit("BACKUP_DB_URL must use the session-mode PostgreSQL endpoint on port 5432")
+          PY
+
+          # Export one REPEATABLE READ snapshot. Keep this read-only session open
+          # until both baseline queries and pg_dump have imported that snapshot.
+          coproc SNAPSHOT_EXPORTER {
+            psql "$BACKUP_DB_URL" -X -qAt -v ON_ERROR_STOP=1
+          }
+          printf '%s\n' \
+            "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;" \
+            "SELECT pg_export_snapshot();" \
+            >&"${SNAPSHOT_EXPORTER[1]}"
+
+          IFS= read -r SNAPSHOT <&"${SNAPSHOT_EXPORTER[0]}"
+          if [[ ! "$SNAPSHOT" =~ ^[0-9A-Fa-f-]+$ ]]; then
+            echo "Could not obtain a valid exported snapshot"
+            exit 1
+          fi
+
+          psql "$BACKUP_DB_URL" -X -qAt -F'|' -v ON_ERROR_STOP=1 -v snapshot="$SNAPSHOT" \
+            > prod-checks.txt <<'SQL'
+          BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+          SET TRANSACTION SNAPSHOT :'snapshot';
+          \i scripts/backup-checks.sql
+          COMMIT;
+          SQL
+
+          psql "$BACKUP_DB_URL" -X -qAt -F'|' -v ON_ERROR_STOP=1 -v snapshot="$SNAPSHOT" \
+            > prod-core.txt <<'SQL'
+          BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+          SET TRANSACTION SNAPSHOT :'snapshot';
+          \i scripts/backup-core-checks.sql
+          COMMIT;
+          SQL
+
+          pg_dump "$BACKUP_DB_URL" --snapshot="$SNAPSHOT" \
+            -Fc --no-owner -n public -n auth -f prod.dump
+
+          printf '%s\n' "COMMIT;" "\\q" >&"${SNAPSHOT_EXPORTER[1]}"
+          wait "$SNAPSHOT_EXPORTER_PID"
+          test -s prod.dump
+          test -s prod-checks.txt
+          test -s prod-core.txt
+      - name: Restore locally and compare the same snapshot
         env:
           PGPASSWORD: restore
         run: |
           set -euo pipefail
           R="-h localhost -U postgres"
-          psql $R -q -d postgres -c "create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin; create role supabase_admin nologin; create role authenticator nologin; create role dashboard_user nologin;"
-          psql $R -q -d postgres -c "create database restoretest"
-          psql $R -q -d restoretest -c "create schema extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists pgcrypto; create extension if not exists pg_trgm schema extensions;"
+          psql $R -X -q -v ON_ERROR_STOP=1 -d postgres -c "create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin; create role supabase_admin nologin; create role authenticator nologin; create role dashboard_user nologin;"
+          psql $R -X -q -v ON_ERROR_STOP=1 -d postgres -c "create database restoretest"
+          psql $R -X -q -v ON_ERROR_STOP=1 -d restoretest -c "create schema extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists pg_trgm schema extensions;"
           pg_restore $R --no-owner -d restoretest prod.dump 2> restore.log || true
-          grep "error:" restore.log | grep -v 'schema "public" already exists' && { echo "unexpected restore errors"; exit 1; } || true
-          psql $R -At -F'|' -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
-          cat restored-checks.txt
-          diff prod-checks.txt restored-checks.txt && echo "RESTORE CHECK OK: restored copy matches production"
-          psql $R -At -F'|' -d restoretest -f scripts/backup-core-checks.sql > restored-core.txt
-          cat restored-core.txt
-          diff prod-core.txt restored-core.txt && echo "CORE CHECK OK: core row counts and checksums match production"
-          N=$(psql $R -At -d restoretest -c "select count(*) from public.order_refunds")
-          echo "order_refunds rows in restored copy: $N (must equal production, compared above)"
+          if grep "error:" restore.log | grep -v 'schema "public" already exists'; then
+            echo "unexpected restore errors"
+            exit 1
+          fi
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
+          diff -u prod-checks.txt restored-checks.txt
+          echo "RESTORE CHECK OK: restored schema metadata matches baseline"
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-core-checks.sql > restored-core.txt
+          python3 scripts/compare-backup-core-checks.py prod-core.txt restored-core.txt
+          echo "CORE CHECK OK: per-table row counts and SHA-256 checksums match baseline"
+          N=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest -c "select count(*) from public.order_refunds")
+          echo "order_refunds rows in restored copy: $N"
           set +e
           if [ "$N" -ge 1 ]; then
-            OUT=$(psql $R -At -d restoretest -c "delete from public.order_refunds" 2>&1)
+            OUT=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest -c "delete from public.order_refunds" 2>&1)
           else
-            # no refund rows in production right now: truncate fires the same permanent-records guard even on an empty table
-            OUT=$(psql $R -At -d restoretest -c "truncate public.order_refunds" 2>&1)
+            OUT=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest -c "truncate public.order_refunds" 2>&1)
           fi
           set -e
-          echo "delete attempt on restored order_refunds: $OUT"
+          echo "refund guard negative-control result captured"
           case "$OUT" in *refund_records_are_permanent*) echo "REFUND GUARD OK";; *) echo "refund guard missing"; exit 1;; esac
-      - name: Encrypt (only the owner's private key can open it)
+      - name: Encrypt dump and both comparison baselines
         env:
           BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
         run: |
           set -euo pipefail
+          umask 077
           D=$(date -u +%Y%m%d-%H%M)
-          # Two recipients: the original owner key (kept so nothing is lost) and the key made on 2026-12-04 whose private half is the
-          # RESTORE_AGE_KEY secret and the owner's vault entry. Either private key opens the file.
-          age -r "$BACKUP_AGE_RECIPIENT" -r "age1tm2zvwr0vt6x8jsm3e4zse2vh3qrwlxht495ylrufnt2lhtyk9aqd5trrr" -o "orderly-prod-$D.dump.age" prod.dump
-          sha256sum "orderly-prod-$D.dump.age" > "orderly-prod-$D.dump.age.sha256"
-          cp restored-checks.txt "orderly-prod-$D.checks.txt"
-          shred -u prod.dump || rm -f prod.dump
-          mkdir out && mv orderly-prod-$D.* out/
-          cp prod-core.txt restored-core.txt out/
-          ls -l out
+          tar -czf "orderly-prod-$D.bundle.tar.gz" prod.dump prod-checks.txt prod-core.txt
+          age -r "$BACKUP_AGE_RECIPIENT" -r "age1tm2zvwr0vt6x8jsm3e4zse2vh3qrwlxht495ylrufnt2lhtyk9aqd5trrr" \
+            -o "orderly-prod-$D.bundle.tar.gz.age" "orderly-prod-$D.bundle.tar.gz"
+          sha256sum "orderly-prod-$D.bundle.tar.gz.age" > "orderly-prod-$D.bundle.tar.gz.age.sha256"
+          shred -u prod.dump prod-checks.txt prod-core.txt "orderly-prod-$D.bundle.tar.gz" || rm -f prod.dump prod-checks.txt prod-core.txt "orderly-prod-$D.bundle.tar.gz"
+          mkdir out
+          mv orderly-prod-*.bundle.tar.gz.age orderly-prod-*.bundle.tar.gz.age.sha256 out/
       - name: Keep encrypted copy 30 days
         uses: actions/upload-artifact@v4
         with:
