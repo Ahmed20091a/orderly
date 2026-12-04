@@ -54,6 +54,14 @@ unpaid_with_payment AS (
  SELECT o.id FROM public.orders o WHERE o.payment_status='unpaid'
  AND EXISTS(SELECT 1 FROM public.order_payments p WHERE p.order_id=o.id AND p.outcome='paid')
 ),
+payment_amount_mismatches AS (
+ SELECT p.id FROM public.order_payments p JOIN public.orders o ON o.id=p.order_id
+ WHERE p.amount_cents IS DISTINCT FROM round(o.total*100)::bigint
+),
+paid_payment_amount_mismatches AS (
+ SELECT p.id FROM public.order_payments p JOIN public.orders o ON o.id=p.order_id
+ WHERE p.outcome='paid' AND p.amount_cents IS DISTINCT FROM round(o.total*100)::bigint
+),
 negatives AS (SELECT id FROM public.orders WHERE coalesce(total,0)<0 OR coalesce(shipping_fee,0)<0 OR coalesce(discount,0)<0),
 payment_problems_now AS (
  SELECT p.id FROM public.order_payments p
@@ -131,6 +139,8 @@ finding_rows AS (
  UNION ALL SELECT 'money: order total differs from items+shipping-discount',id::text FROM total_mismatch
  UNION ALL SELECT 'money: paid order without paid payment',id::text FROM paid_no_payment
  UNION ALL SELECT 'money: unpaid order with paid payment',id::text FROM unpaid_with_payment
+ UNION ALL SELECT 'money: payment amount differs from order total (all outcomes)',id::text FROM payment_amount_mismatches
+ UNION ALL SELECT 'money: paid payment amount differs from order total',id::text FROM paid_payment_amount_mismatches
  UNION ALL SELECT 'money: negative order total/shipping/discount',id::text FROM negatives
  UNION ALL SELECT 'money: unresolved payment exception in last 24h',id::text FROM payment_problems_now
  UNION ALL SELECT 'stale: pending sellers > 7 days',id::text FROM pending_sellers_7d
@@ -182,6 +192,8 @@ check_catalog(check_name) AS (
  ('money: order total differs from items+shipping-discount'),
  ('money: paid order without paid payment'),
  ('money: unpaid order with paid payment'),
+ ('money: payment amount differs from order total (all outcomes)'),
+ ('money: paid payment amount differs from order total'),
  ('money: negative order total/shipping/discount'),
  ('money: unresolved payment exception in last 24h'),
  ('stale: pending sellers > 7 days'),
