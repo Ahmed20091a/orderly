@@ -48,9 +48,17 @@ jobs:
           import os
           from urllib.parse import urlsplit
           value = os.environ["BACKUP_DB_URL"]
-          parsed = urlsplit(value)
-          if (parsed.port or 5432) != 5432:
-              raise SystemExit("BACKUP_DB_URL must use the session-mode PostgreSQL endpoint on port 5432")
+          # Accept only an explicit PostgreSQL URI. libpq keyword conninfo
+          # strings (for example "host=... port=5432") are deliberately rejected.
+          if not value.startswith(("postgres://", "postgresql://")):
+              raise SystemExit("BACKUP_DB_URL must be a PostgreSQL URI for the session-mode endpoint on port 5432")
+          try:
+              parsed = urlsplit(value)
+              port = parsed.port
+          except ValueError:
+              raise SystemExit("BACKUP_DB_URL must be a valid PostgreSQL URI for the session-mode endpoint on port 5432")
+          if parsed.scheme not in ("postgres", "postgresql") or not parsed.hostname or port != 5432 or not parsed.path or parsed.path == "/":
+              raise SystemExit("BACKUP_DB_URL must use the explicit session-mode PostgreSQL endpoint on port 5432")
           PY
 
           # Export one REPEATABLE READ snapshot. Keep this read-only session open
