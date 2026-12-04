@@ -149,5 +149,6 @@ insert into public.schema_migrations (version, name) values
   ('0136', 'orders_pending_error'),
   ('0137', 'gateway_enable_lock'),
   ('0138', 'default_privileges_tighten'),
-  ('0139', 'item113_review_fixes')
+  ('0139', 'item113_review_fixes'),
+  ('0140', 'digest_payment_problems_reviewed')
 on conflict (version) do nothing;

@@ -141,7 +141,7 @@ jobs:
         run: npm run test:one-profile
       - name: اختبارات الجولة 12
         run: npm run test:round12
-      - name: سلسلة اختبارات قاعدة البيانات كاملة (26 مجموعة كما في test:db)
+      - name: سلسلة اختبارات قاعدة البيانات كاملة (27 مجموعة كما في test:db)
         run: npm run test:db
       - name: تكرار سباق أول أدمن (5 جولات)
         run: |
