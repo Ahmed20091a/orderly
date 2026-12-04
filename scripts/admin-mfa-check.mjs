@@ -136,7 +136,12 @@ for (let round = 0; round < ROUNDS; round += 1) {
     suite.check("bootstrap writes exactly one audit row (no email)", logged === 1);
     const again = (await conns[0].query("select public.claim_first_admin($1) ok", [users[1]])).rows[0].ok;
     suite.check("a later claim is refused once an admin exists", again === false);
-    const direct = await expectError(fresh.owner, "insert into public.admins (user_id, is_bootstrap) values ($1, true)", [users[5]]);
+    // Any of the 12 concurrent callers can win the bootstrap race. Picking a fixed user (it used to be users[5])
+    // made this check flaky: when the fixed user was the winner, the insert hit admins_pkey before the
+    // single-bootstrap index and the check failed for the wrong reason. Pick a caller that did not win.
+    const winner = results.findIndex(Boolean);
+    const loser = users[(winner + 1) % users.length];
+    const direct = await expectError(fresh.owner, "insert into public.admins (user_id, is_bootstrap) values ($1, true)", [loser]);
     suite.check("unique index alone blocks a second bootstrap row", (direct ?? "").includes("admins_single_bootstrap"), direct ?? "");
     const unknown = await expectError(conns[2], "select public.claim_first_admin('99999999-9999-4999-8999-999999999999')");
     suite.check("claiming for an unknown user id is rejected", (unknown ?? "").includes("unknown_user"), unknown ?? "");

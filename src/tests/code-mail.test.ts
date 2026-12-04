@@ -36,6 +36,63 @@ function collectSourceFiles(root: string, out: string[] = []): string[] {
   return out;
 }
 
+/**
+ * Every argument list of `name(` in src, parsed by walking the text with a paren/bracket/brace depth counter and
+ * skipping over string literals. A regex that stops at the first ")" breaks on a nested call such as
+ * sendMail(getRecipient(), ..., "code"), which is exactly the case the guard has to see.
+ */
+function callArguments(src: string, name: string): string[][] {
+  const calls: string[][] = [];
+  const re = new RegExp(`\\b${name}\\s*\\(`, "g");
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src))) {
+    // A declaration ("export async function sendMail(") is not a call.
+    if (/function\s+$/.test(src.slice(Math.max(0, m.index - 20), m.index))) continue;
+    let i = re.lastIndex;
+    let depth = 1;
+    let quote: string | null = null;
+    let start = i;
+    const args: string[] = [];
+    for (; i < src.length; i += 1) {
+      const ch = src[i];
+      if (quote) {
+        if (ch === "\\") i += 1;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+      else if (ch === "(" || ch === "[" || ch === "{") depth += 1;
+      else if (ch === ")" || ch === "]" || ch === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          args.push(src.slice(start, i).trim());
+          break;
+        }
+      } else if (ch === "," && depth === 1) {
+        args.push(src.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    calls.push(args);
+    re.lastIndex = i + 1;
+  }
+  return calls;
+}
+
+/** Calls in one file that send with kind "code" but do not pass the html built by codeMail(). */
+function codeSendOffenders(src: string, file: string): { codeSends: number; offenders: string[] } {
+  const names = [...src.matchAll(/const\s+(\w+)\s*=\s*(?:await\s+)?codeMail\(/g)].map((m) => m[1]);
+  const offenders: string[] = [];
+  let codeSends = 0;
+  for (const args of callArguments(src, "sendMail")) {
+    if (!args.some((a) => a === '"code"')) continue;
+    codeSends += 1;
+    const usesCodeHtml = args.some((a) => names.some((n) => a === `${n}.html`));
+    if (!usesCodeHtml) offenders.push(`${file}: sendMail(${args.join(", ").slice(0, 160)})`);
+  }
+  return { codeSends, offenders };
+}
+
 describe("code mails carry no remote image and no link", () => {
   for (const purpose of ["signup", "admin", "reset"] as const) {
     it(`${purpose}: no <a>, no <img>, no http(s) URL in html or text`, () => {
@@ -133,20 +190,42 @@ describe("code mails keep their subject; other mails keep the time suffix", () =
     const offenders: string[] = [];
     let codeSends = 0;
     for (const f of collectSourceFiles(".")) {
-      const src = readFileSync(f, "utf8");
-      if (!/sendMail\(/.test(src)) continue;
-      const names = [...src.matchAll(/const\s+(\w+)\s*=\s*(?:await\s+)?codeMail\(/g)].map((m) => m[1]);
-      for (const m of src.matchAll(/sendMail\(([^;]*?)\)/gs)) {
-        const args = m[1];
-        // mailer.ts declares sendMail with `kind: "code" | "notice"`; that is the declaration, not a call.
-        if (f.endsWith("src/lib/mailer.ts")) continue;
-        if (!/"code"/.test(args)) continue;
-        codeSends += 1;
-        if (!names.some((n) => args.includes(`${n}.html`))) offenders.push(`${f}: ${args.slice(0, 140)}`);
-      }
+      // mailer.ts declares sendMail; the parser skips declarations, but the file is excluded to keep it obvious.
+      if (f.endsWith("src/lib/mailer.ts")) continue;
+      const r = codeSendOffenders(readFileSync(f, "utf8"), f);
+      codeSends += r.codeSends;
+      offenders.push(...r.offenders);
     }
     expect(codeSends).toBe(3);
     expect(offenders).toEqual([]);
+  });
+
+  it("the reverse guard reads nested arguments and fails a deliberately wrong code-mail call", () => {
+    // Balanced parsing: the recipient is a call of its own, and the guard still reaches the "code" argument.
+    const good = `
+      const mail = codeMail(code, "reset");
+      await sendMail(getRecipient(), mail.subject, mail.text, process.env, mail.html, false, "code");
+    `;
+    expect(codeSendOffenders(good, "good.ts")).toEqual({ codeSends: 1, offenders: [] });
+
+    // The same shape with the wrong html must be reported, not skipped.
+    const bad = `
+      const mail = codeMail(code, "reset");
+      await sendMail(getRecipient(), mail.subject, mail.text, process.env, other.html, false, "code");
+    `;
+    const r = codeSendOffenders(bad, "bad.ts");
+    expect(r.codeSends).toBe(1);
+    expect(r.offenders.length).toBe(1);
+    expect(r.offenders[0]).toContain("bad.ts: sendMail(");
+    // Printed so the raw run shows the guard actually catching the bad call, not just a passing assertion.
+    console.log("guard caught the deliberately wrong call:", r.offenders[0]);
+
+    // A plain-text code mail with no html at all is reported too.
+    const noHtml = `
+      const mail = codeMail(code, "signup");
+      await sendMail(email, mail.subject, mail.text, process.env, undefined, false, "code");
+    `;
+    expect(codeSendOffenders(noHtml, "nohtml.ts").offenders.length).toBe(1);
   });
 
   it("noticeMail still calls layout with three arguments, so its logo path is untouched", () => {
