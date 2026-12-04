@@ -63,33 +63,51 @@ jobs:
               raise SystemExit("BACKUP_DB_URL requires port 5432 and sslmode=require, verify-ca, or verify-full")
           PY
 
-          # Translate the validated URI to libpq environment variables and a private pgpass file.
-          # BACKUP_DB_URL is never passed to psql or pg_dump as a process argument.
+          # Translate the validated URI to libpq variables and a private pgpass file.
+          # Never pass BACKUP_DB_URL as a psql or pg_dump argument.
           python3 - <<'PY'
           import os
+          import shlex
           from pathlib import Path
-          from urllib.parse import unquote, urlsplit
+          from urllib.parse import parse_qs, unquote, urlsplit
+
           parsed = urlsplit(os.environ["BACKUP_DB_URL"])
-          modes = __import__("urllib.parse", fromlist=["parse_qs"]).parse_qs(parsed.query, keep_blank_values=True)["sslmode"]
+          sslmodes = parse_qs(parsed.query, keep_blank_values=True)["sslmode"]
           values = {
-              "PGHOST": parsed.hostname,
+              "PGHOST": parsed.hostname or "",
               "PGPORT": str(parsed.port),
               "PGDATABASE": unquote(parsed.path.lstrip("/")),
               "PGUSER": unquote(parsed.username or ""),
-              "PGSSLMODE": modes[0],
+              "PGSSLMODE": sslmodes[0],
           }
           password = unquote(parsed.password or "")
-          def pgpass_escape(value):
-              return value.replace("\\\\", "\\\\\\\\").replace(":", "\\\\:")
+          if not values["PGDATABASE"] or not values["PGUSER"]:
+              raise SystemExit("BACKUP_DB_URL must include a database and username")
           if any("\\n" in value or "\\r" in value for value in [*values.values(), password]):
               raise SystemExit("BACKUP_DB_URL contains invalid newline characters")
-          entry = ":".join(pgpass_escape(values[k]) for k in ("PGHOST", "PGPORT", "PGDATABASE", "PGUSER"))
-          Path.home().joinpath(".pgpass").write_text(entry + ":" + pgpass_escape(password) + "\\n", encoding="utf-8")
-          Path.home().joinpath(".pgpass").chmod(0o600)
+
+          slash = chr(92)
+          def pgpass_escape(value):
+              return value.replace(slash, slash + slash).replace(":", slash + ":")
+
+          entry = ":".join(pgpass_escape(values[key]) for key in
+                           ("PGHOST", "PGPORT", "PGDATABASE", "PGUSER"))
+          pgpass = Path.home() / ".pgpass"
+          pgpass.write_text(entry + ":" + pgpass_escape(password) + "\\n", encoding="utf-8")
+          pgpass.chmod(0o600)
+
+          # GITHUB_ENV persists safe connection fields to later steps; pg.env also
+          # exports them into this currently running shell without exposing password.
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               for key, value in values.items():
                   env.write(f"{key}={value}\\n")
+          Path("pg.env").write_text(
+              "\\n".join(f"export {key}={shlex.quote(value)}" for key, value in values.items()) + "\\n",
+              encoding="utf-8",
+          )
+          Path("pg.env").chmod(0o600)
           PY
+          source pg.env
 
           # Export one REPEATABLE READ snapshot. Keep this read-only session open
           # until both baseline queries and pg_dump have imported that snapshot.
