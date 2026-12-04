@@ -52,7 +52,7 @@ def main():
     actual_names = set(actual)
     same_set = expected_names == actual_names
 
-    print("TABLE | EXPECTED COUNT | EXPECTED SHA-256 | ACTUAL COUNT | ACTUAL SHA-256 | RESULT")
+    print("TABLE | EXPECTED COUNT | ACTUAL COUNT | HASH PREFIX (FAIL ONLY) | RESULT")
     failed = not same_set
     for table in sorted(expected_names | actual_names):
         exp = expected.get(table)
@@ -62,10 +62,12 @@ def main():
         passed = same_set and exp is not None and got is not None and exp == got
         result = "PASS" if passed else "FAIL"
         failed |= not passed
-        print(
-            f"{table} | {exp_count} | {exp_hash} | "
-            f"{got_count} | {got_hash} | {result}"
+        hash_note = (
+            f"expected={exp_hash[:12]} actual={got_hash[:12]}"
+            if not passed and exp_hash != "MISSING" and got_hash != "MISSING"
+            else ""
         )
+        print(f"{table} | {exp_count} | {got_count} | {hash_note} | {result}")
 
     if not same_set:
         missing = sorted(expected_names - actual_names)
