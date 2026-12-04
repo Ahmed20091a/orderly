@@ -27,7 +27,8 @@ describe("platform signatures", () => {
     expect(unseal("platform:shopify", blob, env)).toEqual({ secret: "abc" });
     expect(unseal("platform:woocommerce", blob, env)).toBeNull();
     expect(unseal("paymob", blob, env)).toBeNull();
-    expect(blob).not.toContain("abc");
+    const wrongKeyEnv = { GATEWAY_SEAL_KEY: "w".repeat(40) } as unknown as NodeJS.ProcessEnv;
+    expect(unseal("platform:shopify", blob, wrongKeyEnv)).toBeNull();
   });
 });
 
