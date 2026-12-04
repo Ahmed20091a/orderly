@@ -65,10 +65,40 @@ old_new_orders AS (SELECT id FROM public.orders WHERE status='new' AND payment_s
 expired_signup_codes AS (SELECT user_id AS id FROM public.signup_codes WHERE expires_at<now()),
 expired_reset_codes AS (SELECT user_id AS id FROM public.password_reset_codes WHERE expires_at<now()),
 old_rate_limits AS (SELECT id FROM public.rate_limits WHERE window_started_at<now()-interval '2 days'),
-old_admin_codes AS (SELECT user_id::text || ':' || session_id::text AS id FROM public.admin_email_codes WHERE expires_at<now()-interval '1 day' AND verified_at IS NULL),
+old_admin_codes AS (SELECT user_id::text || ':' || session_id::text AS id FROM public.admin_email_codes WHERE expires_at<now()-interval '1 day'),
 stale_tickets AS (SELECT id FROM public.help_tickets WHERE status='waiting_support' AND coalesce(last_message_at,created_at)<now()-interval '7 days'),
 old_platform_events AS (SELECT id FROM public.platform_events WHERE created_at<now()-interval '90 days'),
 stale_sellers AS (SELECT id FROM public.sellers WHERE status='pending' AND created_at<now()-interval '7 days'),
+sellers_without_store AS (
+ SELECT s.id FROM public.sellers s
+ WHERE NOT EXISTS (SELECT 1 FROM public.store_configs c WHERE c.seller_id=s.id)
+),
+sellers_without_public_slug AS (
+ SELECT s.id FROM public.sellers s WHERE nullif(btrim(s.store_slug),'') IS NULL
+),
+required_nulls AS (
+ SELECT 'sellers.email'::text AS field_name,s.id::text AS sample_id FROM public.sellers s WHERE s.email IS NULL
+ UNION ALL SELECT 'sellers.store_name',s.id::text FROM public.sellers s WHERE s.store_name IS NULL
+ UNION ALL SELECT 'orders.seller_id',o.id::text FROM public.orders o WHERE o.seller_id IS NULL
+ UNION ALL SELECT 'orders.total',o.id::text FROM public.orders o WHERE o.total IS NULL
+ UNION ALL SELECT 'order_items.order_id',i.id::text FROM public.order_items i WHERE i.order_id IS NULL
+ UNION ALL SELECT 'order_items.quantity',i.id::text FROM public.order_items i WHERE i.quantity IS NULL
+ UNION ALL SELECT 'order_items.price',i.id::text FROM public.order_items i WHERE i.price IS NULL
+ UNION ALL SELECT 'order_payments.order_id',p.id::text FROM public.order_payments p WHERE p.order_id IS NULL
+ UNION ALL SELECT 'order_payments.seller_id',p.id::text FROM public.order_payments p WHERE p.seller_id IS NULL
+ UNION ALL SELECT 'order_payments.amount_cents',p.id::text FROM public.order_payments p WHERE p.amount_cents IS NULL
+ UNION ALL SELECT 'order_payments.outcome',p.id::text FROM public.order_payments p WHERE p.outcome IS NULL
+ UNION ALL SELECT 'orders.customer_name',o.id::text FROM public.orders o WHERE o.customer_name IS NULL
+ UNION ALL SELECT 'orders.customer_phone',o.id::text FROM public.orders o WHERE o.customer_phone IS NULL
+ UNION ALL SELECT 'orders.channel',o.id::text FROM public.orders o WHERE o.channel IS NULL
+ UNION ALL SELECT 'orders.status',o.id::text FROM public.orders o WHERE o.status IS NULL
+ UNION ALL SELECT 'orders.payment_status',o.id::text FROM public.orders o WHERE o.payment_status IS NULL
+ UNION ALL SELECT 'orders.payment_method',o.id::text FROM public.orders o WHERE o.payment_method IS NULL
+ UNION ALL SELECT 'orders.delivery_status',o.id::text FROM public.orders o WHERE o.delivery_status IS NULL
+ UNION ALL SELECT 'order_items.name',i.id::text FROM public.order_items i WHERE i.name IS NULL
+ UNION ALL SELECT 'order_payments.gateway',p.id::text FROM public.order_payments p WHERE p.gateway IS NULL
+ UNION ALL SELECT 'order_payments.provider_txn',p.id::text FROM public.order_payments p WHERE p.provider_txn IS NULL
+),
 fk_metadata AS (
  SELECT format('%I.%I:%I',ns.nspname,t.relname,c.conname) AS label
  FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
@@ -113,6 +143,9 @@ finding_rows AS (
  UNION ALL SELECT 'stale: platform_events > 90 days',id::text FROM old_platform_events
  UNION ALL SELECT 'test-data: sellers matching multilingual/test markers or dominant order volume',id::text FROM test_sellers
  UNION ALL SELECT 'test-data: orders owned by candidate test sellers',id::text FROM test_seller_orders
+ UNION ALL SELECT 'seller: missing store config (informational)',id::text FROM sellers_without_store
+ UNION ALL SELECT 'seller: missing public store slug (informational)',id::text FROM sellers_without_public_slug
+ UNION ALL SELECT 'required NULL: ' || field_name,sample_id FROM required_nulls
  UNION ALL SELECT 'foreign-key metadata: unvalidated or disabled',label FROM fk_metadata
 ),
 findings AS (
