@@ -63,10 +63,38 @@ jobs:
               raise SystemExit("BACKUP_DB_URL requires port 5432 and sslmode=require, verify-ca, or verify-full")
           PY
 
+          # Translate the validated URI to libpq environment variables and a private pgpass file.
+          # BACKUP_DB_URL is never passed to psql or pg_dump as a process argument.
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.parse import unquote, urlsplit
+          parsed = urlsplit(os.environ["BACKUP_DB_URL"])
+          modes = __import__("urllib.parse", fromlist=["parse_qs"]).parse_qs(parsed.query, keep_blank_values=True)["sslmode"]
+          values = {
+              "PGHOST": parsed.hostname,
+              "PGPORT": str(parsed.port),
+              "PGDATABASE": unquote(parsed.path.lstrip("/")),
+              "PGUSER": unquote(parsed.username or ""),
+              "PGSSLMODE": modes[0],
+          }
+          password = unquote(parsed.password or "")
+          def pgpass_escape(value):
+              return value.replace("\\\\", "\\\\\\\\").replace(":", "\\\\:")
+          if any("\\n" in value or "\\r" in value for value in [*values.values(), password]):
+              raise SystemExit("BACKUP_DB_URL contains invalid newline characters")
+          entry = ":".join(pgpass_escape(values[k]) for k in ("PGHOST", "PGPORT", "PGDATABASE", "PGUSER"))
+          Path.home().joinpath(".pgpass").write_text(entry + ":" + pgpass_escape(password) + "\\n", encoding="utf-8")
+          Path.home().joinpath(".pgpass").chmod(0o600)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              for key, value in values.items():
+                  env.write(f"{key}={value}\\n")
+          PY
+
           # Export one REPEATABLE READ snapshot. Keep this read-only session open
           # until both baseline queries and pg_dump have imported that snapshot.
           coproc SNAPSHOT_EXPORTER {
-            psql "$BACKUP_DB_URL" -X -qAt -v ON_ERROR_STOP=1
+            psql -X -qAt -v ON_ERROR_STOP=1
           }
           printf '%s\n' \
             "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;" \
@@ -79,7 +107,7 @@ jobs:
             exit 1
           fi
 
-          psql "$BACKUP_DB_URL" -X -qAt -F'|' -v ON_ERROR_STOP=1 -v snapshot="$SNAPSHOT" \
+          psql -X -qAt -F'|' -v ON_ERROR_STOP=1 -v snapshot="$SNAPSHOT" \
             > prod-checks.txt <<'SQL'
           BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
           SET TRANSACTION SNAPSHOT :'snapshot';
@@ -87,7 +115,7 @@ jobs:
           COMMIT;
           SQL
 
-          psql "$BACKUP_DB_URL" -X -qAt -F'|' -v ON_ERROR_STOP=1 -v snapshot="$SNAPSHOT" \
+          psql -X -qAt -F'|' -v ON_ERROR_STOP=1 -v snapshot="$SNAPSHOT" \
             > prod-core.txt <<'SQL'
           BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
           SET TRANSACTION SNAPSHOT :'snapshot';
@@ -95,7 +123,7 @@ jobs:
           COMMIT;
           SQL
 
-          pg_dump "$BACKUP_DB_URL" --snapshot="$SNAPSHOT" \
+          pg_dump --snapshot="$SNAPSHOT" \
             -Fc --no-owner -n public -n auth -f prod.dump
 
           printf '%s\n' "COMMIT;" "\\q" >&"${SNAPSHOT_EXPORTER[1]}"
