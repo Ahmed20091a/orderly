@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/field";
 import { adminMfaPolicyAction, mfaEnrollAction, mfaHasVerifiedFactorAction, mfaVerifyAction, sendAdminCodeAction, verifyAdminCodeAction } from "@/app/actions/auth";
 import { IS_DEMO } from "@/lib/config";
-import { adminEmailCodeAllowed, adminMfaMethodFor, type AdminMfaForm, type AdminMfaPolicy } from "@/lib/admin-mfa";
+import { adminEmailCodeAllowed, resolveAdminMfa, type AdminMfaForm, type AdminMfaPolicy } from "@/lib/admin-mfa";
 
 type Mode = "enroll" | "verify";
 
@@ -28,6 +28,10 @@ export default function AdminMfaPage() {
   // emailed code can unlock anything (see src/lib/admin-mfa.ts).
   const [method, setMethod] = useState<AdminMfaForm | null>(null);
   const [policy, setPolicy] = useState<AdminMfaPolicy>(null);
+  // Bumped by the retry button. It is a dependency of the resolving effect, which is what
+  // makes "try again" actually run the two requests again instead of refreshing a page whose
+  // effect never re-runs.
+  const [retry, setRetry] = useState(0);
   const [sent, setSent] = useState(false);
   const [info, setInfo] = useState("");
   const [resendIn, setResendIn] = useState(0);
@@ -91,23 +95,18 @@ export default function AdminMfaPage() {
     // the policy says whether the emailed code is allowed at all. Drawing the email form
     // first and switching afterwards is what flashed an unusable option at an admin whose
     // authenticator is enrolled while the policy enforces it.
-    // allSettled, not all: a failed request must not look like "no factor, no policy". A
-    // rejection keeps the page on its error state and never on the emailed form.
-    void Promise.allSettled([mfaHasVerifiedFactorAction(), adminMfaPolicyAction()]).then(([factorResult, policyResult]) => {
+    // allSettled inside resolveAdminMfa, so a rejection is a failure state and never a false
+    // answer that opens the emailed form.
+    void resolveAdminMfa({ factor: mfaHasVerifiedFactorAction, policy: adminMfaPolicyAction }).then((result) => {
       if (cancelled) return;
-      if (factorResult.status === "rejected" || policyResult.status === "rejected") {
-        setMethod("unknown");
-        setReady(true);
-        return;
-      }
-      setPolicy(policyResult.value);
-      setMethod(adminMfaMethodFor({ hasFactor: factorResult.value, policy: policyResult.value }));
+      setPolicy(result.policy);
+      setMethod(result.form);
       setReady(true);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [retry]);
 
   if (IS_DEMO) {
     return (
@@ -166,7 +165,16 @@ export default function AdminMfaPage() {
           <p className="mt-2 text-[12.5px] leading-6 text-ink-mute">
             مقدرناش نقرأ إعدادات التحقق بخطوتين دلوقتي، فمش هنسيبك تدخل بطريقة ممكن تكون مقفولة.
           </p>
-          <Button className="mt-4 w-full" onClick={() => router.refresh()}>
+          <Button
+            className="mt-4 w-full"
+            onClick={() => {
+              // Clear the state first so the shell shows while the two requests run again.
+              setReady(false);
+              setMethod(null);
+              setPolicy(null);
+              setRetry((n) => n + 1);
+            }}
+          >
             حاول تاني
           </Button>
           <Link href="/admin/login" className="mt-3 block text-[11.5px] text-ink-mute hover:text-ink">

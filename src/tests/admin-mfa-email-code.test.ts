@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
-import { adminEmailCodeAllowed, adminMfaMethodFor } from "@/lib/admin-mfa";
+import { adminEmailCodeAllowed, adminMfaMethodFor, resolveAdminMfa } from "@/lib/admin-mfa";
 
 const AUTH = "src/app/actions/auth.ts";
 const PAGE = "src/app/admin/mfa/page.tsx";
@@ -95,11 +95,56 @@ describe("the emailed admin code is closed when TOTP is enforced and enrolled", 
 
     const page = read(PAGE);
     // allSettled, so a rejection is seen as a failure rather than as a false answer.
-    expect(page, "a rejected policy call must be detected").toContain("Promise.allSettled");
-    expect(page).toContain('factorResult.status === "rejected" || policyResult.status === "rejected"');
+    expect(page, "the page must resolve through the helper that treats a rejection as a failure").toContain("resolveAdminMfa");
+    const lib = read("src/lib/admin-mfa.ts");
+    expect(lib, "a rejected request must be detected").toContain("Promise.allSettled");
+    expect(lib).toContain('factorResult.status === "rejected" || policyResult.status === "rejected"');
     // and that failure state renders an error card, not a form
     expect(page).toContain('if (method === "unknown")');
     expect(page).toContain("تعذر التحقق من إعدادات الأمان");
+  });
+
+  it("a retry calls both requests again", async () => {
+    let factorCalls = 0;
+    let policyCalls = 0;
+    const calls = {
+      factor: async () => {
+        factorCalls += 1;
+        return true;
+      },
+      policy: async () => {
+        policyCalls += 1;
+        return { enforced: true, enrolled: true };
+      },
+    };
+    const first = await resolveAdminMfa(calls);
+    expect(first.form).toBe("app");
+    expect([factorCalls, policyCalls]).toEqual([1, 1]);
+    // The retry button bumps a counter the effect depends on, so the same call runs again.
+    const second = await resolveAdminMfa(calls);
+    expect(second.form).toBe("app");
+    expect([factorCalls, policyCalls], "a retry must re-run both requests, not just refresh the page").toEqual([2, 2]);
+
+    // A failure is reported as a failure, and the next attempt still goes back out.
+    const failing = {
+      factor: async () => {
+        factorCalls += 1;
+        throw new Error("network");
+      },
+      policy: calls.policy,
+    };
+    const failed = await resolveAdminMfa(failing);
+    expect(failed).toEqual({ form: "unknown", policy: null, failed: true });
+    expect(factorCalls).toBe(3);
+    expect(policyCalls).toBe(3);
+
+    // And the page wires it: the counter is a dependency, and the button resets the state.
+    const page = read(PAGE);
+    expect(page).toContain("const [retry, setRetry] = useState(0)");
+    expect(page, "the effect must depend on the retry counter").toMatch(/\}, \[retry\]\);/);
+    expect(page).toContain("setRetry((n) => n + 1)");
+    expect(page).toContain("setReady(false)");
+    expect(page).toContain("setMethod(null)");
   });
 
   it("the page cannot draw the email form before the policy resolves", () => {

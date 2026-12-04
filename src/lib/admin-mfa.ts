@@ -30,3 +30,20 @@ export function adminMfaMethodFor(input: { hasFactor: boolean; policy: AdminMfaP
   if (!input.policy) return "unknown";
   return adminEmailCodeAllowed(input.policy) ? "email" : "app";
 }
+
+/** Runs the two requests the MFA page needs and turns them into one answer. Kept here, not
+ *  inside the page, so a retry can be tested: calling it again calls both requests again. */
+export async function resolveAdminMfa(calls: {
+  factor: () => Promise<boolean>;
+  policy: () => Promise<AdminMfaPolicy>;
+}): Promise<{ form: AdminMfaForm; policy: AdminMfaPolicy; failed: boolean }> {
+  const [factorResult, policyResult] = await Promise.allSettled([calls.factor(), calls.policy()]);
+  if (factorResult.status === "rejected" || policyResult.status === "rejected") {
+    return { form: "unknown", policy: null, failed: true };
+  }
+  return {
+    form: adminMfaMethodFor({ hasFactor: factorResult.value, policy: policyResult.value }),
+    policy: policyResult.value,
+    failed: false,
+  };
+}
