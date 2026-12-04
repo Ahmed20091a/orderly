@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import ts from "typescript";
 import { codeMail } from "@/lib/email-templates";
 
 describe("verification code mails put the code first", () => {
@@ -41,54 +42,93 @@ function collectSourceFiles(root: string, out: string[] = []): string[] {
  * skipping over string literals. A regex that stops at the first ")" breaks on a nested call such as
  * sendMail(getRecipient(), ..., "code"), which is exactly the case the guard has to see.
  */
-function callArguments(src: string, name: string): string[][] {
-  const calls: string[][] = [];
-  const re = new RegExp(`\\b${name}\\s*\\(`, "g");
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(src))) {
-    // A declaration ("export async function sendMail(") is not a call.
-    if (/function\s+$/.test(src.slice(Math.max(0, m.index - 20), m.index))) continue;
-    let i = re.lastIndex;
-    let depth = 1;
-    let quote: string | null = null;
-    let start = i;
-    const args: string[] = [];
-    for (; i < src.length; i += 1) {
-      const ch = src[i];
-      if (quote) {
-        if (ch === "\\") i += 1;
-        else if (ch === quote) quote = null;
-        continue;
-      }
-      if (ch === '"' || ch === "'" || ch === "`") quote = ch;
-      else if (ch === "(" || ch === "[" || ch === "{") depth += 1;
-      else if (ch === ")" || ch === "]" || ch === "}") {
-        depth -= 1;
-        if (depth === 0) {
-          args.push(src.slice(start, i).trim());
-          break;
-        }
-      } else if (ch === "," && depth === 1) {
-        args.push(src.slice(start, i).trim());
-        start = i + 1;
-      }
-    }
-    calls.push(args);
-    re.lastIndex = i + 1;
+/** The name a call goes through: `sendMail(...)`, `mailer.sendMail(...)`, or the same call
+ *  with a comment or a line break before the paren — the AST hands back the callee either way. */
+function calleeName(expr: ts.Expression): string {
+  const node = unwrap(expr);
+  if (ts.isIdentifier(node)) return node.text;
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  return "";
+}
+
+/** Strips the wrappers that do not change what an expression is: (x), await x, x as T. */
+function unwrap(expr: ts.Expression): ts.Expression {
+  let node = expr;
+  while (ts.isParenthesizedExpression(node) || ts.isAwaitExpression(node) || ts.isAsExpression(node)) {
+    node = node.expression;
   }
+  return node;
+}
+
+function parse(src: string): ts.SourceFile {
+  return ts.createSourceFile("scan.ts", src, ts.ScriptTarget.Latest, true);
+}
+
+/** Every call to sendMail in the file, read by the TypeScript compiler rather than by text.
+ *  The AST sees the forms a scanner misses: a comment between the name and the paren, the
+ *  callee wrapped in parentheses, a call split over many lines, and arguments that are calls
+ *  of their own. A spread call is returned as such, because nothing inside it can be checked. */
+function sendMailCalls(src: string): { args: ts.Expression[]; spread: boolean; text: string }[] {
+  const sf = parse(src);
+  const calls: { args: ts.Expression[]; spread: boolean; text: string }[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && calleeName(node.expression) === "sendMail") {
+      calls.push({
+        args: [...node.arguments],
+        spread: node.arguments.some((arg) => ts.isSpreadElement(arg)),
+        text: node.getText(sf).replace(/\s+/g, " ").slice(0, 200),
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
   return calls;
 }
 
-/** Calls in one file that send with kind "code" but do not pass the html built by codeMail(). */
+/** Variables in this file that hold a codeMail(...) result. */
+function codeMailNames(src: string): Set<string> {
+  const sf = parse(src);
+  const names = new Set<string>();
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const init = unwrap(node.initializer);
+      if (ts.isCallExpression(init) && calleeName(init.expression) === "codeMail") names.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return names;
+}
+
+const HTML_ARGUMENT = 4;
+const PURPOSE_ARGUMENT = 6;
+
+/** True when the expression is the html of a code mail: `mail.html` where mail came from
+ *  codeMail(...), or codeMail(...).html written inline. */
+function isCodeMailHtml(expr: ts.Expression | undefined, names: Set<string>): boolean {
+  if (!expr) return false;
+  const node = unwrap(expr);
+  if (!ts.isPropertyAccessExpression(node) || node.name.text !== "html") return false;
+  const target = unwrap(node.expression);
+  if (ts.isIdentifier(target)) return names.has(target.text);
+  if (ts.isCallExpression(target)) return calleeName(target.expression) === "codeMail";
+  return false;
+}
+
 function codeSendOffenders(src: string, file: string): { codeSends: number; offenders: string[] } {
-  const names = [...src.matchAll(/const\s+(\w+)\s*=\s*(?:await\s+)?codeMail\(/g)].map((m) => m[1]);
+  const names = codeMailNames(src);
   const offenders: string[] = [];
   let codeSends = 0;
-  for (const args of callArguments(src, "sendMail")) {
-    if (!args.some((a) => a === '"code"')) continue;
+  for (const call of sendMailCalls(src)) {
+    if (call.spread) {
+      // Fail closed: a call whose arguments arrive as a spread cannot be checked at all.
+      offenders.push(`${file}: sendMail(...) takes spread arguments — write the call out so its kind and html can be checked`);
+      continue;
+    }
+    const purpose = call.args[PURPOSE_ARGUMENT];
+    if (!purpose || !ts.isStringLiteral(unwrap(purpose)) || (unwrap(purpose) as ts.StringLiteral).text !== "code") continue;
     codeSends += 1;
-    const usesCodeHtml = args.some((a) => names.some((n) => a === `${n}.html`));
-    if (!usesCodeHtml) offenders.push(`${file}: sendMail(${args.join(", ").slice(0, 160)})`);
+    if (!isCodeMailHtml(call.args[HTML_ARGUMENT], names)) offenders.push(`${file}: ${call.text}`);
   }
   return { codeSends, offenders };
 }
@@ -226,6 +266,72 @@ describe("code mails keep their subject; other mails keep the time suffix", () =
       await sendMail(email, mail.subject, mail.text, process.env, undefined, false, "code");
     `;
     expect(codeSendOffenders(noHtml, "nohtml.ts").offenders.length).toBe(1);
+  });
+
+  it("the guard reads the forms a text scanner misses", () => {
+    // A comment between the name and the paren used to hide the call from the scanner.
+    const commented = `
+      async function probe() {
+        const mail = codeMail(code, "reset");
+        await sendMail/* the comment that used to hide this call */(to, mail.subject, mail.text, process.env, other.html, false, "code");
+      }
+    `;
+    const a = codeSendOffenders(commented, "commented.ts");
+    expect(a.codeSends, "a commented callee is still a sendMail call").toBe(1);
+    expect(a.offenders.length, "its wrong html must be reported").toBe(1);
+
+    // The callee wrapped in parentheses.
+    const wrapped = `
+      async function probe() {
+        const mail = codeMail(code, "signup");
+        await (sendMail)(to, mail.subject, mail.text, process.env, other.html, false, "code");
+      }
+    `;
+    expect(codeSendOffenders(wrapped, "wrapped.ts").offenders.length).toBe(1);
+
+    // One call spread over many lines, with a nested call inside an argument.
+    const multiline = `
+      async function probe() {
+      const mail = codeMail(code, "admin");
+      await sendMail(
+        pickRecipient(list.filter((row) => row.active)),
+        mail.subject,
+        mail.text,
+        process.env,
+        mail.html,
+        false,
+        "code",
+      );
+      }
+    `;
+    expect(codeSendOffenders(multiline, "multiline.ts")).toEqual({ codeSends: 1, offenders: [] });
+
+    // codeMail(...).html written inline, with no variable in between.
+    const inline = `
+      async function probe() {
+        await sendMail(to, s, t, process.env, codeMail(code, "reset").html, false, "code");
+      }
+    `;
+    expect(codeSendOffenders(inline, "inline.ts")).toEqual({ codeSends: 1, offenders: [] });
+
+    // A spread call cannot be checked, so it is reported instead of being skipped.
+    const spread = `
+      async function probe() {
+        await sendMail(...args);
+      }
+    `;
+    const sp = codeSendOffenders(spread, "spread.ts");
+    expect(sp.offenders.length).toBe(1);
+    expect(sp.offenders[0]).toContain("spread arguments");
+
+    // A notice mail is not a code mail and stays out of the count.
+    const notice = `
+      async function probe() {
+        const mail = noticeMail("ملخص", "نص");
+        await sendMail(to, mail.subject, mail.text, process.env, mail.html, false, "notice");
+      }
+    `;
+    expect(codeSendOffenders(notice, "notice.ts")).toEqual({ codeSends: 0, offenders: [] });
   });
 
   it("noticeMail still calls layout with three arguments, so its logo path is untouched", () => {

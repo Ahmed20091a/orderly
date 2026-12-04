@@ -34,7 +34,7 @@ jobs:
   database-security:
     name: PostgreSQL security and regression tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     services:
       postgres:
         image: postgres:16
@@ -103,6 +103,14 @@ jobs:
         run: npm run test:one-profile
       - name: اختبارات الجولة 12
         run: npm run test:round12
+      - name: سلسلة اختبارات قاعدة البيانات كاملة (26 مجموعة كما في test:db)
+        run: npm run test:db
+      - name: تكرار سباق أول أدمن (5 جولات)
+        run: |
+          for i in 1 2 3 4 5; do
+            echo "== bootstrap race round $i"
+            npm run test:admin
+          done
       - name: رفع تقارير قاعدة البيانات
         if: always()
         uses: actions/upload-artifact@v4
