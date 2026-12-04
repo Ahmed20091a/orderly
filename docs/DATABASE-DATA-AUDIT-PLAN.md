@@ -1,10 +1,5 @@
 # Data audit and single-split plan (item 6)
 
-Board item: "فحص البيانات وتنظيفها (خطة فصل واحدة)".
-Date: 2026-12-04 (EET). Target: production database of orderly-eg.
-Method: read-only. Every number below comes from `scripts/data-audit.sql`, run against production
-at 2026-12-04 12:11 UTC. **Nothing was deleted or changed. No cleanup runs without Ahmed's explicit go-ahead.**
-
 ## 1. What the audit found
 
 ### 1.1 Orphans (rows pointing at a row that no longer exists)
@@ -140,39 +135,62 @@ C2 and C5 are independent of C1 and can be skipped without affecting it.
 Auth users (12), the schema, RLS/policies/triggers, code, storage (0 objects), and any seller account
 that holds no data. No table is dropped, no column changed, no code deploys with this.
 
+## 5. Audit implementation, schema-derived rules, and runtime
 
-## 5. Combined review notes retained from the independent plan
+The companion `scripts/data-audit-readonly.sql` is a single read-only statement. The runner
+invokes `psql -X -v ON_ERROR_STOP=1`; any SQL error fails the test/run instead of returning
+an empty or partial report. The SQL performs no temporary-table creation, explicit locks,
+or data writes. It reports table totals and count plus up to five row identifiers per finding;
+sample labels state `N of total`. Sensitive rate-limit keys and customer fields are never
+printed.
 
-### Additional audit limitations and risk controls
+**Expected runtime:** under 2 seconds for the current observed data size (289 orders, 10 sellers,
+and the table totals recorded above). This is an expectation, not a measurement. The seeded CI
+run records its own elapsed time; a fresh production run is required to establish production
+runtime.
 
-The companion SQL in this branch retains the FK metadata check from the first plan and adds
-identifier-only sample output, table totals, test-seller heuristics including Arabic markers and
-order concentration, order/payment state mismatches, duplicate public IDs and claim secrets, and
-staleness checks. It does not emit names, email addresses, phone numbers, addresses, codes, hashes,
-payment amounts, or provider transaction references.
+### Rules read directly from migrations/schema
 
-The test-data candidate rule is intentionally a review flag, not an automatic classification:
-seller labels are matched across Arabic and Latin markers, and a seller with at least 80% of all
-orders (with a minimum threshold of 50) is also flagged. This is why the high-volume Shopify test
-seller is not silently missed. The live audit evidence in this document is the source of the
-candidate seller IDs; the SQL output only emits IDs and counts.
+- Seller primary key is `sellers.id`, referencing `auth.users.id`; order rows use
+  `orders.id`; order items use `order_items.id`; payments use `order_payments.id`.
+- `platform_events` has composite primary key
+  `(seller_id, platform, external_id)`; it has no `id` column.
+- `push_subscriptions` primary key is `endpoint`; its user reference is `admin_user`.
+- `seller_sources` primary key is `seller_id`; it has no `id` column.
+- `rate_limits` primary key is `key_hash`; that key is intentionally withheld from output.
+- `order_payments.amount_cents` is integer cents; `outcome` is constrained by migrations.
+- `orders.payment_status` includes unpaid/partial/paid/refunded.
+- `help_tickets.claim_secret` is a required secret value; duplicate detection emits only a ticket row ID.
 
-| Finding class | Proposed action | Risk |
+### Inferred audit rules (not database constraints)
+
+- Duplicate seller/auth email comparison uses `public.canonical_email`, as defined in migration
+  0017; the unique identity constraint remains the authority for actual account uniqueness.
+- Order total expectation is `sum(item price * quantity) + shipping_fee - discount`. This is
+  an application/business invariant, not inferred from a CHECK constraint.
+- Payment amount comparison uses the stored order total converted to cents. Refunds, partial
+  payments, provider-specific fees, and exception states require manual interpretation; a
+  mismatch is a review finding, not an instruction to rewrite a payment.
+- Test/demo seller markers (Arabic and Latin) and the 80% order-volume threshold are triage
+  heuristics, not definitive proof a seller is test data.
+- Staleness thresholds (7/30/90 days) are review heuristics, not retention authorization.
+- Required-null checks are selected from columns observed as NOT NULL in migrations; they
+  supplement, and do not replace, catalog constraint validation.
+
+### One split and action gate
+
+The single split remains: archive the four identified test sellers' dependent data together,
+preserving it reversibly, while leaving the real seller/product/account data in live tables.
+The PR contains the plan only. No archive schema, INSERT, DELETE, UPDATE, cleanup, or production
+execution is included. Every destructive or data-moving action requires Ahmed's separate,
+specific approval and a tested rollback for that exact action.
+
+| Finding | Proposed action | Risk |
 |---|---|---|
-| Seller/order test-data candidates | Verify each seller against the single-split definition and preserve the rows in an archive before any approved move | High: false positives could move genuine orders or financial records |
-| Unpaid order with a paid payment row | Reconcile the provider callback and preserve the payment record; do not rewrite state without evidence | Critical: financial state and refunds may be affected |
-| Expired signup/reset/admin codes | Consider deletion only after verifying expiry semantics and retention requirements | Medium: code records are security-related evidence |
-| audit_log actor without auth user | Keep the append-only history; do not delete or rewrite it | High: audit integrity |
-| Duplicate public IDs / claim secrets | Investigate uniqueness assumptions and affected lookup paths before correction | High: public references and ticket access may be affected |
-| Stale rate limits, tickets, platform events, pending sellers/orders | Apply documented retention policy; do not infer deletion from age alone | Medium to High depending on record class |
-| Unvalidated/disabled foreign-key metadata | Investigate constraint state; any validation or repair needs a separate reviewed change | Critical: referential integrity may not be enforced |
-
-The live counts and proposed split above were read from the independent Item 6 audit run recorded
-in this document. The revised SQL has not been re-run against production in this PR; matching
-those counts is therefore UNVERIFIED until a fresh SELECT-only run is recorded.
-
-### Execution boundary
-
-The audit remains a single audit-and-split plan, not a sequence of automatic cleanup operations.
-No cleanup is run by the SQL. Every proposed archive, delete, merge, reassignment, or correction
-requires Ahmed's explicit approval of the exact affected rows and a separate rollback plan.
+| Test-seller candidates and dependent rows | Validate identity, then archive as one reversible split | High: heuristic false positives could move real commerce records |
+| Unpaid order with paid payment | Reconcile provider event and retain payment evidence | Critical: financial state/refund implications |
+| Expired one-time codes | Check retention/security policy before removal | Medium: security evidence may be needed |
+| audit_log actor orphans | Retain append-only history | High: deleting weakens audit trail |
+| Duplicate public IDs or claim secrets | Investigate uniqueness and dependent lookup paths | High: public references/access may break |
+| Stale rate limits/events/tickets/sellers/orders | Apply only an approved retention policy | Medium/High |
+| Broken FK metadata or orphan rows | Repair only after relationship-specific review | Critical |
