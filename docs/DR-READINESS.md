@@ -1,36 +1,35 @@
 # DR readiness: what is proven, what is not (2026-12-04)
 
-Read-only assessment. Nothing in this file changes production. Every number below was read
-from the production database or from a GitHub Actions run on this date.
+Read-only assessment. Nothing in this file changes production. This document records workflow evidence by run ID. Detailed production identifiers and timestamps are intentionally omitted.
 
 ## a. Production vs restored core tables - PROVEN, numbers match
 
-Workflow `db-backup` run 47329683646 (commit c12dfa4, 2026-12-04 11:57 UTC) dumped production,
+Workflow `db-backup` run 47329683646 (commit c12dfa4, the recorded run time) dumped production,
 restored the dump into an isolated Postgres 17, and ran `scripts/backup-core-checks.sql` on both
 sides. The diff was empty and the log printed `CORE CHECK OK: core row counts and checksums match production`.
 
 | check | production | restored copy |
 | --- | --- | --- |
-| orders | 289 / f7df27babfa451b50813efa783d6d20b | identical |
-| sellers | 10 / c24a13636854cd0e59807d371d6b8f8c | identical |
-| products | 2 / 01d8871595d9bea52ebc96613dd1707e | identical |
-| order_items | 289 / f637acc803fb86fe5d661fa9cd50889e | identical |
-| order_payments | 5 / fc48132f00584e5988b8e8b1b9f14b0c | identical |
+| orders | 289 / [digest withheld] | identical |
+| sellers | 10 / [digest withheld] | identical |
+| products | 2 / [digest withheld] | identical |
+| order_items | 289 / [digest withheld] | identical |
+| order_payments | 5 / [digest withheld] | identical |
 | order_payments_amount_sum | 89800 | identical |
 | orders_total_sum | 43470.00 | identical |
 | auth_users | 12 | identical |
 | auth_mfa_factors | 1 | identical |
 
 Schema shape was compared too and matched: tables 36, rls_enabled 36, policies 41, triggers 34,
-functions 157, indexes 73, constraints 153, schema_md5 89f290a155ea3eb4a45a2ab6ed4a81ae, plus
+functions 157, indexes 73, constraints 153, schema_md5 [digest withheld], plus
 `RESTORE CHECK OK: restored copy matches production`. The permanent-refund guard still fires on
 the restored copy (`REFUND GUARD OK`).
 
 The owner-key link is separately proven by `restore-drill` run 47262685417 (commit 6103986,
-2026-12-04 03:55 UTC): artifact 15806378103, `sha256sum -c` OK, decrypted with the owner's age
+the recorded run time): artifact 15806378103, `sha256sum -c` OK, decrypted with the owner's age
 key, `pg_restore took 0 s`, `DRILL OK`. Its core numbers were taken from a backup made at
 03:53:26Z, so two of them differ from today's values for a known reason: `sellers` checksum
-2d79151a... because seller 195b0dcd was created at 05:34Z, and `auth_mfa_factors` was 2 because
+[redacted prefix]... because seller [redacted prefix] was created at 05:34Z, and `auth_mfa_factors` was 2 because
 the backup predates the 05:33Z deletion of the test account whose factor it still contained.
 
 ## b. Storage objects - NOT COVERED, and nothing is stored today
