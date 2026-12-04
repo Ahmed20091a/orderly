@@ -248,3 +248,43 @@ LEFT JOIN findings f USING(check_name)
 UNION ALL
 SELECT check_name,finding_count,'total rows' FROM table_totals
 ORDER BY check_name;
+ 
+-- Per-seller dependent-row inventory for known direct seller_id relationships.
+-- Read-only. Keep this list reconciled with the complete pg_constraint inventory below.
+WITH dependent_rows AS (
+  SELECT seller_id, 'public.orders'::text AS child_table, count(*)::bigint AS row_count
+  FROM public.orders GROUP BY seller_id
+  UNION ALL SELECT seller_id, 'public.products', count(*)::bigint FROM public.products GROUP BY seller_id
+  UNION ALL SELECT seller_id, 'public.leads', count(*)::bigint FROM public.leads GROUP BY seller_id
+  UNION ALL SELECT seller_id, 'public.order_payments', count(*)::bigint FROM public.order_payments GROUP BY seller_id
+  UNION ALL SELECT seller_id, 'public.help_tickets', count(*)::bigint FROM public.help_tickets GROUP BY seller_id
+  UNION ALL SELECT seller_id, 'public.platform_events', count(*)::bigint FROM public.platform_events GROUP BY seller_id
+  UNION ALL SELECT seller_id, 'public.store_configs', count(*)::bigint FROM public.store_configs GROUP BY seller_id
+  UNION ALL SELECT seller_id, 'public.seller_sources', count(*)::bigint FROM public.seller_sources GROUP BY seller_id
+)
+SELECT s.id AS seller_id, d.child_table, coalesce(d.row_count,0)::bigint AS dependent_rows
+FROM public.sellers s
+LEFT JOIN dependent_rows d ON d.seller_id=s.id
+ORDER BY s.id::text COLLATE "C", d.child_table COLLATE "C";
+
+-- Complete FK catalog inventory: every FK column referencing public.sellers.id.
+SELECT
+  c.conname AS constraint_name,
+  format('%I.%I', child_ns.nspname, child_rel.relname) AS child_table,
+  child_att.attname AS child_column,
+  format('%I.%I', parent_ns.nspname, parent_rel.relname) AS parent_table,
+  parent_att.attname AS parent_column,
+  c.convalidated AS validated
+FROM pg_constraint c
+JOIN pg_class child_rel ON child_rel.oid=c.conrelid
+JOIN pg_namespace child_ns ON child_ns.oid=child_rel.relnamespace
+JOIN pg_class parent_rel ON parent_rel.oid=c.confrelid
+JOIN pg_namespace parent_ns ON parent_ns.oid=parent_rel.relnamespace
+CROSS JOIN LATERAL unnest(c.conkey, c.confkey) AS key_pair(child_attnum,parent_attnum)
+JOIN pg_attribute child_att ON child_att.attrelid=child_rel.oid AND child_att.attnum=key_pair.child_attnum
+JOIN pg_attribute parent_att ON parent_att.attrelid=parent_rel.oid AND parent_att.attnum=key_pair.parent_attnum
+WHERE c.contype='f'
+  AND c.confrelid='public.sellers'::regclass
+  AND parent_att.attname='id'
+ORDER BY child_ns.nspname COLLATE "C", child_rel.relname COLLATE "C",
+         child_att.attname COLLATE "C", c.conname COLLATE "C";
