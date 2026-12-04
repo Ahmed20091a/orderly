@@ -76,10 +76,9 @@ Still missing for a certified DR position:
 
 ## e. Updated deterministic workflow design (2026-12-04)
 
-The historical numbers and run IDs above describe earlier runs from before the SHA-256
-workflow was introduced. They are retained as historical evidence for the earlier restore
-comparison and do not describe the current workflow state. The current SHA-256 workflow's
-successful runs are recorded below.
+The table above is the earlier MD5 evidence. The current SHA-256 workflow was executed
+at commit `233aac6` and again at commit `f64bdde`; the corresponding run IDs and success
+markers are recorded below.
 
 The updated `db-backup` workflow now requires an explicit `postgres://` or
 `postgresql://` URI with a hostname, database path, and explicit port 5432. A libpq keyword
