@@ -1,6 +1,6 @@
 # Recovery notes (what the backup does and does not hold)
 
-Written 2026-12-02 (v10.1.39). Plain steps, no secret values. Recovery has not been run against a real backup yet (owner holds the age key).
+Written 2026-12-02 (v10.1.39). Plain steps, no secret values. The encrypted backup was restored and verified in restore-drill run 47362047710 on 2026-12-04 against an isolated PostgreSQL 17 database; restored counts and SHA-256 checksums matched the encrypted baseline.
 
 ## What the daily backup holds
 `pg_dump -n public -n auth` of the production database, age-encrypted, kept 30 days as a GitHub Actions artifact (workflow `db-backup`, 02:17 UTC). It restores into a clean Postgres 17 in CI every day and the table counts are compared (`scripts/backup-checks.sql`).
