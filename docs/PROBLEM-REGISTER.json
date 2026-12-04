@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04 05:45 EET (علامة ✓ على البند 11 كله + security 19 + db 9، بأمر أحمد؛ لا تغيير في أي حالة تانية)",
+ "updated": "2026-12-04 05:55 EET (8 بنود اتقفلت بأمر أحمد بعد تحقق لايف: db 5/7/8 و payments 4/5/7/8/10)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324)",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done. Source of truth for the problems board image.",
  "sections": [
@@ -256,14 +256,14 @@
      "outbox + dead-letter"
     ],
     [
-     "awaiting",
+     "fixed",
      "تكرار webhook بتاع Paymob",
-     "مثبت حي على قاعدة برودكشن (ترانزاكشن متراجعة): نداء record_gateway_payment بمعاملة حقيقية نجح ودفع الطلب، وإعادة نفس المعاملة رجعت duplicate بدون صف ثاني. تحقق HMAC في كود الـ callback مغطى بالاختبارات."
+     "مثبت حي على قاعدة برودكشن (ترانزاكشن متراجعة): نداء record_gateway_payment بمعاملة حقيقية نجح ودفع الطلب، وإعادة نفس المعاملة رجعت duplicate بدون صف ثاني. تحقق HMAC في كود الـ callback مغطى بالاختبارات. | أُغلق 4-12 بأمر أحمد بعد تحقق لايف على الإنتاج: قيد unique على (gateway, provider_txn) موجود لايف (0072)، وصف duplicate_paid محفوظ كسجل"
     ],
     [
-     "awaiting",
+     "fixed",
      "مفيش دفع كامل مجرب فعلًا (Paymob فشل 30/11)",
-     "اتجرّب دفع كامل فعلي (round-3): طلب dded5981 — intention حقيقي (Paymob 669292307)، دفعة اختبار حقيقية txn 587380490 (260 EGP)، callback موقّع قلّب الطلب paid، وصف order_payments واحد بالظبط؛ replay رجع duplicate"
+     "اتجرّب دفع كامل فعلي (round-3): طلب dded5981 — intention حقيقي (Paymob 669292307)، دفعة اختبار حقيقية txn 587380490 (260 EGP)، callback موقّع قلّب الطلب paid، وصف order_payments واحد بالظبط؛ replay رجع duplicate | أُغلق 4-12 بأمر أحمد بعد تحقق لايف على الإنتاج: المعاملة 587380490 مسجلة paid بصف واحد على الطلب dded5981 (الطلب رُجّع unpaid بعد الاختبار، والكشف معلن)، دليل fb2f18e"
     ],
     [
      "open",
@@ -271,14 +271,14 @@
      "مفتوح"
     ],
     [
-     "awaiting",
+     "fixed",
      "تزامن payOptions عند إعادة التفعيل: ترايجر seller_gateways_touch يعطّل البوابة عند إعادة الختم والتفعيل اليدوي SQL لا يعيد مزامنة store_configs.payOptions",
-     "اتحلت بـ 0131: ترايجر seller_gateways_sync_pay_options بيزامن store_configs.payOptions ذريًا عند أي قلب لـ enabled (شامل التعطيل التلقائي لإعادة الختم) — متأكد لايف على البائع التجريبي 3، اختبار رجعي 9/9 في test:db"
+     "اتحلت بـ 0131: ترايجر seller_gateways_sync_pay_options بيزامن store_configs.payOptions ذريًا عند أي قلب لـ enabled (شامل التعطيل التلقائي لإعادة الختم) — متأكد لايف على البائع التجريبي 3، اختبار رجعي 9/9 في test:db | أُغلق 4-12 بأمر أحمد بعد تحقق لايف على الإنتاج: الترايجرين seller_gateways_sync_pay_options_ins/_upd مفعّلين على seller_gateways (0131، 73540ae)"
     ],
     [
-     "awaiting",
+     "fixed",
      "الاحتفاظ بسجلات الـ callback الأصلي والـ replay للفحص",
-     "محفوظة ومتاحة للفحص: docs/evidence/paymob-round3/ (original-callback-fields.txt, replay-callback-body.json, replay-response.json)"
+     "محفوظة ومتاحة للفحص: docs/evidence/paymob-round3/ (original-callback-fields.txt, replay-callback-body.json, replay-response.json) | أُغلق 4-12 بأمر أحمد بعد تحقق لايف على الإنتاج: ملفات الدليل موجودة في docs/evidence/paymob-round3 (fb2f18e)"
     ],
     [
      "open",
@@ -286,9 +286,9 @@
      "مسجل داخليًا (ChatGPT round-3): تحتاج تحديث من أحمد قبل الاعتماد عليها"
     ],
     [
-     "awaiting",
+     "fixed",
      "صفوف مدفوعات الاختبار المحتفظ بها موسومة كدليل اختبار",
-     "تم — review_state=kept للصفوف الخمسة (txns 900000001/2/4, 587368765, 587380490)"
+     "تم — review_state=kept للصفوف الخمسة (txns 900000001/2/4, 587368765, 587380490) | أُغلق 4-12 بأمر أحمد بعد تحقق لايف على الإنتاج: الصفوف الخمسة review_state=kept لايف"
     ],
     [
      "fixed",
@@ -327,9 +327,9 @@
      "اختبار أسبوعي بمفتاح تجريبي، مش بمفتاح المالك"
     ],
     [
-     "awaiting",
+     "fixed",
      "5 مفاتيح أجنبية صغيرة بدون فهرس",
-     "0129: ٥ فهارس FK (order_payments/help_tickets seller+user, push_subscriptions admin_user, payment_exception_notifications seller) مطبقة على الإنتاج 16:29"
+     "0129: ٥ فهارس FK (order_payments/help_tickets seller+user, push_subscriptions admin_user, payment_exception_notifications seller) مطبقة على الإنتاج 16:29 | أُغلق 4-12 بأمر أحمد بعد تحقق لايف على الإنتاج: الفهارس الخمسة موجودة (0129، 21a5cbc)، 0 مفتاح أجنبي غير مغطّى من 33"
     ],
     [
      "open",
@@ -337,14 +337,14 @@
      "مقبول حاليًا"
     ],
     [
-     "awaiting",
+     "fixed",
      "مفيش جدول تاريخ migrations",
-     "0130: جدول schema_migrations على الإنتاج — 131 صف = كل ملفات المايجريشن، أقصى إصدار 0131، والـ CI بيتحقق إن كل ملف جديد له صف"
+     "0130: جدول schema_migrations على الإنتاج — 131 صف = كل ملفات المايجريشن، أقصى إصدار 0131، والـ CI بيتحقق إن كل ملف جديد له صف | أُغلق 4-12 بأمر أحمد بعد تحقق لايف على الإنتاج: schema_migrations فيه 139 صف، آخر إصدار 0139 (d1dc1fb, e18ef87)"
     ],
     [
-     "awaiting",
+     "fixed",
      "16 استعلام بيجيب كل الأعمدة (select *) بدل اللازم",
-     "اتحلت في 47aa8bc: قوائم أعمدة صريحة لكل استعلامات الـ 16 select(*) — مفيش select(*) في كود التطبيق (فحص grep نظيف، الباقي سكربتات فحص فقط)"
+     "اتحلت في 47aa8bc: قوائم أعمدة صريحة لكل استعلامات الـ 16 select(*) — مفيش select(*) في كود التطبيق (فحص grep نظيف، الباقي سكربتات فحص فقط) | أُغلق 4-12 بأمر أحمد بعد تحقق لايف على الإنتاج: 0 استعلام select(\"*\") في src (47aa8bc)"
     ],
     [
      "fixed",

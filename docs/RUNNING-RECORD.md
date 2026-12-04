@@ -203,3 +203,5 @@ Fresh cookieless run: Shopify -> Google full-identifier -> vault password -> 2SV
 - 22:55 EET: بند مفتوح جديد على البورد: أكواد استرداد احتياطية (backup codes) لحساب جوجل التجريبي orderlyeg.app@gmail.com (أمر أحمد 55802625). لا تغيير في أي حالة أخرى.
 
 - 2026-12-04 05:45 EET: board marked by Ahmed order: item 11 closed (14 rows added as section item11), security 19 and db 9 flipped to fixed (0138 / 64ac538, re-verified live). Register now 69 fixed, 10 awaiting, 8 partial, 33 open, 120 items. Image /downloads/orderly-board-v10.1.54.png.
+
+- 2026-12-04 05:55 EET: 8 more items closed on live proof (db 5/7/8, payments 4/5/7/8/10). Register 77 fixed, 2 awaiting, 8 partial, 33 open (120). Phone board: docs/render-board-mobile.py -> /downloads/orderly-board-phone.png.
