@@ -11,7 +11,7 @@ def load(path):
         with open(path, encoding="utf-8", newline="") as handle:
             for line_number, raw in enumerate(handle, 1):
                 # Strip physical line endings only; reject padded fields.
-                line = raw.rstrip("\\r\\n")
+                line = raw.rstrip("\r\n")
                 if not line:
                     continue
                 fields = line.split("|")
