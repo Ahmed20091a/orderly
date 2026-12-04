@@ -2,7 +2,7 @@
 -- Output columns: check_name | finding_count | samples (IDs/constraint names only).
 -- Samples explicitly report "N of total"; no personal fields, code hashes, secrets,
 -- provider transaction references, names, phone numbers, addresses, or payment amounts.
--- Run with psql -X -v ON_ERROR_STOP=1 -At -F'|'.
+-- Run with psql -X -v ON_ERROR_STOP=1 -At -F'|'. Any SQL error must fail the caller.
 \pset pager off
 WITH
 seller_order_counts AS (
@@ -27,10 +27,10 @@ orph_products AS (SELECT p.id FROM public.products p WHERE NOT EXISTS (SELECT 1 
 orph_leads AS (SELECT l.id FROM public.leads l WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=l.seller_id)),
 orph_msgs AS (SELECT m.id FROM public.help_messages m WHERE NOT EXISTS (SELECT 1 FROM public.help_tickets t WHERE t.id=m.ticket_id)),
 orph_ticket_seller AS (SELECT t.id FROM public.help_tickets t WHERE t.seller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=t.seller_id)),
-orph_pe_order AS (SELECT e.id FROM public.platform_events e WHERE e.order_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.orders o WHERE o.id=e.order_id)),
-orph_pe_seller AS (SELECT e.id FROM public.platform_events e WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=e.seller_id)),
-orph_push AS (SELECT p.id FROM public.push_subscriptions p WHERE NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=p.admin_user)),
-orph_sources AS (SELECT x.id FROM public.seller_sources x WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=x.seller_id)),
+orph_pe_order AS (SELECT e.seller_id::text || ':' || e.platform || ':' || e.external_id AS id FROM public.platform_events e WHERE e.order_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.orders o WHERE o.id=e.order_id)),
+orph_pe_seller AS (SELECT e.seller_id::text || ':' || e.platform || ':' || e.external_id AS id FROM public.platform_events e WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=e.seller_id)),
+orph_push AS (SELECT p.admin_user AS id FROM public.push_subscriptions p WHERE NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=p.admin_user)),
+orph_sources AS (SELECT x.seller_id AS id FROM public.seller_sources x WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=x.seller_id)),
 orph_configs AS (SELECT c.seller_id AS id FROM public.store_configs c WHERE NOT EXISTS (SELECT 1 FROM public.sellers s WHERE s.id=c.seller_id)),
 orph_sellers_user AS (SELECT s.id FROM public.sellers s WHERE NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=s.id)),
 orph_audit_actor AS (SELECT a.id FROM public.audit_log a WHERE a.actor_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=a.actor_id)),
@@ -72,7 +72,7 @@ pending_sellers_7d AS (SELECT id FROM public.sellers WHERE status='pending' AND 
 old_new_orders AS (SELECT id FROM public.orders WHERE status='new' AND payment_status='unpaid' AND created_at<now()-interval '30 days'),
 expired_signup_codes AS (SELECT user_id AS id FROM public.signup_codes WHERE expires_at<now()),
 expired_reset_codes AS (SELECT user_id AS id FROM public.password_reset_codes WHERE expires_at<now()),
-old_rate_limits AS (SELECT id FROM public.rate_limits WHERE window_started_at<now()-interval '2 days'),
+old_rate_limits AS (SELECT 'identifier withheld'::text AS id FROM public.rate_limits WHERE window_started_at<now()-interval '2 days'),
 old_admin_codes AS (SELECT user_id::text || ':' || session_id::text AS id FROM public.admin_email_codes WHERE expires_at<now()-interval '1 day'),
 stale_tickets AS (SELECT id FROM public.help_tickets WHERE status='waiting_support' AND coalesce(last_message_at,created_at)<now()-interval '7 days'),
 old_platform_events AS (SELECT id FROM public.platform_events WHERE created_at<now()-interval '90 days'),
