@@ -147,15 +147,28 @@ finishes. RTO is unchanged (about 74 s of machine work plus the human steps in s
 objects, auth dashboard settings, external secrets and off-site retention are all still open, exactly
 as listed in sections b, c and d.
 
-### g.1 Blocked at the runner, not in the design (2026-12-05 01:25 EET)
+### g.1 Blocked at the runner, then unblocked (2026-12-05 02:35 EET)
 
-The cadence above is committed, and it is not running. GitHub Actions stopped starting jobs on this
-account at 23:15Z (01:15 EET): the check annotation on run 47446499570-class runs reads "The job was
-not started because recent account payments have failed or your spending limit needs to be increased."
-The last green run is exchange-checks on ceb095c at 22:01Z; every run after it, including a manual
-`db-backup` dispatch at 23:24Z, failed before its first step.
+Between 23:15Z and 00:29Z GitHub Actions started no job on this account: every run failed before its
+first step with the check annotation "The job was not started because recent account payments have
+failed or your spending limit needs to be increased." The cause was metered private-repository usage.
+The account's included compute was fully consumed ($12.00 used of $12.00 included for December, with
+no payment method on file and no budget set), so GitHub blocked further metered usage. The last green
+run before the block was `exchange-checks` on `ceb095c` at 22:01Z.
 
-So today the recovery position is still the last artifact the daily workflow produced before the
-block, and the weekly drill cannot run either. Fixing the account's Actions billing (or raising the
-spending limit) is what turns section g on; nothing in the workflow needs to change. Until then this
-file must not be read as evidence of hourly backups.
+The repository was made public at 00:29Z. Standard GitHub-hosted runners in public repositories are
+free and do not draw on the included compute, so the block no longer applies to these workflows. The
+first dispatch, seven seconds after the visibility change, still failed with the same annotation; a
+second dispatch about two minutes later ran normally, so the change needs a moment to take effect.
+
+Evidence: `db-backup` run 47454970747 (`workflow_dispatch`, commit `074c9f2`) succeeded,
+00:31:22Z to 00:32:40Z, every step green: install pg_dump 17 and age, one exported repeatable-read
+snapshot, `pg_dump`, isolated restore and comparison, encrypt, upload. Artifact 15903852733
+(`orderly-prod-backup`, 171,557 bytes, expires 2027-01-04, which is the 30-day retention a manual run
+gets). The alert job was skipped, as designed when the backup succeeds.
+
+So the cadence in section g can run again. The scheduled runs themselves are not yet observed: the
+first hourly run after this note is what proves the schedule, and this file should record it when it
+happens. The exposure that came with the fix: the workflows, their logs and the encrypted artifacts
+are public along with the repository. The workflow prints no secret and the artifact is age-encrypted,
+but the logs and the artifact are now readable by anyone.
