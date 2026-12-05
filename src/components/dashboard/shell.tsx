@@ -160,9 +160,10 @@ export function DashboardShell({ children, initialSession }: { children: React.R
                 <Link
                   key={item.href}
                   href={item.href}
-                  // Prefetching every dashboard page on sight cost 10-15 full server
-                  // renders per page view (each 380-1,150ms) because every route is
-                  // dynamic. The sidebar loads a page when it is actually clicked.
+                  // Measured on production: these sidebar routes are dynamic and have no
+                  // loading boundary, so the router was not prefetching them anyway (0
+                  // requests). Kept off so a future loading.tsx cannot turn one page view
+                  // into a burst of full server renders.
                   prefetch={false}
                   className={cn(
                     "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-semibold transition",
