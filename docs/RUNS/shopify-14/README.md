@@ -102,8 +102,11 @@ made, not asserted in advance:
 - `05-live-admin-denied.log` — A5, or `05-live-admin-denied-NOT-RUNNABLE.md` stating exactly what blocks it (needs `DB_PASSWORD_FILE` / live prod DB)
 - `06-shopify-admin-login-evidence.md` — A7/C4: inventory of which screenshots exist in the repo and which `cloud-browser-*.png` files are still missing
 - `07-ci-exchange-checks-<run-id>.txt` — B1: raw CI snapshot (run id, commit, jobs + results)
-- `08-item11-11.3.log` — C1/C2: raw log for the 11.3 checks (exact command TBD at run time)
-- `09-item11-read-customers.log` — C3, if a re-runnable raw check exists; otherwise a NOT-RUNNABLE note saying so
+- `item11/` — C1/C2/C3: the 11.3 raw logs (supersedes the planned
+  `08-item11-11.3.log` / `09-item11-read-customers.log` names). See
+  `item11/README.md` for the row-by-row index. The live-only parts
+  (11.3-3 live, 11.3-8 live, shopify[10] live pull) are in
+  `item11/06-live-only-NOT-RUNNABLE.md`, not claimed as run.
 
 Step 5 (register linkage) is separate: `shopify[13]` (item 14) — and
 `item11` rows if that is the right place — will cite these file
@@ -143,3 +146,20 @@ Raw logs ran 2026-12-05 16:54–16:57 EET on commit afa8c49 (see files
   commit, whose run is snapshotted in
   `08-ci-exchange-checks-47533557571.txt` (run for commit 293d56b9,
   conclusion success, all 3 jobs green).
+- `10-ci-exchange-checks-47533911006.txt`: run for commit 8e3cc3d,
+  conclusion success, all 3 jobs green. Full run, not a summary.
+
+## Round 2 (reviewer round 1: 68/100, NOT APPROVED)
+
+- Item-11 evidence added in `item11/` (see its README): concurrency
+  65/65, platform 34/34, seller-pending 77/77, pull-sync vitest 34
+  tests, marketplace vitest 29 tests — all exit 0 on commit 8e3cc3d.
+  Correction: the register's "65/65 × 10" is not in the raw log
+  (65/65 once). Live-only sub-items are named as missing in
+  `item11/06-live-only-NOT-RUNNABLE.md`.
+- Files 07 and 08 verified complete: their embedded jobs JSON was
+  compared against fresh GitHub API responses and matched exactly
+  (07: 3 jobs, secrets failure; 08: 3 jobs, all success). The
+  "truncated" copy the reviewer received was cut in the sending, not
+  in these repo files.
+- File 09 was rewritten to tie its file count to a commit (see 09).

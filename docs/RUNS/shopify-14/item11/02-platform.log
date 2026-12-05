@@ -1,0 +1,50 @@
+Shopify item 14 — item 11 evidence (round 2)
+File: docs/RUNS/shopify-14/item11/02-platform.log
+Command: TMPDIR=/home/hatch/workspace/orderly-item14/.tmp npm run test:platform   (run as user pgtest via runuser; embedded-postgres refuses root)
+Date: 2026-12-05 17:16:53 EET to 2026-12-05 17:17:19 EET
+Commit: 8e3cc3de87ce3ca17a497f6a3e06f8df370fcf00
+Environment: local run, embedded PostgreSQL (pg-harness) where the suite uses it, work copy /home/hatch/workspace/orderly-item14, tests run as pgtest with TMPDIR=/home/hatch/workspace/orderly-item14/.tmp
+Exit code: 0
+Assertions: [platform] 34/34 checks passed;
+Verdict line: (none — plain pass/fail suite; see the checks-passed / test-summary lines below)
+--- raw output below (verbatim, except the redaction above) ---
+
+> orderly@0.1.0 test:platform
+> node scripts/platform-check.mjs
+
+PASS  a customer account cannot get a connection
+PASS  unknown platform refused
+PASS  token must be 32 hex characters
+PASS  the secret lookup returns seller and sealed blob
+PASS  wrong platform for a token finds nothing
+PASS  a valid order is created
+PASS  total = items + delivery (300 + 30)  - {"total":"330.00","source":"manual","review_status":"accepted","status":"new","seller_id":"97777777-0000-4000-8000-000000000001"}
+PASS  same platform order id again is a duplicate, not a second order
+PASS  the same id on another store is a separate order
+PASS  unknown token is refused
+PASS  token of another platform is refused
+PASS  bad phone refused
+PASS  fractional quantity refused
+PASS  negative price refused
+PASS  discount above the items refused
+PASS  empty item list refused
+PASS  a 21-line order is accepted (0121 raised the cap to 50)
+PASS  too many items refused (51+ lines)
+PASS  rejected orders leave no trace
+PASS  a seller lists only their own connection, without the secret
+PASS  a seller cannot read the table
+PASS  a seller cannot write the table
+PASS  a seller cannot call ingest
+PASS  a seller cannot call the secret lookup
+PASS  a seller cannot save with a chosen token
+PASS  another seller sees only their own
+PASS  removing a platform you do not have changes nothing for others
+PASS  a customer cannot remove or list
+PASS  anon cannot call anything
+PASS  order 300 of the day is accepted
+PASS  order 301 of the day is refused: limit
+PASS  after removal the token no longer works
+PASS  6 parallel deliveries of one order make exactly one order  - ["created","duplicate","duplicate","duplicate","duplicate","duplicate"]
+PASS  deleting the merchant removes its connections and events
+
+[platform] 34/34 checks passed

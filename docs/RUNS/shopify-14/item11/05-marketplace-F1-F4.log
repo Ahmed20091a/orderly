@@ -1,0 +1,36 @@
+Shopify item 14 — item 11 evidence (round 2)
+File: docs/RUNS/shopify-14/item11/05-marketplace-F1-F4.log
+Command: TMPDIR=/home/hatch/workspace/orderly-item14/.tmp npx vitest run src/tests/with-timeout.test.ts src/tests/latest-wins.test.ts src/tests/marketplace-data.test.ts src/tests/marketplace-state.test.ts src/tests/demo-store.test.ts   (run as user pgtest via runuser; embedded-postgres refuses root)
+Date: 2026-12-05 17:17:39 EET to 2026-12-05 17:17:43 EET
+Commit: 8e3cc3de87ce3ca17a497f6a3e06f8df370fcf00
+Environment: local run, embedded PostgreSQL (pg-harness) where the suite uses it, work copy /home/hatch/workspace/orderly-item14, tests run as pgtest with TMPDIR=/home/hatch/workspace/orderly-item14/.tmp
+Exit code: 0
+Assertions: (see raw output tail)
+Verdict line: (none — plain pass/fail suite; see the checks-passed / test-summary lines below)
+--- raw output below (verbatim, except the redaction above) ---
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/hatch/workspace/orderly-item14[39m
+
+ [32m✓[39m src/tests/latest-wins.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+[90mstderr[2m | src/tests/marketplace-data.test.ts[2m > [22m[2mloadMarketplace[2m > [22m[2mreturns null for a half that errored, so the client fetches and can show the error
+[22m[39mmarketplace-stores: db down
+
+[90mstderr[2m | src/tests/marketplace-data.test.ts[2m > [22m[2mloadMarketplace[2m > [22m[2mreturns null for a half that threw instead of returning an error
+[22m[39mmarketplace-products: network down
+
+ [32m✓[39m src/tests/marketplace-data.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 88[2mms[22m[39m
+ [32m✓[39m src/tests/marketplace-state.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m src/tests/with-timeout.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m src/tests/demo-store.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 47[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[32m29 passed[39m[22m[90m (29)[39m
+[2m   Start at [22m 17:17:41
+[2m   Duration [22m 2.65s[2m (transform 73%, import 18%, tests 7%, worker 2%)[22m
+
+[2m    Isolate [22m [33m5 workers spawned[39m[2m · ~736ms startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~491ms faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
