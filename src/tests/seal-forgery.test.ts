@@ -66,6 +66,18 @@ describe("sealed ciphertext cannot be forged by a seller who can write the colum
       expect(unseal("paymob", cut, env)).toBeNull();
     }
   });
+  it("rejects a blob longer than the minimum that carries only four tag bytes", () => {
+    const key = createHash("sha256").update(String(env.GATEWAY_SEAL_KEY)).digest();
+    const iv = randomBytes(12);
+    const c = createCipheriv("aes-256-gcm", key, iv);
+    c.setAAD(Buffer.from("paymob"));
+    const body = Buffer.concat([c.update(JSON.stringify({ api_key: "x" }), "utf8"), c.final()]);
+    const forged = Buffer.concat([iv, c.getAuthTag().subarray(0, 4), body]);
+    expect(forged.length).toBeGreaterThan(29);
+    const blob = forged.toString("base64url");
+    expect(() => unseal("paymob", blob, env)).not.toThrow();
+    expect(unseal("paymob", blob, env)).toBeNull();
+  });
   it("still decrypts a blob sealed before the tag-length fix (format unchanged)", () => {
     // Produced by the pre-fix implementation: iv 12 + tag 16 + body, key "k" x 40, aad "paymob".
     const legacy = "ABEiM0RVZneImaq7TAy3z660XoCzJZ4nSRY1zDfKLOKgByVqWLO3mbwt03Onsn_a";
