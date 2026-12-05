@@ -49,6 +49,11 @@ export function SiteFooter() {
           <p className="mb-3 font-bold text-ink">المنصة</p>
           <ul className="space-y-0 text-ink-mute">
             <li>
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/how-it-works">
+                إزاي بيشتغل
+              </Link>
+            </li>
+            <li>
               <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/#features">
                 المميزات
               </Link>

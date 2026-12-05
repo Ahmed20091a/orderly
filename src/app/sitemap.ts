@@ -10,6 +10,7 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://orderly.app";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages: [string, number, MetadataRoute.Sitemap[number]["changeFrequency"]][] = [
     ["/", 1, "weekly"],
+    ["/how-it-works", 0.7, "monthly"],
     ["/register", 0.8, "monthly"],
     ["/stores", 0.6, "daily"],
     ["/login", 0.4, "monthly"],

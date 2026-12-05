@@ -25,10 +25,26 @@ export function Logo({ className }: { className?: string }) {
 
 const links = [
   { href: "/#features", label: "المميزات" },
-  { href: "/#how", label: "إزاي بيشتغل" },
+  { href: "/how-it-works", label: "إزاي بيشتغل" },
   { href: "/#pricing", label: "الأسعار" },
   { href: "/#faq", label: "أسئلة" },
 ];
+
+/** In-page anchors stay plain links (the browser scrolls them); real routes get client navigation. */
+function NavLink({ href, className, onClick, children }: { href: string; className: string; onClick?: () => void; children: React.ReactNode }) {
+  if (href.startsWith("/#")) {
+    return (
+      <a href={href} className={className} onClick={onClick}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className={className} onClick={onClick}>
+      {children}
+    </Link>
+  );
+}
 
 export function SiteNavbar() {
   const api = useApi();
@@ -93,13 +109,13 @@ export function SiteNavbar() {
 
         <nav className="hidden items-center gap-1 md:flex">
           {links.map((link) => (
-            <a
+            <NavLink
               key={link.href}
               href={link.href}
               className="nav-link inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-ink-soft transition hover:bg-white hover:text-ink lg:px-3"
             >
               {link.label}
-            </a>
+            </NavLink>
           ))}
         </nav>
 
@@ -152,14 +168,14 @@ export function SiteNavbar() {
         <div className="menu-enter border-t border-slate-200/70 bg-sand-50 px-4 pb-4 pt-2 md:hidden">
           <nav className="flex flex-col">
             {links.map((link) => (
-              <a
+              <NavLink
                 key={link.href}
                 href={link.href}
                 onClick={() => setOpen(false)}
                 className="rounded-lg px-3 py-2.5 text-sm font-medium text-ink-soft hover:bg-white"
               >
                 {link.label}
-              </a>
+              </NavLink>
             ))}
           </nav>
           {!role ? (

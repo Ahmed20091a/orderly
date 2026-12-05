@@ -343,12 +343,17 @@ export default function LandingPage() {
                 <p className="text-[12px] font-bold tracking-wide text-brand-700">إزاي بيشتغل</p>
                 <h2 className="mt-2 text-3xl font-extrabold text-ink">ثلاث خطوات من الرسالة للتسليم</h2>
               </div>
-              <Link href="/join">
-                <Button variant="outline">
-                  جرّبه دلوقتي
-                  <ArrowLeft className="h-4 w-4" />
-                </Button>
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link href="/how-it-works">
+                  <Button variant="ghost">شرح النظام بالتفصيل</Button>
+                </Link>
+                <Link href="/join">
+                  <Button variant="outline">
+                    جرّبه دلوقتي
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
             </div>
             <div className="relative mt-9 grid gap-4 md:grid-cols-3">
               <div className="pointer-events-none absolute inset-x-[16%] top-[34px] hidden h-px border-t-2 border-dashed border-brand-200 md:block" aria-hidden />
