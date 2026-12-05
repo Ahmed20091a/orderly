@@ -75,9 +75,9 @@ defaults, identity and generated properties); it is not a full schema-definition
 proof is the `prod-schema.sql` diff, which compares the actual definitions of policies,
 functions, triggers, and indexes.
 
-The owner-key link is separately proven by `restore-drill` run 47262685417 (commit 6103986,
-the recorded run time): artifact 15806378103, `sha256sum -c` OK, decrypted with the owner's age
-key, `pg_restore took 0 s`, `DRILL OK`. Its core numbers were taken from a backup made at
+An earlier encrypted-backup decryption and restore is separately documented by `restore-drill`
+run 47262685417 (commit 6103986, the recorded run time): artifact 15806378103, `sha256sum -c`
+OK, decrypted using RESTORE_AGE_KEY, `pg_restore took 0 s`, `DRILL OK`. Its core numbers were taken from a backup made at
 03:53:26Z, so two of them differ from today's values for a known reason: the backup predates a seller created at 05:34Z, so the seller checksum differs; it also predates the 05:33Z deletion of a test account, so the backup contains one additional MFA factor.
 
 ## b. Storage objects - NOT COVERED, and nothing is stored today
@@ -104,7 +104,7 @@ key, `pg_restore took 0 s`, `DRILL OK`. Its core numbers were taken from a backu
 ## d. What a complete recovery takes, and what is still missing
 
 Steps (from docs/RECOVERY.md, now exercised in part): download the newest artifact, verify its
-SHA-256 checksum, decrypt with the owner's age key, create a new Supabase project, enable
+SHA-256 checksum, decrypt with RESTORE_AGE_KEY, create a new Supabase project, enable
 pgcrypto and pg_trgm, `pg_restore --no-owner --exit-on-error`, compare counts and SHA-256 core
 checksums, redo the Auth dashboard settings, set new API keys in Vercel, redeploy, `/api/health`,
 one login, admin sign-in (the TOTP factor comes back with the dump).
@@ -147,9 +147,11 @@ snapshot is shared by the baseline queries and `pg_dump`.
 
 The updated `restore-drill` compares deterministic per-table SHA-256 checksums and row counts,
 rejects an empty or mismatched table set, and prints only the table name with PASS/FAIL — no
-row counts or digests appear in the public workflow logs. It drills the artifact of the latest
-successful scheduled `db-backup` run (not just the newest artifact by name) and requires the
-snapshot to be under 120 minutes old, measured from `snapshot_epoch` in `backup-metadata.txt`.
+row counts or digests appear in the public workflow logs. It selects the latest scheduled
+`db-backup` run: that run must be completed successfully and have an available, non-expired
+artifact, or the drill fails — it does not fall back to an older successful run or a manual
+artifact. It requires the snapshot to be under 120 minutes old, measured from `snapshot_epoch`
+in `backup-metadata.txt`.
 It also compares the production extension inventory (`prod-extensions.txt`) against the restored
 database and diffs a schema-only dump (`prod-schema.sql`) against a fresh schema-only dump of
 the restored database, so a changed policy, function, trigger, or index definition fails the
@@ -193,17 +195,19 @@ redundancy:
   event/run/SHA), and `prod-schema.sql` (schema-only dump).
 - Retention is per run: hourly artifacts are kept 7 days, the daily run and any manual run are kept
   30 days. Same artifact name; `restore-drill` picks the artifact belonging to the latest
-  successful scheduled run, not simply the newest one by name.
+  scheduled run, which must be completed successfully and have an available, non-expired
+  artifact — not simply the newest one by name.
 - The extension comparison is split, because a plain diff can never pass: extensions present
   on both sides must match exactly (name, version, schema); Supabase-managed production-only
   extensions (`pg_stat_statements`, `supabase_vault`, `uuid-ossp`) and the workflow-created
   restore-only `pg_trgm` are recorded as expected environmental differences with a reason. Any
   other one-sided extension fails the run.
-- `restore-drill` runs weekly (`cron: "30 4 * * 0"`) and can also be started manually. It drills
-  the artifact of the latest successful scheduled `db-backup` run and rejects it if the snapshot
-  recorded in `backup-metadata.txt` is older than 120 minutes. A manual artifact cannot mask a
-  failed or missing scheduled run. The 120-minute gate is measured from `snapshot_epoch` (capture
-  time), not from artifact creation time.
+- `restore-drill` runs weekly (`cron: "30 4 * * 0"`) and can also be started manually. It selects
+  the latest scheduled `db-backup` run: that run must be completed successfully and have an
+  available, non-expired artifact, or the drill fails. If the latest scheduled run failed, is
+  queued or is in progress, the drill does not fall back to an older successful run. A manual
+  artifact cannot mask a failed or missing scheduled run. The 120-minute gate is measured from
+  `snapshot_epoch` (capture time), not from artifact creation time.
 - Both workflows open an issue when they fail, so a missed backup or a failed drill is visible
   without anyone watching the Actions tab.
 
@@ -274,9 +278,10 @@ themselves are held by the owner, never in the repository.
 
 ## h. Open decisions (undecided, recorded 2026-12-05)
 
-A. `audit_log.actor_email` is excluded from the per-table checksum by design, and the drill
-   verifies it is NULL on every restored row. Whether that loss is acceptable as a privacy
-   policy, or full restoration of the field is required, is undecided.
+A. `audit_log.actor_email` is excluded from the per-table checksum by an explicit
+   owner-approved privacy policy. The restore drill verifies that `actor_email` is NULL on
+   every restored row. Restoration of this field is intentionally not part of the recovery
+   contract. Reconsideration requires a separate owner decision.
 B. `scripts/backup-core-checks.sql` loads whole tables into memory with `string_agg` before
    hashing. That fails closed if it ever hits a memory limit, but no growth limit or
    chunked/streaming hashing migration has been decided yet.

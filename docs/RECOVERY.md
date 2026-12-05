@@ -1,6 +1,6 @@
 # Recovery notes (what the backup does and does not hold)
 
-Written 2026-12-02 (v10.1.39). Plain steps, no secret values. The encrypted backup was restored and verified in restore-drill run 47362047710 on 2026-12-04 against an isolated PostgreSQL 17 database; restored counts and SHA-256 checksums matched the encrypted baseline. Most recently, manual restore-drill run 47472175691 on 2026-12-05 (03:15:03Z-03:15:40Z, success, on the 120-minute gate) decrypted with the owner's key and passed the same checks.
+Written 2026-12-02 (v10.1.39). Plain steps, no secret values. The encrypted backup was restored and verified in restore-drill run 47362047710 on 2026-12-04 against an isolated PostgreSQL 17 database; restored counts and SHA-256 checksums matched the encrypted baseline. Most recently, manual restore-drill run 47472175691 on 2026-12-05 (03:15:03Z-03:15:40Z, success, on the 120-minute gate) decrypted using RESTORE_AGE_KEY, the secondary recipient's private key held as a GitHub Actions secret, and passed the same checks.
 
 ## What the backup holds
 
@@ -11,9 +11,13 @@ The db-backup workflow schedules:
 - Thirty-day retention for daily and manual artifacts.
 
 The restore-drill workflow runs weekly and can also be started
-manually. It drills the artifact of the latest successful scheduled
-`db-backup` run and requires the snapshot to be under 120 minutes old,
-measured from `snapshot_epoch` in `backup-metadata.txt`.
+manually. It selects the latest scheduled `db-backup` run: that run
+must be completed successfully and have an available, non-expired
+artifact, or the drill fails. If the latest scheduled run failed, is
+queued or is in progress, the drill does not fall back to an older
+successful run or a manually created artifact. It requires the
+snapshot to be under 120 minutes old, measured from `snapshot_epoch`
+in `backup-metadata.txt`.
 
 These are configured schedules, not proof that jobs are currently
 running. GitHub Actions billing restrictions may prevent execution.
@@ -53,12 +57,14 @@ A restored project gets NEW API keys (anon, service role) and a new URL, unless 
 
 ## Restore steps (new empty Supabase project)
 1. Download the newest `db-backup` artifact from GitHub Actions (owner account) and unzip it.
-   Verify its SHA-256 checksum BEFORE decrypting, with the checksum file shipped inside the
-   artifact: `sha256sum -c orderly-prod-YYYYMMDD-HHMM.bundle.tar.gz.age.sha256`
-   (for example `orderly-prod-20261205-0311.bundle.tar.gz.age.sha256`).
-   The checksum file is `orderly-prod-YYYYMMDD-HHMM.bundle.tar.gz.age.sha256`, created by
-   the workflow next to the encrypted bundle `orderly-prod-YYYYMMDD-HHMM.bundle.tar.gz.age`
-   in the same directory. If the check fails, stop: do not decrypt or restore that bundle.
+   Verify its SHA-256 checksum BEFORE decrypting:
+   `sha256sum -c ./*.bundle.tar.gz.age.sha256`
+   The downloaded artifact must contain exactly one checksum file. If zero or multiple
+   checksum files are present, stop and investigate. The checksum file is
+   `orderly-prod-YYYYMMDD-HHMM.bundle.tar.gz.age.sha256` (for example
+   `orderly-prod-20261205-0311.bundle.tar.gz.age.sha256`), created by the workflow next to
+   the encrypted bundle `orderly-prod-YYYYMMDD-HHMM.bundle.tar.gz.age` in the same directory.
+   If the check fails, stop: do not decrypt or restore that bundle.
 2. Decrypt the encrypted bundle with the authorized private key (`age -d`), then extract
    prod.dump, prod-checks.txt, prod-core.txt, prod-extensions.txt, backup-metadata.txt, and
    prod-schema.sql.
