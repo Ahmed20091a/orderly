@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 13:51 EET (بند شوبيفاي 13 رجع مفتوح: إغلاق efd91425 كان سابق لأوانه — سيناريوهات الحقن في الجولة 3 خرجت بكود 1 مش 0؛ المراجعة 89/100؛ بند شوبيفاي 14 لسه مفتوح)",
+ "updated": "2026-12-05 15:10 EET (أُضيف بند بطء الاستجابة في السرعة والتحميل: الجولة 1 بتتنشر، الجولة 2 مفتوحة؛ باقي البنود زي ما هي)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -441,6 +441,11 @@
      "open",
      "اختبار المتاجر والموقع كله على نت ضعيف/بطيء",
      "يشمل رحلة الشراء في وضع الاختبار فقط، بدون فلوس حقيقية — طلب أحمد 2026-12-03 22:36"
+    ],
+    [
+     "open",
+     "بطء الاستجابة: الموقع بيهنّج والأزرار تقيلة",
+     "بطء الاستجابة (طلب أحمد 5/12): الموقع بيهنّج والأزرار تقيلة. الأسباب المقاسة: دوال Vercel مثبتة على dub1 والقاعدة Supabase على eu-west-1 فكل رحلة للقاعدة بتعدي ~5000 كم | src/app/layout.tsx فيه dynamic = force-dynamic فمفيش كاش وكل prefetch رندر كامل | صفحات الداشبورد client components بتجيب الداتا بعد الـ hydration عبر 4 server actions كل واحد بيعيد التحقق من الجلسة (8 رحلات للقاعدة في الصفحة) | getSessionAction بتسلسل 4 نداءات لكل طلب داشبورد | 27 استدعاء router.refresh/revalidatePath بيعيد رندر الداشبورد كله بعد كل إجراء | فيه loading.tsx واحد بس فمفيش streaming | صفحة /login بتحمل موديل glb حجمه 1.4MB وcache-control max-age=0 في كل زيارة (المقاس: load event 2034ms، الـ glb لوحده 1292ms). الجولة 1 (منطقة eu-west-1 + كاش immutable للموديل + تحميل الموديل وقت الفراغ): اتبنت واتجربت محليًا (typecheck نضيف، 555 اختبار عدوا، commit 695dc83) وبتتنشر دلوقتي، والأرقام بعد النشر لسه ما اتقاسّتش. الجولة 2 (دالة SQL اسمها session_bundle، داتا الداشبورد من السيرفر، state محلي بدل refresh، حالة pending لكل زرار): مفتوحة ولسه ما بدأتش."
     ]
    ]
   },
