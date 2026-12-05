@@ -172,8 +172,15 @@ jobs:
           echo "AUDIT LOG SANITIZE OK: actor_email is null on every restored audit_log row"
 
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -c 'SET search_path = "$user", public, extensions' -f scripts/backup-checks.sql > restored-checks.txt
-          diff -u prod-checks.txt restored-checks.txt
-          echo "RESTORE CHECK OK: restored schema metadata matches encrypted baseline"
+          # Diff output is suppressed: on failure the differing production
+          # values must not land in the public Actions log. The exit code
+          # still fails the run.
+          if diff -u prod-checks.txt restored-checks.txt >/dev/null 2>&1; then
+            echo "RESTORE CHECK OK: restored schema metadata matches encrypted baseline"
+          else
+            echo "RESTORE CHECK FAIL: restored schema metadata does not match encrypted baseline"
+            exit 1
+          fi
 
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-core-checks.sql > restored-core.txt
           python3 scripts/compare-backup-core-checks.py prod-core.txt restored-core.txt
@@ -199,8 +206,14 @@ jobs:
           awk -F'|' 'NR==FNR { common[$1]=1; next } $1 in common' common-extensions.txt prod-extensions.txt > prod-common-extensions.txt
           awk -F'|' 'NR==FNR { common[$1]=1; next } $1 in common' common-extensions.txt restored-extensions.txt > restored-common-extensions.txt
 
-          diff -u prod-common-extensions.txt restored-common-extensions.txt
-          echo "EXTENSION MATCH OK: extensions present on both sides match exactly (pgcrypto, plpgsql, and any other shared extension)"
+          # Same suppression as above: shared-extension versions are
+          # production values and must not print on a mismatch.
+          if diff -u prod-common-extensions.txt restored-common-extensions.txt >/dev/null 2>&1; then
+            echo "EXTENSION MATCH OK: extensions present on both sides match exactly (pgcrypto, plpgsql, and any other shared extension)"
+          else
+            echo "EXTENSION MATCH FAIL: extensions present on both sides do not match"
+            exit 1
+          fi
 
           awk -F'|' 'NR==FNR { common[$1]=1; next } !($1 in common)' common-extensions.txt prod-extensions.txt > prod-only-extensions.txt
           awk -F'|' 'NR==FNR { common[$1]=1; next } !($1 in common)' common-extensions.txt restored-extensions.txt > restored-only-extensions.txt
@@ -241,9 +254,14 @@ jobs:
           # Same header normalization as the production dump.
           sed -i '/^-- Dumped from database version/d; /^-- Dumped by pg_dump version/d; /^\\restrict/d; /^\\unrestrict/d' restored-schema.sql
 
-          diff -u prod-schema.sql restored-schema.sql
-
-          echo "SCHEMA DEFINITION CHECK OK"
+          # Same suppression as above: a schema diff would print SQL
+          # definitions into the public log.
+          if diff -u prod-schema.sql restored-schema.sql >/dev/null 2>&1; then
+            echo "SCHEMA DEFINITION CHECK OK"
+          else
+            echo "SCHEMA DEFINITION CHECK FAIL"
+            exit 1
+          fi
 
           # Negative controls run independently against the disposable restored database.
           HAS_SCHEMA_MIGRATIONS=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest \
