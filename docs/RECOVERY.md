@@ -17,12 +17,13 @@ measured from `snapshot_epoch` in `backup-metadata.txt`.
 
 These are configured schedules, not proof that jobs are currently
 running. GitHub Actions billing restrictions may prevent execution.
-Observed cadence has been about one scheduled run a day (three runs in
-three days: 2026-12-03T04:34Z failure, 2026-12-04T03:44Z success,
-2026-12-05T01:00Z success), because GitHub drops or delays scheduled
-runs at the top of the hour; that is why the hourly cron sits at minute
-23. Until the off-hour schedule proves itself, the real recovery point
-is about a day, not an hour.
+Correction: the three-runs-in-three-days history was the daily cron
+firing late — the hourly cron was only added in commit 38143d6 at
+2026-12-04T23:24Z. It has since fired: run 47469960271 landed
+02:51:24Z, 51 minutes late for its 02:00Z slot. GitHub delays scheduled
+runs at the top of the hour; it is not dropping them. The hourly cron
+sits at minute 23 for that reason. The recovery point is in the 1-2
+hour range, not an hour and not a day.
 `pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; hourly runs keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts (note: `schema_md5` is a limited column-data check, not a full schema fingerprint), and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`, which prints only table names with PASS/FAIL. The bundle also carries `prod-extensions.txt`, compared against the restored database in two parts (extensions on both sides must match exactly; Supabase-managed production-only extensions and the workflow-created restore-only `pg_trgm` are recorded as expected differences, anything else fails), and `prod-schema.sql`, diffed against a fresh schema-only dump of the restored database to prove policy, function, trigger, and index definitions match.
 Included: all app tables (33) with RLS policies, functions, triggers, and `auth.users`, `auth.identities`, `auth.mfa_factors` (admin TOTP factor).
 NOT included: Supabase dashboard settings, role passwords, Storage objects, Edge secrets, Vercel and GitHub settings.

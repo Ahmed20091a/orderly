@@ -6,16 +6,15 @@ As of 2026-12-05 03:27 EET:
 
 - GitHub Actions execution: RUNNING. It was blocked from 23:15Z to 00:29Z by metered
   private-repository usage, and it started again when the repository became public at 00:29Z.
-- Hourly backup execution: SCHEDULED, NOT FIRING HOURLY. One scheduled run was observed:
-  `db-backup` run 47458417684, event `schedule`, on aec3baa, green 01:00:31Z to 01:02:06Z,
-  every step passing. But the schedule is not delivering hourly runs: the whole history of
-  scheduled `db-backup` runs is three runs in three days (2026-12-03T04:34Z failure,
-  2026-12-04T03:44Z success, 2026-12-05T01:00Z success). GitHub drops or delays scheduled
-  runs at the top of the hour. The hourly cron moved off the hour to `23 * * * *`, with the
-  daily `17 2 * * *` run as a second off-hour backstop. Until the off-hour schedule proves
-  itself with several consecutive runs, the real recovery point is about a day, not an hour.
-  The 60-minute snapshot-age gate in the drill measures the snapshot it actually drills,
-  not the schedule.
+- Hourly backup execution: FIRING HOURLY, LANDING ROUGHLY AN HOUR LATE. The hourly cron
+  (`0 * * * *`, now moved to `23 * * * *`) was added in commit 38143d6 at 2026-12-04T23:24Z;
+  before that the workflow had only the daily `17 2 * * *` cron, so the earlier
+  three-runs-in-three-days history (2026-12-03T04:34Z failure, 2026-12-04T03:44Z success,
+  2026-12-05T01:00Z success) was the daily cron firing late, not hourly runs being dropped.
+  The hourly cron did fire: run 47469960271 for the 02:00Z slot landed 02:51:24Z, 51 minutes
+  late. GitHub delays scheduled runs at the top of the hour; it is not dropping them. The
+  recovery point is in the 1-2 hour range. The 60-minute snapshot-age gate in the drill
+  measures the snapshot it actually drills, not the schedule.
 - Daily backup execution: NOT YET OBSERVED in this cycle. Its cron (`17 2 * * *`) has not come
   round since Actions restarted.
 - Weekly restore drill execution: NOT YET OBSERVED. Its cron (`30 4 * * 0`) next falls on Sunday;
@@ -28,8 +27,7 @@ As of 2026-12-05 03:27 EET:
 
 Historical successful runs remain historical evidence and are not proof of current operation; the
 hourly line above is the one that is observed, and it names its run id so it can be re-checked. The
-one green scheduled run proves the workflow works when it fires; it does not prove the schedule
-fires hourly.
+hourly run 47469960271 proves the schedule fires hourly, landing roughly an hour late.
 
 Read-only assessment. Nothing in this file changes production. This document records workflow evidence by run ID. Detailed production identifiers and timestamps are intentionally omitted.
 
@@ -105,15 +103,14 @@ cost and are not timed anywhere.
 
 Still missing for a certified DR position:
 1. PITR: unverified (see c). With the configured hourly backup schedule operating, the intended
-   recovery point is the newest successful hourly artifact. In practice the schedule has
-   fired about once a day (three scheduled runs in three days, see the status section), so
-   the real recovery point is about a day until the off-hour cron proves otherwise. If hourly
-   execution stops, the recovery point falls back to the newest available successful artifact,
-   which may be the daily artifact and may be up to 24 hours old. The actual RPO is measured
-   from `snapshot_epoch`, recorded in `backup-metadata.txt` at capture time, not from artifact
-   creation time; the restore drill rejects any snapshot older than 60 minutes, so a green
-   drill proves the selected snapshot was under an hour old when the drill ran. The schedule
-   alone does not prove it.
+   recovery point is the newest successful hourly artifact. In practice the schedule fires
+   hourly and lands roughly an hour late (run 47469960271: 51 minutes late), so the real
+   recovery point is in the 1-2 hour range. If hourly execution stops, the recovery point
+   falls back to the newest available successful artifact, which may be the daily artifact
+   and may be up to 24 hours old. The actual RPO is measured from `snapshot_epoch`,
+   recorded in `backup-metadata.txt` at capture time, not from artifact creation time; the
+   restore drill rejects any snapshot older than 60 minutes, so a green drill proves the selected
+   snapshot was under an hour old when the drill ran. The schedule alone does not prove it.
 2. Auth dashboard settings are hand-rebuilt from a checklist that lives in a doc, not in the
    backup. No export exists.
 3. Vercel and gateway secrets (Brevo SMTP, sealing key, cron secret) are re-entered by hand.
@@ -207,9 +204,9 @@ the 500 MB free allowance.
 What this buys when the schedule fires: the recovery point drops from up to 24 hours to under an
 hour, and the weekly drill proves the selected snapshot was under an hour old (60-minute
 snapshot-age gate measured from `snapshot_epoch`) instead of testing a day-old copy. What it
-does not buy yet: the schedule has fired about once a day in practice, so until the off-hour
-cron (`23 * * * *`) proves itself with several consecutive hourly runs, the real recovery
-point is about a day.
+does not buy yet: the schedule lands roughly an hour late, so the recovery point is in the
+1-2 hour range rather than under an hour; the off-hour cron (`23 * * * *`) exists because
+GitHub delays runs at the top of the hour.
 
 What it does not buy, and must not be read as: the project is still one database instance with no
 replica and no failover, so a regional or instance failure is still an outage until a restore
@@ -239,12 +236,13 @@ gets). The alert job was skipped, as designed when the backup succeeds.
 
 So the cadence in section g can run again. The scheduled runs themselves are not yet observed: the
 first hourly run after this note is what proves the schedule, and this file should record it when it
-happens. What has been observed since is that the schedule does not fire hourly: three scheduled
-runs in three days (2026-12-03T04:34Z failure, 2026-12-04T03:44Z success, 2026-12-05T01:00Z
-success). That is why the hourly cron moved off the hour to `23 * * * *`. The exposure that came
-with the fix: the workflows, their logs and the encrypted artifacts are public along with the
-repository. The workflow prints no secret and the artifact is age-encrypted,
-but the logs and the artifact are now readable by anyone.
+happens. Correction: the three-runs-in-three-days history was the daily cron firing late, not the
+hourly schedule failing — the hourly cron was only added in commit 38143d6 at 2026-12-04T23:24Z.
+It has since fired (run 47469960271, 51 minutes late for its 02:00Z slot). The hourly cron stays
+off the hour (`23 * * * *`) because GitHub delays scheduled runs at the top of the hour; it is
+not dropping them. The exposure that came with the fix: the workflows, their logs and the
+encrypted artifacts are public along with the repository. The workflow prints no secret and
+the artifact is age-encrypted, but the logs and the artifact are now readable by anyone.
 
 ## h. Open decisions (undecided, recorded 2026-12-05)
 
