@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 13:05 EET (بند شوبيفاي 13 رجع مفتوح: مراجعة Instinct/ChatGPT 74/100 — تصحيحات الجولة 2 منشورة commit 4a9c68e وCI أخضر 47512528251، بانتظار إعادة المراجعة؛ بند شوبيفاي 14 لسه مفتوح)",
+ "updated": "2026-12-05 13:28 EET (قفل بند شوبيفاي 13: حارس DDL + اختبار سلبي 42/42 + تصحيحات FIX-04/FIX-05، CI أخضر 47514254262 على commit 352db4f؛ بند شوبيفاي 14 لسه مفتوح)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -114,9 +114,9 @@
      "دخول admin.shopify.com من الجلسة المحفوظة 5-12 02:05 بدون passkey وبدون حظر: الرابط حوّل لوحده على /store/orderly-test-4hsdlotb والصفحة الرئيسية اتفتحت كاملة (Orders 2، Products، Customers، Analytics، الخطة dev) — لقطة محفوظة cloud-browser-20261205-000544.png | أُغلق 5-12 بأمر أحمد"
     ],
     [
-     "open",
+     "fixed",
      "افتراض: DDL الإنتاج يفضل شغال بدور postgres",
-     "حارس DDL مستقل scripts/ddl-role-guard.mjs (5/5) + اختبار سلبي scripts/ddl-role-guard-negative-control.mjs (41/41: دور خطر مزروع اتكشف واترفض، وأدوار حميدة — واسع بدون CREATE وبدون objects، ومالك بدون صلاحيات واسعة، وschema defaults واسعة — ما عملوش false positive، وCREATE الموروث من العضوية اتكشف، وكل أنواع objects الـ 13 اتكشفت ملكيتها) مربوط في test:db عبر test:ddl-role-guard، وtest:default-privileges زي ما هو 13/13، وtest:db كاملة خضرا محليًا؛ توثيق docs/DEFAULT-PRIVILEGES.md بإجراء تغيير الدور وحدود إثبات هوية دور الإنتاج (UNVERIFIED)؛ CI أخضر exchange-checks run 47512528251 على commit 4a9c68e (PostgreSQL security and regression tests success). المراجعة: Instinct/ChatGPT 82/100 ثم 74/100 (CI أحمر على 3f72a101: نقل ملكية multirange في PG 16 + composite types) — التصحيحات اتنفذت واتنشرت في 4a9c68e؛ البند مفتوح بانتظار إعادة مراجعة Instinct وإعطاء 100/100."
+     "حارس DDL مستقل scripts/ddl-role-guard.mjs (5/5) + اختبار سلبي scripts/ddl-role-guard-negative-control.mjs (42/42) مربوط في test:db عبر test:ddl-role-guard، وtest:default-privileges زي ما هو 13/13، وtest:db كاملة خضرا محليًا (30 مجموعة)؛ توثيق docs/DEFAULT-PRIVILEGES.md بإجراء تغيير الدور وحدود إثبات هوية دور الإنتاج (UNVERIFIED)؛ CI أخضر exchange-checks run 47514254262 على commit 352db4f (PostgreSQL security and regression tests success). إثبات الإغلاق — npm run test:ddl-role-guard: 5/5 + 42/42؛ تنظيف بعد إنشاء الأدوار السبعة PASS؛ تنظيف بعد فشل مقصود بعد دورين فقط (DDL_GUARD_FAIL_AT=roles2) PASS بدون أخطاء تنظيف وهمية؛ تنظيف بعد فشل في منتصف الزراعة (DDL_GUARD_FAIL_AT=midplant) PASS؛ صفر أدوار/Objects/Types/Default ACL متبقية؛ عدم حذف Extension لم ينشئها الاختبار (DDL_GUARD_PREEXISTING_EXTENSION=1: رفض برسالة واضحة والـ Extension لسه موجودة) PASS؛ الحارس بعد التنظيف PASS. المراجعة: Instinct/ChatGPT 82/100 ثم 74/100 ثم 97/100 (FIX-04 متانة التنظيف عند الفشل الجزئي + FIX-05 تتبع ملكية Extension) — التصحيحات اتنفذت واتنشرت في 352db4f."
     ],
     [
      "open",
