@@ -54,9 +54,10 @@ A restored project gets NEW API keys (anon, service role) and a new URL, unless 
 ## Restore steps (new empty Supabase project)
 1. Download the newest `db-backup` artifact from GitHub Actions (owner account) and unzip it.
    Verify its SHA-256 checksum BEFORE decrypting, with the checksum file shipped inside the
-   artifact: `sha256sum -c orderly-prod-*.bundle.tar.gz.age.sha256`
-   The checksum file is `orderly-prod-<YYYYMMDD-HHMM>.bundle.tar.gz.age.sha256`, created by
-   the workflow next to the encrypted bundle `orderly-prod-<YYYYMMDD-HHMM>.bundle.tar.gz.age`
+   artifact: `sha256sum -c orderly-prod-YYYYMMDD-HHMM.bundle.tar.gz.age.sha256`
+   (for example `orderly-prod-20261205-0311.bundle.tar.gz.age.sha256`).
+   The checksum file is `orderly-prod-YYYYMMDD-HHMM.bundle.tar.gz.age.sha256`, created by
+   the workflow next to the encrypted bundle `orderly-prod-YYYYMMDD-HHMM.bundle.tar.gz.age`
    in the same directory. If the check fails, stop: do not decrypt or restore that bundle.
 2. Decrypt the encrypted bundle with the authorized private key (`age -d`), then extract
    prod.dump, prod-checks.txt, prod-core.txt, prod-extensions.txt, backup-metadata.txt, and
