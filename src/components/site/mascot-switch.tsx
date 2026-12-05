@@ -62,7 +62,30 @@ export function MascotSwitch() {
     const wide = window.matchMedia("(min-width: 1024px)").matches;
     const saver = Boolean(nav.connection?.saveData);
     setCalm(reduced);
-    if (wide && !saver && hasWebGL()) setRich(true);
+    if (!wide || saver || !hasWebGL()) return;
+    // Keep the 1.4 MB 3D robot off the critical path. It waits until the page has
+    // finished loading and the browser is idle, so it never competes with the
+    // page's own scripts, fonts and data. Nothing changes on screen if it is late.
+    let cancelled = false;
+    const start = () => {
+      if (cancelled) return;
+      const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number })
+        .requestIdleCallback;
+      if (idle)
+        idle(() => {
+          if (!cancelled) setRich(true);
+        }, { timeout: 3000 });
+      else
+        setTimeout(() => {
+          if (!cancelled) setRich(true);
+        }, 1200);
+    };
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", start);
+    };
   }, []);
 
   // flat robot: eyes follow the pointer, quick wiggle while typing

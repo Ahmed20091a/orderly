@@ -21,6 +21,12 @@ const nextConfig: NextConfig = {
           { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
         ],
       },
+      // The 3D robot model is a static asset with a stable name. A week of cache
+      // (plus background revalidation) stops every visit re-downloading 1.4 MB.
+      {
+        source: "/models/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+      },
       // API responses are for this site only (public pages, images and the email logo stay embeddable)
       { source: "/api/:path*", headers: [{ key: "Cross-Origin-Resource-Policy", value: "same-origin" }] },
       // Explicit demo builds are previews: keep them out of search engines.
