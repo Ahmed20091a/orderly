@@ -2,7 +2,7 @@ name: db-backup
 # Hourly and daily encrypted pg_dump. The free Supabase plan has no PITR and no managed backups,
 # so this workflow is the whole recovery position. The hourly schedule aims for a recovery
 # point under an hour; GitHub delays scheduled runs at the top of the hour by roughly an
-# hour, so the recovery point is in the 1-2 hour range; the drill's 60-minute snapshot-age
+# hour, so the recovery point is in the 1-2 hour range; the drill's 120-minute snapshot-age
 # gate proves the age of the snapshot it actually drills, not the schedule. The daily run
 # keeps a 30-day copy, and restore-drill proves the newest one opens.
 # BACKUP_DB_URL must use a direct/session-mode PostgreSQL connection on port 5432.

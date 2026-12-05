@@ -2,7 +2,8 @@ name: restore-drill
 # Weekly, plus manual. Proves the real encrypted backup opens with the owner's key and restores
 # into an isolated PostgreSQL 17 container. It never connects to production.
 # It drills the artifact of the latest successful scheduled db-backup run and requires the
-# snapshot to be under 60 minutes old, measured from snapshot_epoch in backup-metadata.txt.
+# snapshot to be under 120 minutes old, measured from snapshot_epoch in backup-metadata.txt.
+# That matches the 1-2 hour recovery point: hourly runs land up to about an hour late.
 on:
   workflow_dispatch:
   schedule:
@@ -118,7 +119,10 @@ jobs:
 
           NOW_EPOCH=$(date -u +%s)
           AGE_SECONDS=$((NOW_EPOCH - SNAPSHOT_EPOCH))
-          MAX_AGE_SECONDS=3600
+          MAX_AGE_SECONDS=7200
+          AGE_MINUTES=$((AGE_SECONDS / 60))
+
+          echo "Snapshot age: ${AGE_MINUTES} minutes (limit: 120 minutes)"
 
           if [ "$AGE_SECONDS" -lt 0 ] || [ "$AGE_SECONDS" -gt "$MAX_AGE_SECONDS" ]; then
             echo "Snapshot is outside the permitted recovery-point age"
