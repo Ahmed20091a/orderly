@@ -50,9 +50,15 @@
 // f (foreign), v (view), m (materialized view), S (sequence); pg_proc
 // functions; and pg_type types b (custom base), c (composite), d (domain),
 // e (enum), r (range), m (multirange) -- excluding dependent types that
-// would double-count: a table's row type (typrelid <> 0), array types
-// (typelem <> 0) and shell types (not typisdefined) are not independent
-// objects. Indexes are skipped: they share their table's owner.
+// would double-count: array types (typelem <> 0) and shell types (not
+// typisdefined) are not independent objects. Composite types need care:
+// a standalone composite type (CREATE TYPE ... AS (...)) DOES have a
+// pg_class row, so typrelid <> 0 alone does not make it dependent. The
+// distinction is the linked pg_class relkind: a standalone composite's
+// row is relkind 'c', while a table/view/materialized view's row type
+// points at a row of relkind 'r'/'v'/'m'/'p'/'f'. Only relkind 'c'
+// counts as an independent composite type. Indexes are skipped: they
+// share their table's owner.
 //
 // "Wide" means any default grant to anon, authenticated or PUBLIC, on any
 // object type the guard reviews:
@@ -144,11 +150,12 @@ export async function checkDdlRoleGuard(client) {
   const who = (await client.query("select current_user as current_user, session_user as session_user")).rows[0];
 
   // 1. Who owns the objects in public? pg_class relkinds r/p/f/v/m/S;
-  //    functions from pg_proc; standalone types from pg_type (typrelid = 0
-  //    and typelem = 0 exclude a table's row type and array types, which
-  //    are dependent elements, not independent objects; typisdefined
-  //    excludes shell types). Indexes are skipped: they share their
-  //    table's owner.
+  //    functions from pg_proc; standalone types from pg_type. A composite
+  //    type counts only when its linked pg_class row is relkind 'c' (a
+  //    standalone composite); row types pointing at tables/views (relkind
+  //    'r'/'v'/'m'/...) do not. Array types (typelem <> 0) and shell types
+  //    (not typisdefined) are excluded as dependent elements. Indexes are
+  //    skipped: they share their table's owner.
   const owners = (
     await client.query(`
       select owner, kind, count(*)::int as n from (
@@ -167,8 +174,10 @@ export async function checkDdlRoleGuard(client) {
                     when 'd' then 'domain' when 'e' then 'enum type'
                     when 'r' then 'range type' when 'm' then 'multirange type' end
         from pg_type t
+        left join pg_class tc on tc.oid = t.typrelid
         where t.typnamespace = 'public'::regnamespace and t.typtype in ('b', 'c', 'd', 'e', 'r', 'm')
-          and t.typrelid = 0 and t.typelem = 0 and t.typisdefined
+          and t.typelem = 0 and t.typisdefined
+          and (t.typtype <> 'c' or tc.relkind = 'c')
       ) x group by 1, 2 order by 1, 2`)
   ).rows;
   const ownedBy = new Map();
@@ -295,6 +304,15 @@ export async function checkDdlRoleGuard(client) {
 // The CLI runs ONLY when this file is executed directly. The negative
 // control imports checkDdlRoleGuard() from here, and importing must not
 // re-run the whole guard (and its stopServer()) as a side effect.
+//
+// Identity linkage (the connection IS the migration executor): in
+// scripts/lib/pg-harness.mjs, freshDb() creates ONE owner client, applies
+// AUTH_STUBS and every migration file with that client's own queries
+// ("for (const file of migrations) await owner.query(migrationSql(file))"),
+// and returns that same client as db.owner. This CLI guards db.owner --
+// the identical connection object -- so current_user/session_user here are
+// the migration executor's identity, and the schema_migrations check below
+// proves the same connection sees the applied migration history.
 async function main() {
   const suite = createSuite("ddl-role-guard");
   await startServer();
@@ -307,10 +325,16 @@ async function main() {
   for (const warning of result.warnings) console.log(`  note: ${warning}`);
 
   console.log(`  can CREATE in public: ${Object.entries(result.canCreateByRole).filter(([, v]) => v).map(([r]) => r).join(", ") || "(none)"}`);
+  const appliedMigrations = (await db.owner.query(`select count(*)::int n from public.schema_migrations`)).rows[0].n;
   suite.check(
     "migration executor is postgres (identity read from the same connection that applied the migrations)",
     result.ddlRoleIsPostgres,
     `current_user=${result.currentUser}; session_user=${result.sessionUser}`,
+  );
+  suite.check(
+    "the guarded connection is the migration executor's: it sees the applied migration history",
+    appliedMigrations > 0,
+    `schema_migrations rows=${appliedMigrations}`,
   );
   suite.check(
     "postgres default privileges in public still give anon/authenticated/PUBLIC nothing",

@@ -44,19 +44,31 @@
 //      The group itself (CREATE, no wide defaults) is only a note.
 //   8. planted danger: the probe role gets wide defaults for anon /
 //      authenticated / PUBLIC, then creates a table, a function, a VIEW, a
-//      partitioned table, a domain, an enum, a range, a multirange and a
-//      foreign table as that role (SET ROLE, so the objects are really owned
-//      by the probe role). Behavioural proof: the new table really is
-//      readable by anon, the new function really is executable by PUBLIC,
-//      the new view really is readable by anon, and the new sequence really
-//      grants USAGE/SELECT to authenticated -- the leak is real, not just a
-//      catalog row. The guard must FAIL, naming the probe role, and its
-//      owners map must list the probe-owned extra object types.
+//      partitioned table, a materialized view, a standalone composite type,
+//      a domain, an enum, a range, a multirange, a foreign table and a
+//      table using a probe-owned base type as that role (SET ROLE, so the
+//      objects are really owned by the probe role). Behavioural proof: the
+//      new table really is readable by anon, the new function really is
+//      executable by PUBLIC, the new view really is readable by anon, and
+//      the new sequence really grants USAGE/SELECT to authenticated -- the
+//      leak is real, not just a catalog row. The guard must FAIL, naming
+//      the probe role, and its owners map must list every probe-owned
+//      object kind (13 kinds). Range/multirange ownership is verified per
+//      type, not assumed: on PostgreSQL 19 ALTER OWNER on the range
+//      transfers the multirange, on PostgreSQL 16 it does not, so the
+//      fixture checks the multirange owner and transfers it explicitly
+//      when it is still postgres. The base type is hstore (a real contrib
+//      base type): a base type cannot be created in pure SQL, because its
+//      I/O functions cannot return a shell type in SQL or PL/pgSQL -- so
+//      it is created as postgres and its ownership is transferred to the
+//      probe role, exactly like the range.
 //   9. cleanup (finally, even if a check above fails): drop the planted
-//      objects and the foreign server, revoke the planted defaults, drop
-//      all seven roles, then run the guard once more -- it must pass again,
-//      proving the database is clean and the guard clears. No test role, no
-//      test object and no default-ACL row for a test role may be left.
+//      objects, the hstore extension and the foreign server, revoke the
+//      planted defaults, drop all seven roles, then run the guard once
+//      more -- it must pass again, proving the database is clean and the
+//      guard clears. No test role, no test object, no test type, no
+//      default-ACL row for a test role, no test foreign server and no
+//      test extension may be left.
 //
 // This script itself exits 0 only when the guard rejected every unsafe state
 // above and passed everywhere else. A real database error is never
@@ -83,8 +95,13 @@ const PROBE_RANGE = "ddl_probe_range";
 const PROBE_MULTIRANGE = "ddl_probe_multirange";
 const PROBE_FTABLE = "ddl_probe_ftable";
 const PROBE_SERVER = "probe_srv";
+const PROBE_COMPOSITE = "ddl_probe_composite";
+const PROBE_MVIEW = "ddl_probe_mview";
+const PROBE_BASE = "hstore";
+const PROBE_BASE_USE = "ddl_probe_hstore_use";
 const TIGHT_TABLE = "ddl_tight_table";
-const ALL_OBJECTS = [PROBE_TABLE, PROBE_SEQ, PROBE_FN, PROBE_VIEW, PROBE_PART, PROBE_DOMAIN, PROBE_ENUM, PROBE_RANGE, PROBE_MULTIRANGE, PROBE_FTABLE, TIGHT_TABLE];
+const ALL_OBJECTS = [PROBE_TABLE, PROBE_SEQ, PROBE_FN, PROBE_VIEW, PROBE_PART, PROBE_MVIEW, PROBE_DOMAIN, PROBE_ENUM, PROBE_RANGE, PROBE_MULTIRANGE, PROBE_FTABLE, PROBE_BASE_USE, TIGHT_TABLE];
+const ALL_TYPES = [PROBE_DOMAIN, PROBE_ENUM, PROBE_RANGE, PROBE_MULTIRANGE, PROBE_COMPOSITE, PROBE_BASE];
 
 const suite = createSuite("ddl-role-guard-negative-control");
 
@@ -120,11 +137,15 @@ async function cleanup() {
   // error so one failure cannot abort the rest.
   for (const [label, sql] of [
     ["view", `drop view if exists public.${PROBE_VIEW}`],
+    ["materialized view", `drop materialized view if exists public.${PROBE_MVIEW}`],
     ["foreign table", `drop foreign table if exists public.${PROBE_FTABLE}`],
     ["server", `drop server if exists ${PROBE_SERVER} cascade`],
+    ["base-type use table", `drop table if exists public.${PROBE_BASE_USE}`],
+    ["extension", `drop extension if exists ${PROBE_BASE} cascade`],
     ["range", `drop type if exists public.${PROBE_RANGE}`],
     ["multirange", `drop type if exists public.${PROBE_MULTIRANGE}`],
     ["enum", `drop type if exists public.${PROBE_ENUM}`],
+    ["composite", `drop type if exists public.${PROBE_COMPOSITE}`],
     ["domain", `drop domain if exists public.${PROBE_DOMAIN}`],
     ["partitioned table", `drop table if exists public.${PROBE_PART}`],
     ["probe table", `drop table if exists public.${PROBE_TABLE} cascade`],
@@ -303,13 +324,30 @@ try {
   // up owned by the probe role.
   await o.query(`create type public.${PROBE_RANGE} as range (subtype = int4, multirange_type_name = ${PROBE_MULTIRANGE})`);
   await o.query(`alter type public.${PROBE_RANGE} owner to ${PROBE_ROLE}`);
+  // PG 16 vs PG 19: on PG 19 ALTER OWNER on the range transfers the
+  // multirange; on PG 16 it does not. Check the multirange owner and
+  // transfer it explicitly when it is still postgres -- never assume.
+  const multiOwner = (await o.query(`select pg_get_userbyid(t.typowner) o from pg_type t where t.typname = $1`, [PROBE_MULTIRANGE])).rows[0]?.o;
+  if (multiOwner !== PROBE_ROLE) {
+    await o.query(`alter type public.${PROBE_MULTIRANGE} owner to ${PROBE_ROLE}`);
+  }
+  // Base type: hstore is a real contrib base type. A base type cannot be
+  // created in pure SQL -- its I/O functions cannot return a shell type in
+  // SQL or PL/pgSQL (both refuse), and there is no C code here -- so it is
+  // created as postgres and its ownership is transferred to the probe role.
+  await o.query(`create extension if not exists ${PROBE_BASE} with schema public`);
+  await o.query(`alter type public.${PROBE_BASE} owner to ${PROBE_ROLE}`);
   await o.query(`set role ${PROBE_ROLE}`);
   await o.query(`create table public.${PROBE_TABLE} (id serial primary key, v text)`);
   await o.query(`create function public.${PROBE_FN}() returns int language sql stable as $$ select 1 $$`);
   await o.query(`create view public.${PROBE_VIEW} as select id, v from public.${PROBE_TABLE}`);
   await o.query(`create table public.${PROBE_PART} (id int primary key, v text) partition by range (id)`);
+  await o.query(`create materialized view public.${PROBE_MVIEW} as select id, v from public.${PROBE_TABLE}`);
+  await o.query(`create type public.${PROBE_COMPOSITE} as (id integer, value text)`);
   await o.query(`create domain public.${PROBE_DOMAIN} as text check (value <> '')`);
   await o.query(`create type public.${PROBE_ENUM} as enum ('a', 'b')`);
+  await o.query(`create table public.${PROBE_BASE_USE} (v public.${PROBE_BASE})`);
+  await o.query(`insert into public.${PROBE_BASE_USE} values ('a=>1')`);
   await o.query(`create foreign table public.${PROBE_FTABLE} (id int, v text) server ${PROBE_SERVER} options (table_name '${PROBE_FTABLE}')`);
   await o.query(`reset role`);
   planted = true;
@@ -325,13 +363,33 @@ try {
   suite.check("planted fixture: the new view is really readable by anon (the leak is real)", leakedView === true, `anon SELECT=${leakedView}`);
   const probeSeq = (await o.query(`select has_sequence_privilege('authenticated','public.${PROBE_SEQ}','USAGE') u, has_sequence_privilege('authenticated','public.${PROBE_SEQ}','SELECT') s`)).rows[0];
   suite.check("planted fixture: the new sequence really grants USAGE/SELECT to authenticated (the leak is real)", probeSeq.u === true && probeSeq.s === true, `USAGE=${probeSeq.u}; SELECT=${probeSeq.s}`);
-  const probeTypes = (
+  const typeOwners = (
     await o.query(
-      `select count(*)::int n from pg_type t where t.typnamespace = 'public'::regnamespace and t.typname in ($1, $2, $3, $4) and pg_get_userbyid(t.typowner) = $5`,
-      [PROBE_DOMAIN, PROBE_ENUM, PROBE_RANGE, PROBE_MULTIRANGE, PROBE_ROLE],
+      `select t.typname, t.typtype, pg_get_userbyid(t.typowner) as owner
+       from pg_type t
+       where t.typnamespace = 'public'::regnamespace
+         and t.typname in ($1, $2, $3, $4, $5, $6)
+       order by t.typname`,
+      [PROBE_DOMAIN, PROBE_ENUM, PROBE_RANGE, PROBE_MULTIRANGE, PROBE_COMPOSITE, PROBE_BASE],
     )
-  ).rows[0].n;
-  suite.check("planted fixture: the domain, enum, range and multirange are really owned by the probe role", probeTypes === 4, `types owned=${probeTypes}`);
+  ).rows;
+  const typeOwnersText = typeOwners.map((r) => `${r.typname}(${r.typtype})=${r.owner}`).join(", ");
+  suite.check(
+    "planted fixture: every planted type is really owned by the probe role (verified per type, not assumed)",
+    [PROBE_DOMAIN, PROBE_ENUM, PROBE_RANGE, PROBE_MULTIRANGE, PROBE_COMPOSITE, PROBE_BASE].every((name) =>
+      typeOwners.some((r) => r.typname === name && r.owner === PROBE_ROLE),
+    ),
+    typeOwnersText,
+  );
+  suite.check(
+    "planted fixture: the composite type is a standalone composite (pg_class relkind 'c'), not a table row type",
+    (await o.query(`select c.relkind from pg_type t join pg_class c on c.oid = t.typrelid where t.typname = $1`, [PROBE_COMPOSITE])).rows[0]?.relkind === "c",
+    `relkind=${(await o.query(`select c.relkind from pg_type t join pg_class c on c.oid = t.typrelid where t.typname = $1`, [PROBE_COMPOSITE])).rows[0]?.relkind}`,
+  );
+  const probeMview = (await o.query(`select c.relkind, pg_get_userbyid(c.relowner) owner from pg_class c where c.relname = $1`, [PROBE_MVIEW])).rows[0];
+  suite.check("planted fixture: the materialized view is really owned by the probe role", probeMview?.relkind === "m" && probeMview?.owner === PROBE_ROLE, `relkind=${probeMview?.relkind}; owner=${probeMview?.owner}`);
+  const probeBaseUse = (await o.query(`select count(*)::int n from public.${PROBE_BASE_USE}`)).rows[0].n;
+  suite.check("planted fixture: the probe role really uses its base type (row inserted)", probeBaseUse === 1, `rows=${probeBaseUse}`);
   const probePartKind = (await o.query(`select c.relkind from pg_class c where c.relname = $1`, [PROBE_PART])).rows[0]?.relkind;
   const probeFtableKind = (await o.query(`select c.relkind from pg_class c where c.relname = $1`, [PROBE_FTABLE])).rows[0]?.relkind;
   suite.check("planted fixture: the partitioned table (p) and foreign table (f) really exist", probePartKind === "p" && probeFtableKind === "f", `part=${probePartKind}; ftable=${probeFtableKind}`);
@@ -349,8 +407,8 @@ try {
   );
   const probeKinds = new Set(caught.owners.filter((r) => r.owner === PROBE_ROLE).map((r) => r.kind));
   suite.check(
-    "negative control: the guard's owners map lists the probe-owned extra object types",
-    ["partitioned table", "foreign table", "domain", "enum type", "range type", "multirange type", "view", "sequence"].every((k) => probeKinds.has(k)),
+    "negative control: the guard's owners map lists every probe-owned object kind",
+    ["table", "partitioned table", "foreign table", "view", "materialized view", "sequence", "function", "composite type", "base type", "domain", "enum type", "range type", "multirange type"].every((k) => probeKinds.has(k)),
     `probe kinds=${[...probeKinds].join(", ")}`,
   );
 } finally {
@@ -375,7 +433,7 @@ try {
   ).rows[0].n;
   suite.check("cleanup: no test object is left behind", leftoverObjects === 0 && planted === false, `objects left=${leftoverObjects}`);
   const leftoverTypes = (
-    await o.query(`select count(*)::int n from pg_type t where t.typnamespace = 'public'::regnamespace and t.typname = any($1)`, [[PROBE_DOMAIN, PROBE_ENUM, PROBE_RANGE, PROBE_MULTIRANGE]])
+    await o.query(`select count(*)::int n from pg_type t where t.typnamespace = 'public'::regnamespace and t.typname = any($1)`, [ALL_TYPES])
   ).rows[0].n;
   suite.check("cleanup: no test type is left behind", leftoverTypes === 0, `types left=${leftoverTypes}`);
   const leftoverAcls = (
@@ -386,6 +444,10 @@ try {
     await o.query(`select count(*)::int n from pg_foreign_server where srvname = $1`, [PROBE_SERVER])
   ).rows[0].n;
   suite.check("cleanup: no test foreign server is left behind", leftoverServer === 0, `servers left=${leftoverServer}`);
+  const leftoverExtension = (
+    await o.query(`select count(*)::int n from pg_extension where extname = $1`, [PROBE_BASE])
+  ).rows[0].n;
+  suite.check("cleanup: no test extension is left behind", leftoverExtension === 0, `extensions left=${leftoverExtension}`);
 }
 
 suite.finish();

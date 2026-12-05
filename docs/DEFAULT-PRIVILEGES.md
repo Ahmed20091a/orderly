@@ -64,8 +64,15 @@ and the guard checks both:
 - **Ownership** is the past: the role already owns objects in `public`
   (tables, partitioned/foreign tables, views, materialized views, sequences,
   functions, and standalone types: base, composite, domain, enum, range,
-  multirange). Dependent types do not count: a table's row type, array
-  types and shell types are not independent objects.
+  multirange). Dependent types do not count: array types and shell types
+  are not independent objects, and a table/view's row type is not a
+  standalone composite -- the distinction is the linked `pg_class` row:
+  a standalone composite type's row is `relkind = 'c'`, while a table's
+  row type points at a row of `relkind = 'r'` (and likewise `'v'`/`'m'`
+  for views). A custom base type is covered the same way (`typtype =
+  'b'`); in the test database it is planted with `hstore`, a real contrib
+  base type, because a base type cannot be created in pure SQL (its I/O
+  functions cannot return a shell type in SQL or PL/pgSQL).
 - **CREATE capability** is the future: the role holds `CREATE` on schema
   `public` -- by direct grant, via `PUBLIC`, or inherited through role
   membership (checked with `has_schema_privilege`, which resolves all
@@ -121,12 +128,24 @@ assumption only.
 
 **Proven (test path).** The guard runs on the same connection that applied
 the migrations in the test path: `scripts/lib/pg-harness.mjs` `freshDb()`
-applies every migration file with the owner connection, and the guard then
-reads `current_user` / `session_user` from that same connection. So the
-identity it checks is the test migration executor's identity -- tied to the
-actual DDL-execution connection, not to an environment-variable name or a
+creates one owner client, applies every migration file with that client's
+own queries (`for (const file of migrations) await
+owner.query(migrationSql(file))`), and returns that same client as
+`db.owner`; the guard CLI runs `checkDdlRoleGuard(db.owner)`. The CLI
+also proves the linkage on every run: it reads `public.schema_migrations`
+(142 rows on a fresh database) from the same connection, so the identity
+it checks is the migration executor's identity -- tied to the actual
+DDL-execution connection, not to an environment-variable name or a
 comment. In CI the same path runs against the `postgres:16` service as user
 `postgres`. No secret is read anywhere in this path.
+
+One version difference the tests encode: on PostgreSQL 19, `ALTER TYPE
+<range> OWNER TO <role>` also transfers the range's multirange; on
+PostgreSQL 16 it does not. The negative control therefore checks the
+multirange owner and transfers it explicitly when it is still `postgres`,
+and verifies every planted type's owner individually -- the CI failure
+of 2026-12-05 (run 47509995411, only 3 of 4 types probe-owned on PG 16)
+is exactly what caught this.
 
 **UNVERIFIED (production).** The guard never connects to production, so it
 does **not** prove that production DDL runs as `postgres`. The only live
@@ -152,7 +171,7 @@ production secret is used anywhere in this path.
 ## Negative control
 
 `scripts/ddl-role-guard-negative-control.mjs` proves the guard really
-detects the unsafe state, on a real database (37 checks):
+detects the unsafe state, on a real database (41 checks):
 
 1. Baseline: guard passes on the untouched test database.
 2. Benign extra role 1 (`orderly_ddl_dormant`): wide defaults, owns nothing
@@ -179,25 +198,29 @@ detects the unsafe state, on a real database (37 checks):
    defaults) is only a note.
 8. Planted danger (`orderly_ddl_probe`): wide defaults for `anon` /
    `authenticated` / `PUBLIC`, then a table, a function, a view, a
-   partitioned table, a domain, an enum, a range, a multirange and a
-   foreign table really created as that role (`SET ROLE`). Behavioural
-   proof: the new table really is readable by `anon`, the new function
-   really is executable by `PUBLIC`, the new view really is readable by
-   `anon`, and the new sequence really grants `USAGE`/`SELECT` to
-   `authenticated`. The guard must **fail**, naming the probe role, and its
-   owners map must list the probe-owned extra object types. (The
-   range/multirange are created as `postgres` and their ownership is then
-   transferred to the probe role: a plain role cannot `CREATE TYPE AS
-   RANGE`, and multiranges have no standalone `CREATE TYPE` form -- they
-   are created with their range via `MULTIRANGE_TYPE_NAME`, and `ALTER
-   OWNER` on the range transfers the multirange too. Ownership is what the
-   guard checks.)
+   partitioned table, a materialized view, a standalone composite type, a
+   domain, an enum, a range, a multirange, a foreign table and a table
+   using a probe-owned base type really created as that role (`SET ROLE`).
+   Behavioural proof: the new table really is readable by `anon`, the new
+   function really is executable by `PUBLIC`, the new view really is
+   readable by `anon`, and the new sequence really grants `USAGE`/`SELECT`
+   to `authenticated`. Every planted type's owner is verified
+   individually (domain, enum, range, multirange, composite, base), and
+   the composite is proven standalone (`pg_class` `relkind = 'c'`). The
+   guard must **fail**, naming the probe role, and its owners map must
+   list all 13 probe-owned object kinds. (The range/multirange are
+   created as `postgres` and their ownership is then transferred to the
+   probe role: a plain role cannot `CREATE TYPE AS RANGE`, and the
+   multirange transfer is version-dependent -- see above. The base type
+   is `hstore`: a base type cannot be created in pure SQL, so it is
+   created as `postgres` and its ownership is transferred the same way.)
 9. Cleanup (in `finally`, even if a check fails): `RESET ROLE` first (a
    planting failure can leave the session `SET ROLE` to a test role),
-   planted objects and the foreign server dropped, defaults revoked, all
-   seven test roles dropped; then the guard must pass again, with no test
-   role, no test object, no test type, no default-ACL row for a test role
-   and no test foreign server left behind.
+   planted objects, the `hstore` extension and the foreign server dropped,
+   defaults revoked, all seven test roles dropped; then the guard must
+   pass again, with no test role, no test object, no test type, no
+   default-ACL row for a test role, no test foreign server and no test
+   extension left behind.
 
 Cleanup note: revoking a function's `PUBLIC` execute leaves a residual
 `{role=X/role}` default-ACL row (the owner's own `EXECUTE`), and `DROP ROLE`
