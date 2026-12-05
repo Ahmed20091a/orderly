@@ -154,6 +154,10 @@ Raw logs ran 2026-12-05 16:54–16:57 EET on commit afa8c49 (see files
 - `10-ci-exchange-checks-47533911006.txt`: run for commit 8e3cc3d,
   conclusion success, all 3 jobs green. Full API record of the run,
   not a summary — but still an API snapshot, not runner output.
+- `11-ci-exchange-checks-47537151011.txt`: run for commit d43387a5,
+  conclusion success, all 3 jobs green. Same format as 08/10.
+- `12-ci-exchange-checks-47537868325.txt`: run for commit 524f31ce,
+  conclusion success, all 3 jobs green. Same format as 08/10.
 - What the CI files are (round 3): files 07, 08 and 10 are GitHub REST
   API snapshots (run object + jobs list: job/step names, conclusions,
   timestamps). The Jobs API does not return step stdout/stderr, and the
@@ -201,3 +205,13 @@ Raw logs ran 2026-12-05 16:54–16:57 EET on commit afa8c49 (see files
   verified live: 699 scanned = 694 tracked at HEAD + 5 untracked
   gitignored generated reports (named in 09). .git, node_modules and
   .tmp are exclusions, not addends.
+
+## Round 5 (reviewer round 4: 97/100, APPROVED — closure still needs 100)
+
+- Files 11 and 12: complete API snapshots of runs 47537151011 (commit
+  d43387a5) and 47537868325 (commit 524f31ce), both success, all 3 jobs
+  green, same format as 08/10 (run object + jobs list, full SHA).
+- 09: a round-5 addendum with the literal commands and outputs behind
+  the round-4 numbers — `git ls-files | wc -l` → 694, the on-disk
+  find count → 699, and the set difference → the 5 reports — captured
+  on the clean tree at 524f31ce before files 11/12 were created.

@@ -1,0 +1,746 @@
+Shopify item 14 — CI evidence (round 5)
+File: docs/RUNS/shopify-14/12-ci-exchange-checks-47537868325.txt
+Commands (read-only, GitHub REST API, public repo):
+  curl -fsSL "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325"
+  curl -fsSL "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325/jobs?per_page=20"
+Snapshot written: 2026-12-05 17:50:11 EET
+Commit under test: 524f31ce8e17369cfe468671b5e1bed59d2bca92 (full SHA)
+
+## What this file is — and is not (round 3 correction, applied here from the start)
+This file is a GitHub REST API snapshot: the run object plus the jobs
+response (job names, conclusions, start/end times, and step names with
+their conclusions). It is NOT the runner's raw output: the Jobs API
+does not return step stdout/stderr, and no runner log is attached to
+this file. Do NOT cite this file as "raw CI logs".
+Attempt to get runner output (2026-12-05 17:29 EET): the log-download
+endpoint GET /repos/Ahmed20091a/orderly/actions/jobs/{job_id}/logs
+returns 403 without authentication, and the GitHub connector used for
+publishing exposes no tool that downloads job logs, so the actual step
+stdout/stderr could not be attached. The jobs below are listed with
+every step and its conclusion in the jobs JSON; the step outputs
+themselves are not in this file.
+
+## Run 47537868325 (this snapshot's run)
+Workflow: exchange-checks (.github/workflows/exchange-checks.yml)
+Run URL: https://github.com/Ahmed20091a/orderly/actions/runs/47537868325
+Branch: main | Event: push | Head SHA: 524f31ce8e17369cfe468671b5e1bed59d2bca92
+Created: 2026-12-05T15:43:44Z | Updated: 2026-12-05T15:45:51Z
+Status: completed | Conclusion: success
+Jobs:
+- tests: status=completed conclusion=success started=2026-12-05T15:43:46Z completed=2026-12-05T15:44:26Z url=https://github.com/Ahmed20091a/orderly/actions/runs/47537868325/job/145729256061
+- secrets: status=completed conclusion=success started=2026-12-05T15:43:47Z completed=2026-12-05T15:43:58Z url=https://github.com/Ahmed20091a/orderly/actions/runs/47537868325/job/145729256391
+- PostgreSQL security and regression tests: status=completed conclusion=success started=2026-12-05T15:43:46Z completed=2026-12-05T15:45:50Z url=https://github.com/Ahmed20091a/orderly/actions/runs/47537868325/job/145729256420
+
+This file holds the FULL API record of the run (the complete run object
+and the complete jobs response — every job, every step — embedded verbatim
+below), not a summary. But it is still an API snapshot, not runner output:
+see the block above.
+
+## API responses (verbatim — run object + jobs list; no step stdout/stderr)
+### Run object for 47537868325
+{
+  "id": 47537868325,
+  "name": "exchange-checks",
+  "node_id": "WFR_kwLOWAoi6s8AAAALEXpOJQ",
+  "head_branch": "main",
+  "head_sha": "524f31ce8e17369cfe468671b5e1bed59d2bca92",
+  "path": ".github/workflows/exchange-checks.yml",
+  "display_title": "shopify/14 round 4: fix 09 arithmetic - 699 scanned = 694 tracked + 5…",
+  "run_number": 515,
+  "event": "push",
+  "status": "completed",
+  "conclusion": "success",
+  "workflow_id": 434972557,
+  "check_suite_id": 128544958475,
+  "check_suite_node_id": "CS_kwDOWAoi6s8AAAAd7eBoCw",
+  "url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325",
+  "html_url": "https://github.com/Ahmed20091a/orderly/actions/runs/47537868325",
+  "pull_requests": [],
+  "created_at": "2026-12-05T15:43:44Z",
+  "updated_at": "2026-12-05T15:45:51Z",
+  "actor": {
+    "login": "Ahmed20091a",
+    "id": 361758551,
+    "node_id": "U_kgDOFY__Vw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/361758551?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/Ahmed20091a",
+    "html_url": "https://github.com/Ahmed20091a",
+    "followers_url": "https://api.github.com/users/Ahmed20091a/followers",
+    "following_url": "https://api.github.com/users/Ahmed20091a/following{/other_user}",
+    "gists_url": "https://api.github.com/users/Ahmed20091a/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/Ahmed20091a/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/Ahmed20091a/subscriptions",
+    "organizations_url": "https://api.github.com/users/Ahmed20091a/orgs",
+    "repos_url": "https://api.github.com/users/Ahmed20091a/repos",
+    "events_url": "https://api.github.com/users/Ahmed20091a/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/Ahmed20091a/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "run_attempt": 1,
+  "referenced_workflows": [],
+  "run_started_at": "2026-12-05T15:43:44Z",
+  "triggering_actor": {
+    "login": "Ahmed20091a",
+    "id": 361758551,
+    "node_id": "U_kgDOFY__Vw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/361758551?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/Ahmed20091a",
+    "html_url": "https://github.com/Ahmed20091a",
+    "followers_url": "https://api.github.com/users/Ahmed20091a/followers",
+    "following_url": "https://api.github.com/users/Ahmed20091a/following{/other_user}",
+    "gists_url": "https://api.github.com/users/Ahmed20091a/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/Ahmed20091a/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/Ahmed20091a/subscriptions",
+    "organizations_url": "https://api.github.com/users/Ahmed20091a/orgs",
+    "repos_url": "https://api.github.com/users/Ahmed20091a/repos",
+    "events_url": "https://api.github.com/users/Ahmed20091a/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/Ahmed20091a/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "jobs_url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325/jobs",
+  "logs_url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325/logs",
+  "check_suite_url": "https://api.github.com/repos/Ahmed20091a/orderly/check-suites/128544958475",
+  "artifacts_url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325/artifacts",
+  "cancel_url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325/cancel",
+  "rerun_url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325/rerun",
+  "previous_attempt_url": null,
+  "workflow_url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/workflows/434972557",
+  "head_commit": {
+    "id": "524f31ce8e17369cfe468671b5e1bed59d2bca92",
+    "tree_id": "c146022705bd4ca48659d93f1a7990baeeef46a6",
+    "message": "shopify/14 round 4: fix 09 arithmetic - 699 scanned = 694 tracked + 5 untracked (item 14 stays OPEN)\n\nReviewer round 3: 93/100 NOT APPROVED. One fix in this commit:\n- 09-secrets-check.txt rewritten: the round-3 reconciliation was wrong (694 + 8 + 5 = 707, not 699) because the 8 round-2 evidence files were double-counted - they are already inside the 694 tracked files since cdbb7f33. Correct equation, computed live with assertions: 699 scanned = 694 tracked at HEAD (d43387a5) + 5 untracked gitignored generated reports (named in the file). Exclusions (.git, node_modules, .tmp) are stated as exclusions, not addends. Both check runs exit 0 with git rev-parse HEAD + git status recorded before each run.\n- Register: shopify[13] cites the round-4 fix; diff vs fresh register exactly 2 lines; item 14 stays open. README round-4 section added.\nNo file deleted; no code, migration, package.json or workflow change; item 13 untouched. check-secrets clean before this push (699 files, exit 0).",
+    "timestamp": "2026-12-05T15:43:41Z",
+    "author": {
+      "name": "Ahmed20091a",
+      "email": "memesmk10@gmail.com"
+    },
+    "committer": {
+      "name": "Ahmed20091a",
+      "email": "memesmk10@gmail.com"
+    }
+  },
+  "repository": {
+    "id": 1477059306,
+    "node_id": "R_kgDOWAoi6g",
+    "name": "orderly",
+    "full_name": "Ahmed20091a/orderly",
+    "private": false,
+    "owner": {
+      "login": "Ahmed20091a",
+      "id": 361758551,
+      "node_id": "U_kgDOFY__Vw",
+      "avatar_url": "https://avatars.githubusercontent.com/u/361758551?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/Ahmed20091a",
+      "html_url": "https://github.com/Ahmed20091a",
+      "followers_url": "https://api.github.com/users/Ahmed20091a/followers",
+      "following_url": "https://api.github.com/users/Ahmed20091a/following{/other_user}",
+      "gists_url": "https://api.github.com/users/Ahmed20091a/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/Ahmed20091a/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/Ahmed20091a/subscriptions",
+      "organizations_url": "https://api.github.com/users/Ahmed20091a/orgs",
+      "repos_url": "https://api.github.com/users/Ahmed20091a/repos",
+      "events_url": "https://api.github.com/users/Ahmed20091a/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/Ahmed20091a/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "html_url": "https://github.com/Ahmed20091a/orderly",
+    "description": "Orderly - code + ChatGPT exchange archive (OEX-1)",
+    "fork": false,
+    "url": "https://api.github.com/repos/Ahmed20091a/orderly",
+    "forks_url": "https://api.github.com/repos/Ahmed20091a/orderly/forks",
+    "keys_url": "https://api.github.com/repos/Ahmed20091a/orderly/keys{/key_id}",
+    "collaborators_url": "https://api.github.com/repos/Ahmed20091a/orderly/collaborators{/collaborator}",
+    "teams_url": "https://api.github.com/repos/Ahmed20091a/orderly/teams",
+    "hooks_url": "https://api.github.com/repos/Ahmed20091a/orderly/hooks",
+    "issue_events_url": "https://api.github.com/repos/Ahmed20091a/orderly/issues/events{/number}",
+    "events_url": "https://api.github.com/repos/Ahmed20091a/orderly/events",
+    "assignees_url": "https://api.github.com/repos/Ahmed20091a/orderly/assignees{/user}",
+    "branches_url": "https://api.github.com/repos/Ahmed20091a/orderly/branches{/branch}",
+    "tags_url": "https://api.github.com/repos/Ahmed20091a/orderly/tags",
+    "blobs_url": "https://api.github.com/repos/Ahmed20091a/orderly/git/blobs{/sha}",
+    "git_tags_url": "https://api.github.com/repos/Ahmed20091a/orderly/git/tags{/sha}",
+    "git_refs_url": "https://api.github.com/repos/Ahmed20091a/orderly/git/refs{/sha}",
+    "trees_url": "https://api.github.com/repos/Ahmed20091a/orderly/git/trees{/sha}",
+    "statuses_url": "https://api.github.com/repos/Ahmed20091a/orderly/statuses/{sha}",
+    "languages_url": "https://api.github.com/repos/Ahmed20091a/orderly/languages",
+    "stargazers_url": "https://api.github.com/repos/Ahmed20091a/orderly/stargazers",
+    "contributors_url": "https://api.github.com/repos/Ahmed20091a/orderly/contributors",
+    "subscribers_url": "https://api.github.com/repos/Ahmed20091a/orderly/subscribers",
+    "subscription_url": "https://api.github.com/repos/Ahmed20091a/orderly/subscription",
+    "commits_url": "https://api.github.com/repos/Ahmed20091a/orderly/commits{/sha}",
+    "git_commits_url": "https://api.github.com/repos/Ahmed20091a/orderly/git/commits{/sha}",
+    "comments_url": "https://api.github.com/repos/Ahmed20091a/orderly/comments{/number}",
+    "issue_comment_url": "https://api.github.com/repos/Ahmed20091a/orderly/issues/comments{/number}",
+    "contents_url": "https://api.github.com/repos/Ahmed20091a/orderly/contents/{+path}",
+    "compare_url": "https://api.github.com/repos/Ahmed20091a/orderly/compare/{base}...{head}",
+    "merges_url": "https://api.github.com/repos/Ahmed20091a/orderly/merges",
+    "archive_url": "https://api.github.com/repos/Ahmed20091a/orderly/{archive_format}{/ref}",
+    "downloads_url": "https://api.github.com/repos/Ahmed20091a/orderly/downloads",
+    "issues_url": "https://api.github.com/repos/Ahmed20091a/orderly/issues{/number}",
+    "pulls_url": "https://api.github.com/repos/Ahmed20091a/orderly/pulls{/number}",
+    "milestones_url": "https://api.github.com/repos/Ahmed20091a/orderly/milestones{/number}",
+    "notifications_url": "https://api.github.com/repos/Ahmed20091a/orderly/notifications{?since,all,participating}",
+    "labels_url": "https://api.github.com/repos/Ahmed20091a/orderly/labels{/name}",
+    "releases_url": "https://api.github.com/repos/Ahmed20091a/orderly/releases{/id}",
+    "deployments_url": "https://api.github.com/repos/Ahmed20091a/orderly/deployments"
+  },
+  "head_repository": {
+    "id": 1477059306,
+    "node_id": "R_kgDOWAoi6g",
+    "name": "orderly",
+    "full_name": "Ahmed20091a/orderly",
+    "private": false,
+    "owner": {
+      "login": "Ahmed20091a",
+      "id": 361758551,
+      "node_id": "U_kgDOFY__Vw",
+      "avatar_url": "https://avatars.githubusercontent.com/u/361758551?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/Ahmed20091a",
+      "html_url": "https://github.com/Ahmed20091a",
+      "followers_url": "https://api.github.com/users/Ahmed20091a/followers",
+      "following_url": "https://api.github.com/users/Ahmed20091a/following{/other_user}",
+      "gists_url": "https://api.github.com/users/Ahmed20091a/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/Ahmed20091a/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/Ahmed20091a/subscriptions",
+      "organizations_url": "https://api.github.com/users/Ahmed20091a/orgs",
+      "repos_url": "https://api.github.com/users/Ahmed20091a/repos",
+      "events_url": "https://api.github.com/users/Ahmed20091a/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/Ahmed20091a/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "html_url": "https://github.com/Ahmed20091a/orderly",
+    "description": "Orderly - code + ChatGPT exchange archive (OEX-1)",
+    "fork": false,
+    "url": "https://api.github.com/repos/Ahmed20091a/orderly",
+    "forks_url": "https://api.github.com/repos/Ahmed20091a/orderly/forks",
+    "keys_url": "https://api.github.com/repos/Ahmed20091a/orderly/keys{/key_id}",
+    "collaborators_url": "https://api.github.com/repos/Ahmed20091a/orderly/collaborators{/collaborator}",
+    "teams_url": "https://api.github.com/repos/Ahmed20091a/orderly/teams",
+    "hooks_url": "https://api.github.com/repos/Ahmed20091a/orderly/hooks",
+    "issue_events_url": "https://api.github.com/repos/Ahmed20091a/orderly/issues/events{/number}",
+    "events_url": "https://api.github.com/repos/Ahmed20091a/orderly/events",
+    "assignees_url": "https://api.github.com/repos/Ahmed20091a/orderly/assignees{/user}",
+    "branches_url": "https://api.github.com/repos/Ahmed20091a/orderly/branches{/branch}",
+    "tags_url": "https://api.github.com/repos/Ahmed20091a/orderly/tags",
+    "blobs_url": "https://api.github.com/repos/Ahmed20091a/orderly/git/blobs{/sha}",
+    "git_tags_url": "https://api.github.com/repos/Ahmed20091a/orderly/git/tags{/sha}",
+    "git_refs_url": "https://api.github.com/repos/Ahmed20091a/orderly/git/refs{/sha}",
+    "trees_url": "https://api.github.com/repos/Ahmed20091a/orderly/git/trees{/sha}",
+    "statuses_url": "https://api.github.com/repos/Ahmed20091a/orderly/statuses/{sha}",
+    "languages_url": "https://api.github.com/repos/Ahmed20091a/orderly/languages",
+    "stargazers_url": "https://api.github.com/repos/Ahmed20091a/orderly/stargazers",
+    "contributors_url": "https://api.github.com/repos/Ahmed20091a/orderly/contributors",
+    "subscribers_url": "https://api.github.com/repos/Ahmed20091a/orderly/subscribers",
+    "subscription_url": "https://api.github.com/repos/Ahmed20091a/orderly/subscription",
+    "commits_url": "https://api.github.com/repos/Ahmed20091a/orderly/commits{/sha}",
+    "git_commits_url": "https://api.github.com/repos/Ahmed20091a/orderly/git/commits{/sha}",
+    "comments_url": "https://api.github.com/repos/Ahmed20091a/orderly/comments{/number}",
+    "issue_comment_url": "https://api.github.com/repos/Ahmed20091a/orderly/issues/comments{/number}",
+    "contents_url": "https://api.github.com/repos/Ahmed20091a/orderly/contents/{+path}",
+    "compare_url": "https://api.github.com/repos/Ahmed20091a/orderly/compare/{base}...{head}",
+    "merges_url": "https://api.github.com/repos/Ahmed20091a/orderly/merges",
+    "archive_url": "https://api.github.com/repos/Ahmed20091a/orderly/{archive_format}{/ref}",
+    "downloads_url": "https://api.github.com/repos/Ahmed20091a/orderly/downloads",
+    "issues_url": "https://api.github.com/repos/Ahmed20091a/orderly/issues{/number}",
+    "pulls_url": "https://api.github.com/repos/Ahmed20091a/orderly/pulls{/number}",
+    "milestones_url": "https://api.github.com/repos/Ahmed20091a/orderly/milestones{/number}",
+    "notifications_url": "https://api.github.com/repos/Ahmed20091a/orderly/notifications{?since,all,participating}",
+    "labels_url": "https://api.github.com/repos/Ahmed20091a/orderly/labels{/name}",
+    "releases_url": "https://api.github.com/repos/Ahmed20091a/orderly/releases{/id}",
+    "deployments_url": "https://api.github.com/repos/Ahmed20091a/orderly/deployments"
+  }
+}
+### Jobs response for 47537868325
+{
+  "total_count": 3,
+  "jobs": [
+    {
+      "id": 145729256061,
+      "run_id": 47537868325,
+      "workflow_name": "exchange-checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWAoi6s8AAAAh7iP6fQ",
+      "head_sha": "524f31ce8e17369cfe468671b5e1bed59d2bca92",
+      "url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/jobs/145729256061",
+      "html_url": "https://github.com/Ahmed20091a/orderly/actions/runs/47537868325/job/145729256061",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-05T15:43:45Z",
+      "started_at": "2026-12-05T15:43:46Z",
+      "completed_at": "2026-12-05T15:44:26Z",
+      "name": "tests",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-05T15:43:47Z",
+          "completed_at": "2026-12-05T15:43:48Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-05T15:43:48Z",
+          "completed_at": "2026-12-05T15:43:49Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-05T15:43:49Z",
+          "completed_at": "2026-12-05T15:43:54Z"
+        },
+        {
+          "name": "تثبيت",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-05T15:43:54Z",
+          "completed_at": "2026-12-05T15:44:06Z"
+        },
+        {
+          "name": "Module boundaries checker (stdout and exit code)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-05T15:44:06Z",
+          "completed_at": "2026-12-05T15:44:07Z"
+        },
+        {
+          "name": "Module boundaries negative control",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-05T15:44:07Z",
+          "completed_at": "2026-12-05T15:44:08Z"
+        },
+        {
+          "name": "أنواع",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-05T15:44:08Z",
+          "completed_at": "2026-12-05T15:44:16Z"
+        },
+        {
+          "name": "اختبارات",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-05T15:44:16Z",
+          "completed_at": "2026-12-05T15:44:23Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-05T15:44:23Z",
+          "completed_at": "2026-12-05T15:44:23Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-12-05T15:44:23Z",
+          "completed_at": "2026-12-05T15:44:23Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-05T15:44:23Z",
+          "completed_at": "2026-12-05T15:44:23Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/Ahmed20091a/orderly/check-runs/145729256061",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000001844,
+      "runner_name": "GitHub Actions 1000001844",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 145729256391,
+      "run_id": 47537868325,
+      "workflow_name": "exchange-checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWAoi6s8AAAAh7iP7xw",
+      "head_sha": "524f31ce8e17369cfe468671b5e1bed59d2bca92",
+      "url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/jobs/145729256391",
+      "html_url": "https://github.com/Ahmed20091a/orderly/actions/runs/47537868325/job/145729256391",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-05T15:43:45Z",
+      "started_at": "2026-12-05T15:43:47Z",
+      "completed_at": "2026-12-05T15:43:58Z",
+      "name": "secrets",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-05T15:43:48Z",
+          "completed_at": "2026-12-05T15:43:50Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-05T15:43:50Z",
+          "completed_at": "2026-12-05T15:43:53Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-05T15:43:53Z",
+          "completed_at": "2026-12-05T15:43:55Z"
+        },
+        {
+          "name": "فحص الأسرار في كل الملفات",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-05T15:43:55Z",
+          "completed_at": "2026-12-05T15:43:56Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-05T15:43:56Z",
+          "completed_at": "2026-12-05T15:43:56Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-05T15:43:56Z",
+          "completed_at": "2026-12-05T15:43:56Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-05T15:43:56Z",
+          "completed_at": "2026-12-05T15:43:56Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/Ahmed20091a/orderly/check-runs/145729256391",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000001846,
+      "runner_name": "GitHub Actions 1000001846",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 145729256420,
+      "run_id": 47537868325,
+      "workflow_name": "exchange-checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/runs/47537868325",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWAoi6s8AAAAh7iP75A",
+      "head_sha": "524f31ce8e17369cfe468671b5e1bed59d2bca92",
+      "url": "https://api.github.com/repos/Ahmed20091a/orderly/actions/jobs/145729256420",
+      "html_url": "https://github.com/Ahmed20091a/orderly/actions/runs/47537868325/job/145729256420",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-05T15:43:45Z",
+      "started_at": "2026-12-05T15:43:46Z",
+      "completed_at": "2026-12-05T15:45:50Z",
+      "name": "PostgreSQL security and regression tests",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-05T15:43:47Z",
+          "completed_at": "2026-12-05T15:43:48Z"
+        },
+        {
+          "name": "Initialize containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-05T15:43:48Z",
+          "completed_at": "2026-12-05T15:44:08Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-05T15:44:08Z",
+          "completed_at": "2026-12-05T15:44:09Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-05T15:44:09Z",
+          "completed_at": "2026-12-05T15:44:12Z"
+        },
+        {
+          "name": "تثبيت عميل PostgreSQL للـ psql audit",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-05T15:44:12Z",
+          "completed_at": "2026-12-05T15:44:22Z"
+        },
+        {
+          "name": "تثبيت",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-05T15:44:22Z",
+          "completed_at": "2026-12-05T15:44:39Z"
+        },
+        {
+          "name": "التأكد من اتصال PostgreSQL",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-05T15:44:39Z",
+          "completed_at": "2026-12-05T15:44:39Z"
+        },
+        {
+          "name": "فحص ترتيب الترحيلات",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-05T15:44:39Z",
+          "completed_at": "2026-12-05T15:44:40Z"
+        },
+        {
+          "name": "فحص صلاحيات ACL",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-05T15:44:40Z",
+          "completed_at": "2026-12-05T15:44:40Z"
+        },
+        {
+          "name": "مصفوفة aal1 للوظائف الإدارية",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-05T15:44:40Z",
+          "completed_at": "2026-12-05T15:44:42Z"
+        },
+        {
+          "name": "الفحص العكسي لبوابة الأدمن (pg_proc)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-05T15:44:42Z",
+          "completed_at": "2026-12-05T15:44:43Z"
+        },
+        {
+          "name": "اختبارات رمز التقييم",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-05T15:44:43Z",
+          "completed_at": "2026-12-05T15:44:44Z"
+        },
+        {
+          "name": "تدقيق رسائل المساعدة",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-05T15:44:44Z",
+          "completed_at": "2026-12-05T15:44:44Z"
+        },
+        {
+          "name": "تدقيق تغييرات إعدادات المنصة",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-05T15:44:44Z",
+          "completed_at": "2026-12-05T15:44:45Z"
+        },
+        {
+          "name": "دورة حياة محادثات الدعم",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-05T15:44:45Z",
+          "completed_at": "2026-12-05T15:44:46Z"
+        },
+        {
+          "name": "سجلات الاسترداد",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-12-05T15:44:46Z",
+          "completed_at": "2026-12-05T15:44:48Z"
+        },
+        {
+          "name": "اختبارات RLS",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-05T15:44:48Z",
+          "completed_at": "2026-12-05T15:44:49Z"
+        },
+        {
+          "name": "اختبارات RLS بين تاجرين",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-05T15:44:49Z",
+          "completed_at": "2026-12-05T15:44:49Z"
+        },
+        {
+          "name": "اختبارات التزامن",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-12-05T15:44:49Z",
+          "completed_at": "2026-12-05T15:44:56Z"
+        },
+        {
+          "name": "اختبارات علامة Google",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 20,
+          "started_at": "2026-12-05T15:44:56Z",
+          "completed_at": "2026-12-05T15:44:56Z"
+        },
+        {
+          "name": "اختبارات تريجر ربط Google",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 21,
+          "started_at": "2026-12-05T15:44:56Z",
+          "completed_at": "2026-12-05T15:44:57Z"
+        },
+        {
+          "name": "اختبارات ملف واحد لكل دخول",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 22,
+          "started_at": "2026-12-05T15:44:57Z",
+          "completed_at": "2026-12-05T15:44:58Z"
+        },
+        {
+          "name": "اختبارات الجولة 12",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 23,
+          "started_at": "2026-12-05T15:44:58Z",
+          "completed_at": "2026-12-05T15:44:59Z"
+        },
+        {
+          "name": "سلسلة اختبارات قاعدة البيانات كاملة (28 مجموعة كما في test:db)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 24,
+          "started_at": "2026-12-05T15:44:59Z",
+          "completed_at": "2026-12-05T15:45:29Z"
+        },
+        {
+          "name": "تدقيق البيانات read-only على PostgreSQL مزروع",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 25,
+          "started_at": "2026-12-05T15:45:29Z",
+          "completed_at": "2026-12-05T15:45:30Z"
+        },
+        {
+          "name": "تكرار سباق أول أدمن (5 جولات)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 26,
+          "started_at": "2026-12-05T15:45:30Z",
+          "completed_at": "2026-12-05T15:45:46Z"
+        },
+        {
+          "name": "رفع تقارير قاعدة البيانات",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 27,
+          "started_at": "2026-12-05T15:45:46Z",
+          "completed_at": "2026-12-05T15:45:47Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 52,
+          "started_at": "2026-12-05T15:45:47Z",
+          "completed_at": "2026-12-05T15:45:47Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 53,
+          "started_at": "2026-12-05T15:45:47Z",
+          "completed_at": "2026-12-05T15:45:48Z"
+        },
+        {
+          "name": "Stop containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 54,
+          "started_at": "2026-12-05T15:45:48Z",
+          "completed_at": "2026-12-05T15:45:48Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 55,
+          "started_at": "2026-12-05T15:45:48Z",
+          "completed_at": "2026-12-05T15:45:48Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/Ahmed20091a/orderly/check-runs/145729256420",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000001845,
+      "runner_name": "GitHub Actions 1000001845",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}
