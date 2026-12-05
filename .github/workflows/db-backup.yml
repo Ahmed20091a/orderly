@@ -72,10 +72,12 @@ jobs:
                   for label in hostname_labels
               )
           )
-          ALLOWED_SSLMODES = ("require", "verify-ca", "verify-full")
+          ALLOWED_SSLMODES = ("require",)
 
-          # verify-full migration is pending owner approval: it needs the
-          # Supabase CA on the runner plus PGSSLROOTCERT.
+          # Owner decision: the current mode is require. Moving to verify-full
+          # is a separate owner-approved change: it must update this line and
+          # the certificate configuration (Supabase CA on the runner plus
+          # PGSSLROOTCERT) together. Do not widen this tuple without it.
 
           if (parsed.scheme not in ("postgres", "postgresql")
                   or not valid_hostname or any(ch.isspace() for ch in hostname)
@@ -84,7 +86,7 @@ jobs:
                   or sslmodes[0] not in ALLOWED_SSLMODES):
               raise SystemExit(
                   "BACKUP_DB_URL requires a valid hostname, port 5432 "
-                  "and an approved TLS verification mode"
+                  "and sslmode=require"
               )
           PY
 
@@ -182,7 +184,22 @@ jobs:
           SQL
 
           pg_dump --snapshot="$SNAPSHOT" \
-            -Fc --no-owner -n public -n auth -f prod.dump
+            -Fc \
+            --no-owner \
+            --no-privileges \
+            -n public \
+            -n auth \
+            -f prod.dump
+
+          # Prove the archive carries no privilege data: --no-privileges must
+          # leave no ACL or DEFAULT ACL entries in the table of contents.
+          # This file is a check only and is not bundled into the artifact.
+          pg_restore -l prod.dump > prod-dump-toc.txt
+          if awk '$4 == "ACL" || ($4 == "DEFAULT" && $5 == "ACL") { found = 1 } END { exit found ? 0 : 1 }' prod-dump-toc.txt; then
+            echo "DUMP PRIVILEGE CHECK FAIL: prod.dump contains ACL or DEFAULT ACL entries"
+            exit 1
+          fi
+          echo "DUMP PRIVILEGE CHECK OK: no ACL entries in prod.dump"
 
           pg_dump \
             --snapshot="$SNAPSHOT" \
@@ -203,12 +220,22 @@ jobs:
 
           # Read-only production extension inventory. Bundled into the
           # encrypted artifact and compared against the restored database.
-          psql -X -qAt -F'|' -v ON_ERROR_STOP=1 \
-            -c "SELECT extname, extversion, n.nspname
-                FROM pg_extension e
-                JOIN pg_namespace n ON n.oid = e.extnamespace
-                ORDER BY extname COLLATE \"C\"" \
-            > prod-extensions.txt
+          # It runs on the same exported snapshot as the dump, so the
+          # inventory describes the same moment as prod.dump.
+          psql -X -qAt -F'|' \
+            -v ON_ERROR_STOP=1 \
+            -v snapshot="$SNAPSHOT" \
+            > prod-extensions.txt <<'SQL'
+          BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+          SET TRANSACTION SNAPSHOT :'snapshot';
+
+          SELECT extname, extversion, n.nspname
+          FROM pg_extension e
+          JOIN pg_namespace n ON n.oid = e.extnamespace
+          ORDER BY extname COLLATE "C";
+
+          COMMIT;
+          SQL
 
           test -s prod-extensions.txt
 

@@ -1,9 +1,12 @@
 name: restore-drill
-# Weekly, plus manual. Proves the real encrypted backup opens with the owner's key and restores
+# Weekly, plus manual. Proves the real encrypted backup opens with RESTORE_AGE_KEY and restores
 # into an isolated PostgreSQL 17 container. It never connects to production.
-# It drills the artifact of the latest successful scheduled db-backup run and requires the
-# snapshot to be under 120 minutes old, measured from snapshot_epoch in backup-metadata.txt.
-# That matches the 1-2 hour recovery point: hourly runs land up to about an hour late.
+# It selects the latest scheduled db-backup run. That run must be completed successfully and
+# have an available, non-expired artifact. If the latest scheduled run failed, is queued or
+# is in progress, the drill fails: it does not fall back to an older successful run or a
+# manual artifact. The snapshot must be under 120 minutes old, measured from snapshot_epoch
+# in backup-metadata.txt. That matches the 1-2 hour recovery point: hourly runs land up to
+# about an hour late.
 on:
   workflow_dispatch:
   schedule:
@@ -38,7 +41,7 @@ jobs:
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update >/dev/null
           sudo apt-get install -y postgresql-client-17 age >/dev/null
-      - name: Download artifact of latest successful scheduled backup
+      - name: Download artifact of latest scheduled backup
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
