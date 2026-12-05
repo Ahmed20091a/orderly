@@ -2,8 +2,20 @@
 
 Written 2026-12-02 (v10.1.39). Plain steps, no secret values. The encrypted backup was restored and verified in restore-drill run 47362047710 on 2026-12-04 against an isolated PostgreSQL 17 database; restored counts and SHA-256 checksums matched the encrypted baseline.
 
-## What the daily backup holds
-`pg_dump -n public -n auth` of the production database, age-encrypted, kept 30 days as a GitHub Actions artifact (workflow `db-backup`, 02:17 UTC). It restores into a clean Postgres 17 in CI every day and compares `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts, and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`.
+## What the backup holds
+
+The db-backup workflow schedules:
+- One daily run.
+- Hourly runs.
+- Seven-day retention for hourly scheduled artifacts.
+- Thirty-day retention for daily and manual artifacts.
+
+The restore-drill workflow runs weekly and can also be started
+manually.
+
+These are configured schedules, not proof that jobs are currently
+running. GitHub Actions billing restrictions may prevent execution.
+`pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; hourly runs keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts, and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`.
 Included: all app tables (33) with RLS policies, functions, triggers, and `auth.users`, `auth.identities`, `auth.mfa_factors` (admin TOTP factor).
 NOT included: Supabase dashboard settings, role passwords, Storage objects, Edge secrets, Vercel and GitHub settings.
 
@@ -26,9 +38,30 @@ A restored project gets NEW API keys (anon, service role) and a new URL, unless 
 - Vercel envs that must be re-set on a new project: SUPABASE URL and keys, NEXT_PUBLIC_SITE_URL, SMTP_* (Brevo), OWNER_NOTIFY_EMAIL, TRUSTED_PROXY, gateway sealing key, CRON secret. Keep the list in the owner's password vault.
 
 ## Restore steps (new empty Supabase project)
-1. Download the newest `db-backup` artifact from GitHub Actions (owner account) and decrypt with the owner's age key: `age -d -i key.txt prod.dump.age > prod.dump`.
+1. Download the newest `db-backup` artifact from GitHub Actions (owner account).
+   Verify its SHA-256 checksum.
+   Decrypt the encrypted bundle using the authorized private key.
+   Extract prod.dump, prod-checks.txt and prod-core.txt.
+   Restore prod.dump into the approved isolated target.
 2. Create a new Supabase project. In the SQL editor enable extensions pgcrypto and pg_trgm as in the live project.
 3. `pg_restore --no-owner -d "<new connection string>" prod.dump` (the restore drill uses this same command shape against its isolated PostgreSQL 17 database; the archive itself contains the `public` and `auth` schemas selected by the backup). Ignore "already exists" only for expected built-in schemas, and investigate any other error.
 4. Run `scripts/backup-checks.sql` on the new project and compare its table counts and schema checks with `prod-checks.txt` from the same encrypted artifact. Then run `scripts/backup-core-checks.sql` and compare every public/auth table's row count and deterministic SHA-256 checksum with `prod-core.txt` from that artifact using `scripts/compare-backup-core-checks.py`. Both comparisons must match exactly before continuing; count comparison alone is not sufficient.
 5. Redo the Auth settings above, set Vercel envs to the new keys, redeploy, then run /api/health and one login.
 6. Sign in as admin: the TOTP factor returns with the dump. If it does not, follow docs/admin-mfa.md.
+
+## Full Supabase recovery verification status
+
+A successful restore into an isolated PostgreSQL 17 container
+does not establish successful recovery into a new Supabase project.
+
+The following remain unverified until separately exercised:
+
+- Supabase role and permission compatibility.
+- Required extension availability and versions.
+- Auth configuration restoration.
+- Application connectivity using the restored project.
+- Authentication and MFA behavior.
+- Application health checks.
+- External service configuration.
+
+No full Supabase recovery certification is claimed.

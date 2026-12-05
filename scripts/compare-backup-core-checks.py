@@ -20,6 +20,10 @@ def load(path):
                         f"{path}:{line_number}: malformed row; expected exactly table|count|sha256"
                     )
                 table, count, digest = fields
+                if "|" in table:
+                    raise ValueError(
+                        f"{path}:{line_number}: invalid table name delimiter"
+                    )
                 if not table or table != table.strip() or table in rows:
                     raise ValueError(
                         f"{path}:{line_number}: empty, padded, or duplicate table name"

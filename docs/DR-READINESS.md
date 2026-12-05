@@ -1,5 +1,22 @@
 # DR readiness: what is proven, what is not (2026-12-04)
 
+## Current operational status
+
+As of 2026-12-05:
+
+- GitHub Actions execution: BLOCKED according to owner report.
+- Hourly backup execution: NOT VERIFIED.
+- Daily backup execution: NOT VERIFIED.
+- Weekly restore drill execution: NOT VERIFIED.
+- Latest existing artifact: NOT VERIFIED in this assessment.
+- Current artifact age: NOT VERIFIED.
+- Latest successful restore drill: historical evidence only.
+- Supabase PITR: UNVERIFIED.
+- Supabase Storage recovery: NOT COVERED.
+
+Historical successful runs remain historical evidence and must
+not be interpreted as proof of current operation.
+
 Read-only assessment. Nothing in this file changes production. This document records workflow evidence by run ID. Detailed production identifiers and timestamps are intentionally omitted.
 
 ## a. Production vs restored core tables - PROVEN, numbers match

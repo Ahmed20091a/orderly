@@ -7,4 +7,24 @@ select 'indexes', count(*) from pg_indexes where schemaname='public';
 select 'constraints', count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public';
 select 'order_refunds_triggers', string_agg(tgname,',' order by tgname COLLATE "C") from pg_trigger where tgrelid='public.order_refunds'::regclass and not tgisinternal;
 select 'order_refunds_rows', count(*) from public.order_refunds;
-select 'schema_md5', md5(string_agg(table_name||'.'||column_name||':'||data_type, ',' order by table_name COLLATE "C", column_name COLLATE "C")) from information_schema.columns where table_schema='public';
+select 'schema_md5',
+       md5(
+         coalesce(
+           string_agg(
+             table_name || '.' ||
+             ordinal_position::text || '.' ||
+             column_name || ':' ||
+             data_type || ':' ||
+             is_nullable || ':' ||
+             coalesce(column_default, '') || ':' ||
+             is_identity || ':' ||
+             is_generated,
+             ','
+             ORDER BY table_name COLLATE "C",
+                      ordinal_position
+           ),
+           ''
+         )
+       )
+from information_schema.columns
+where table_schema = 'public';
