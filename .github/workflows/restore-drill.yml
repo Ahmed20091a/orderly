@@ -50,38 +50,46 @@ jobs:
           RUNS=$(gh api \
             "repos/$GITHUB_REPOSITORY/actions/workflows/db-backup.yml/runs?event=schedule&per_page=100")
 
-          LATEST_RUN=$(printf '%s' "$RUNS" | jq -c '
-            [.workflow_runs[]]
-            | sort_by(.created_at)
-            | last // empty
-          ')
-
-          test -n "$LATEST_RUN" || {
+          RUN_COUNT=$(printf '%s' "$RUNS" | jq '[.workflow_runs[]] | length')
+          test "$RUN_COUNT" -gt 0 || {
             echo "No scheduled db-backup run found"
             exit 1
           }
 
-          RUN_STATUS=$(printf '%s' "$LATEST_RUN" | jq -r '.status')
-          RUN_CONCLUSION=$(printf '%s' "$LATEST_RUN" | jq -r '.conclusion')
-          RUN_ID=$(printf '%s' "$LATEST_RUN" | jq -r '.id')
+          # Newest scheduled run first. The 15-minute schedule has a guard that skips
+          # a run when a real backup is under 50 minutes old; a skipped run concludes
+          # success but uploads nothing. Only such a run (completed, success, no
+          # artifact) is passed over. A failed, queued or in-progress run still fails
+          # the drill, and a manual run or an older failed run is never used.
+          ARTIFACT=""
+          while read -r RUN; do
+            RUN_STATUS=$(printf '%s' "$RUN" | jq -r '.status')
+            RUN_CONCLUSION=$(printf '%s' "$RUN" | jq -r '.conclusion')
+            RUN_ID=$(printf '%s' "$RUN" | jq -r '.id')
 
-          if [ "$RUN_STATUS" != "completed" ] || [ "$RUN_CONCLUSION" != "success" ]; then
-            echo "Latest scheduled backup run did not complete successfully"
-            exit 1
-          fi
+            if [ "$RUN_STATUS" != "completed" ] || [ "$RUN_CONCLUSION" != "success" ]; then
+              echo "Latest scheduled backup run did not complete successfully"
+              exit 1
+            fi
 
-          ARTIFACTS=$(gh api \
-            "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100")
+            ARTIFACTS=$(gh api \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100")
 
-          ARTIFACT=$(printf '%s' "$ARTIFACTS" | jq -c '
-            [.artifacts[]
-              | select(.name == "orderly-prod-backup" and .expired == false)]
-            | sort_by(.created_at)
-            | last // empty
-          ')
+            ARTIFACT=$(printf '%s' "$ARTIFACTS" | jq -c '
+              [.artifacts[]
+                | select(.name == "orderly-prod-backup" and .expired == false)]
+              | sort_by(.created_at)
+              | last // empty
+            ')
+
+            if [ -n "$ARTIFACT" ]; then
+              break
+            fi
+            echo "Scheduled run $RUN_ID succeeded without a backup artifact (guard-skipped); checking the previous scheduled run"
+          done < <(printf '%s' "$RUNS" | jq -c '[.workflow_runs[]] | sort_by(.created_at) | reverse | .[]')
 
           test -n "$ARTIFACT" || {
-            echo "Latest scheduled run has no available backup artifact"
+            echo "No scheduled run produced an available backup artifact"
             exit 1
           }
 
