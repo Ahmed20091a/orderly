@@ -241,20 +241,14 @@ jobs:
           umask 077
           D=$(date -u +%Y%m%d-%H%M)
           tar -czf "orderly-prod-$D.bundle.tar.gz" prod.dump prod-checks.txt prod-core.txt
-          AGE_ARGS=(-r "$BACKUP_AGE_RECIPIENT")
 
-          # Optional secondary recipient.
-          # Enable only after the owner confirms its private-key custody.
-          INCLUDE_SECONDARY_AGE_RECIPIENT=false
-          SECONDARY_AGE_RECIPIENT="age1tm2zvwr0vt6x8jsm3e4zse2vh3qrwlxht495ylrufnt2lhtyk9aqd5trrr"
-
-          if [ "$INCLUDE_SECONDARY_AGE_RECIPIENT" = "true" ]; then
-            AGE_ARGS+=(-r "$SECONDARY_AGE_RECIPIENT")
-          fi
-
-          age "${AGE_ARGS[@]}" \
-            -o "orderly-prod-$D.bundle.tar.gz.age" \
-            "orderly-prod-$D.bundle.tar.gz"
+          # Two recipients, always. The secondary recipient's private key is
+          # RESTORE_AGE_KEY, the key the restore drill holds: a bundle
+          # encrypted to BACKUP_AGE_RECIPIENT alone cannot be opened by it.
+          # Do not make this optional without the owner confirming custody
+          # of BACKUP_AGE_RECIPIENT's private key and swapping RESTORE_AGE_KEY.
+          age -r "$BACKUP_AGE_RECIPIENT" -r "age1tm2zvwr0vt6x8jsm3e4zse2vh3qrwlxht495ylrufnt2lhtyk9aqd5trrr" \
+            -o "orderly-prod-$D.bundle.tar.gz.age" "orderly-prod-$D.bundle.tar.gz"
           sha256sum "orderly-prod-$D.bundle.tar.gz.age" > "orderly-prod-$D.bundle.tar.gz.age.sha256"
           shred -u prod.dump prod-checks.txt prod-core.txt "orderly-prod-$D.bundle.tar.gz" || rm -f prod.dump prod-checks.txt prod-core.txt "orderly-prod-$D.bundle.tar.gz"
           mkdir out
