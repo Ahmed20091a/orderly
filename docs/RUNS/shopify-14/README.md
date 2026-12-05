@@ -215,3 +215,17 @@ Raw logs ran 2026-12-05 16:54–16:57 EET on commit afa8c49 (see files
   the round-4 numbers — `git ls-files | wc -l` → 694, the on-disk
   find count → 699, and the set difference → the 5 reports — captured
   on the clean tree at 524f31ce before files 11/12 were created.
+
+## Closure (reviewer: 100/100 APPROVED on commit 4d5adf1a)
+
+- Score progression: 68 → 78 → 93 → 97 → 100. CI on the closing
+  commit is success, all 3 jobs green. Item 14 is closed (status
+  `fixed`) in the Problem Register.
+- Evidence: files 01–12 in this directory, plus `item11/` (01–06 +
+  README). Key commits: afa8c49, 293d56b9, 8e3cc3d, cdbb7f33,
+  d43387a5, 524f31ce, 4d5adf1a.
+- Not runnable, stated explicitly and never claimed as passed: the
+  live admin-denied check (no DB_PASSWORD_FILE), a real admin login /
+  authenticator enrollment (owner-only), and the 8 Shopify admin
+  screenshots (not available anywhere; not part of the acceptance
+  criteria).
