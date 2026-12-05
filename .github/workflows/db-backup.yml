@@ -1,24 +1,84 @@
 name: db-backup
-# Hourly and daily encrypted pg_dump. The free Supabase plan has no PITR and no managed backups,
-# so this workflow is the whole recovery position. The hourly schedule aims for a recovery
-# point under an hour; GitHub delays scheduled runs at the top of the hour by roughly an
-# hour, so the recovery point is in the 1-2 hour range; the drill's 120-minute snapshot-age
-# gate proves the age of the snapshot it actually drills, not the schedule. The daily run
-# keeps a 30-day copy, and restore-drill proves the newest one opens.
+# Frequent and daily encrypted pg_dump. The free Supabase plan has no PITR and no managed backups,
+# so this workflow is the whole recovery position. The schedule is best-effort: GitHub delays
+# or drops scheduled slots, so no recovery-point number is claimed. To make a dropped slot cheap,
+# the job fires every 15 minutes and a small guard job skips the backup when a real backup
+# artifact already exists that is less than 50 minutes old. The guard counts only artifacts, never
+# runs: a guard-skipped run concludes success but uploads nothing, so it can never satisfy the
+# guard. The daily run is not guarded and always keeps a 30-day copy. The drill's 120-minute
+# snapshot-age gate measures the age of the snapshot it drills, not the schedule.
 # BACKUP_DB_URL must use a direct/session-mode PostgreSQL connection on port 5432.
 # The production connection is read-only. No connection string or secret is printed.
 on:
   schedule:
     - cron: "17 2 * * *"
-    - cron: "23 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
+    inputs:
+      guard_test:
+        description: "Apply the 15-minute guard to this manual run (default: always back up)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
   group: db-backup
   cancel-in-progress: false
 jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+    steps:
+      - name: Skip if a recent real backup already exists
+        id: decide
+        # Only the 15-minute schedule is guarded (or a manual run that asks for it).
+        # The daily schedule and ordinary manual runs always do a real backup.
+        if: github.event.schedule == '*/15 * * * *' || (github.event_name == 'workflow_dispatch' && inputs.guard_test)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          MIN_AGE_MINUTES=50
+          # This step never fails the job: if anything cannot be read, the backup runs
+          # (an extra backup is harmless, a missed one is not).
+          ARTIFACTS=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=orderly-prod-backup&per_page=100" 2>/dev/null) || ARTIFACTS=""
+          if [ -z "$ARTIFACTS" ]; then
+            echo "Could not list backup artifacts; running this backup"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          LAST_CREATED=$(printf '%s' "$ARTIFACTS" | jq -r '
+            [.artifacts[] | select(.name == "orderly-prod-backup" and .expired == false)]
+            | sort_by(.created_at) | last | .created_at // empty
+          ' 2>/dev/null) || LAST_CREATED=""
+          if [ -z "$LAST_CREATED" ]; then
+            echo "No unexpired real backup artifact found; running this backup"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          LAST_EPOCH=$(date -u -d "$LAST_CREATED" +%s 2>/dev/null) || LAST_EPOCH=0
+          NOW_EPOCH=$(date -u +%s)
+          if [ "$LAST_EPOCH" -le 0 ]; then
+            echo "Could not read the newest artifact time; running this backup"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          AGE_MINUTES=$(( (NOW_EPOCH - LAST_EPOCH) / 60 ))
+          echo "Newest real backup artifact was created $LAST_CREATED (${AGE_MINUTES} minutes ago). Guard-skipped runs upload nothing, so they are not counted."
+          if [ "$AGE_MINUTES" -ge 0 ] && [ "$AGE_MINUTES" -lt "$MIN_AGE_MINUTES" ]; then
+            echo "GUARD DECISION: skip (a real backup is under ${MIN_AGE_MINUTES} minutes old)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "GUARD DECISION: run the backup (the newest real backup is not under ${MIN_AGE_MINUTES} minutes old)"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
   backup:
+    needs: guard
+    if: ${{ !cancelled() && needs.guard.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -394,14 +454,15 @@ jobs:
           shred -u prod.dump prod-checks.txt prod-core.txt prod-extensions.txt backup-metadata.txt prod-schema.sql "orderly-prod-$D.bundle.tar.gz" || rm -f prod.dump prod-checks.txt prod-core.txt prod-extensions.txt backup-metadata.txt prod-schema.sql "orderly-prod-$D.bundle.tar.gz"
           mkdir out
           mv orderly-prod-*.bundle.tar.gz.age orderly-prod-*.bundle.tar.gz.age.sha256 out/
-      - name: Keep the encrypted copy (hourly 7 days, daily 30 days)
+      - name: Keep the encrypted copy (15-minute schedule 7 days, daily and manual 30 days)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: orderly-prod-backup
           path: out/*
-          # 168 hourly copies at ~0.6 MB is ~100 MB of the 500 MB free artifact storage;
-          # the daily and any manual run keep 30 days.
-          retention-days: ${{ github.event.schedule == '23 * * * *' && 7 || 30 }}
+          # The guard keeps real backups to about one an hour, so about 168 copies a week at
+          # ~0.2 MB is ~35 MB of the 500 MB free artifact storage; the daily and any manual
+          # run keep 30 days. A guard-skipped run never reaches this step.
+          retention-days: ${{ github.event.schedule == '*/15 * * * *' && 7 || 30 }}
           if-no-files-found: error
   alert:
     needs: backup
