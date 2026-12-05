@@ -12,7 +12,7 @@ The db-backup workflow schedules:
 
 The restore-drill workflow runs weekly and can also be started
 manually. It drills the artifact of the latest successful scheduled
-`db-backup` run and requires the snapshot to be under 60 minutes old,
+`db-backup` run and requires the snapshot to be under 120 minutes old,
 measured from `snapshot_epoch` in `backup-metadata.txt`.
 
 These are configured schedules, not proof that jobs are currently

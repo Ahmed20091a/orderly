@@ -13,8 +13,9 @@ As of 2026-12-05 03:27 EET:
   2026-12-05T01:00Z success) was the daily cron firing late, not hourly runs being dropped.
   The hourly cron did fire: run 47469960271 for the 02:00Z slot landed 02:51:24Z, 51 minutes
   late. GitHub delays scheduled runs at the top of the hour; it is not dropping them. The
-  recovery point is in the 1-2 hour range. The 60-minute snapshot-age gate in the drill
-  measures the snapshot it actually drills, not the schedule.
+  recovery point is in the 1-2 hour range. The 120-minute snapshot-age gate in the drill
+  measures the snapshot it actually drills, not the schedule. It matches the 1-2 hour
+  recovery point, because hourly runs land up to about an hour late.
 - Daily backup execution: NOT YET OBSERVED in this cycle. Its cron (`17 2 * * *`) has not come
   round since Actions restarted.
 - Weekly restore drill execution: NOT YET OBSERVED. Its cron (`30 4 * * 0`) next falls on Sunday;
@@ -109,8 +110,8 @@ Still missing for a certified DR position:
    falls back to the newest available successful artifact, which may be the daily artifact
    and may be up to 24 hours old. The actual RPO is measured from `snapshot_epoch`,
    recorded in `backup-metadata.txt` at capture time, not from artifact creation time; the
-   restore drill rejects any snapshot older than 60 minutes, so a green drill proves the selected
-   snapshot was under an hour old when the drill ran. The schedule alone does not prove it.
+   restore drill rejects any snapshot older than 120 minutes, so a green drill proves the selected
+   snapshot was under two hours old when the drill ran. The schedule alone does not prove it.
 2. Auth dashboard settings are hand-rebuilt from a checklist that lives in a doc, not in the
    backup. No export exists.
 3. Vercel and gateway secrets (Brevo SMTP, sealing key, cron secret) are re-entered by hand.
@@ -135,7 +136,7 @@ The updated `restore-drill` compares deterministic per-table SHA-256 checksums a
 rejects an empty or mismatched table set, and prints only the table name with PASS/FAIL — no
 row counts or digests appear in the public workflow logs. It drills the artifact of the latest
 successful scheduled `db-backup` run (not just the newest artifact by name) and requires the
-snapshot to be under 60 minutes old, measured from `snapshot_epoch` in `backup-metadata.txt`.
+snapshot to be under 120 minutes old, measured from `snapshot_epoch` in `backup-metadata.txt`.
 It also compares the production extension inventory (`prod-extensions.txt`) against the restored
 database and diffs a schema-only dump (`prod-schema.sql`) against a fresh schema-only dump of
 the restored database, so a changed policy, function, trigger, or index definition fails the
@@ -187,8 +188,8 @@ redundancy:
   other one-sided extension fails the run.
 - `restore-drill` runs weekly (`cron: "30 4 * * 0"`) and can also be started manually. It drills
   the artifact of the latest successful scheduled `db-backup` run and rejects it if the snapshot
-  recorded in `backup-metadata.txt` is older than 60 minutes. A manual artifact cannot mask a
-  failed or missing scheduled run. The 60-minute gate is measured from `snapshot_epoch` (capture
+  recorded in `backup-metadata.txt` is older than 120 minutes. A manual artifact cannot mask a
+  failed or missing scheduled run. The 120-minute gate is measured from `snapshot_epoch` (capture
   time), not from artifact creation time.
 - Both workflows open an issue when they fail, so a missed backup or a failed drill is visible
   without anyone watching the Actions tab.
@@ -201,8 +202,8 @@ have been far fewer (about one scheduled run a day). Artifact storage at full ca
 about 168 hourly copies at 0.6 MB (~100 MB) plus 30 daily copies (~18 MB) against
 the 500 MB free allowance.
 
-What this buys when the schedule fires: the recovery point drops from up to 24 hours to under an
-hour, and the weekly drill proves the selected snapshot was under an hour old (60-minute
+What this buys when the schedule fires: the recovery point drops from up to 24 hours to the 1-2
+hour range, and the weekly drill proves the selected snapshot was under two hours old (120-minute
 snapshot-age gate measured from `snapshot_epoch`) instead of testing a day-old copy. What it
 does not buy yet: the schedule lands roughly an hour late, so the recovery point is in the
 1-2 hour range rather than under an hour; the off-hour cron (`23 * * * *`) exists because
