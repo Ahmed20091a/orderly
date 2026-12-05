@@ -1,0 +1,66 @@
+# FIX-01 + FIX-02 (before) — production evidence, reported by the reviewers
+#
+# Source: Instinct + ChatGPT, 2026-12-05 20:17 EET. Recorded here LITERALLY as
+# reported. NOT re-run by Muse; Muse has no production DB access and did not
+# perform these steps. Do not present the local results in
+# 02-forgery-before-after.log as production proof; the runs below are the
+# production proof for the phases they cover.
+#
+# Times below are UTC (Z) as reported.
+
+### FIX-01 — real merchant on production (DONE by the reviewers)
+
+# Demo merchant, new email: omarhamdy20473@gmail.com
+# auth uid: 0d3996a5-b2df-427e-b3cc-1ecdcb7f4e52
+# Email confirmed: 18:07Z
+#
+# Created order b8973027-983c-48e6-870e-806fa765e840 from the store panel,
+# then changed payment_status unpaid -> paid from the UI.
+#
+# Raw audit rows:
+#   249 order.edited actor_id=0d3996a5-b2df-427e-b3cc-1ecdcb7f4e52 details={fields:[total], seller:0d3996a5-b2df-427e-b3cc-1ecdcb7f4e52} 18:12:27Z
+#   250 order.payment_transition actor_id=0d3996a5-b2df-427e-b3cc-1ecdcb7f4e52 details={from_payment:unpaid, to_payment:paid} 18:12:56Z
+#
+# Meaning (as reported): a normal merchant write is recorded with the
+# merchant's own id, not null.
+#
+# Cleanup (done by the reviewers): the account, the store and the order were
+# deleted afterwards (0 users, 0 sellers, 0 orders). Rows 249/250 were left
+# in audit_log as evidence.
+#
+# CAVEAT 1 (must be written in the pack): a new seller is created pending,
+# and the database refuses order creation (error seller_pending) until the
+# admin activates the seller with AAL2 (not available to the reviewers). The
+# reviewers activated this demo seller row alone with direct SQL so they
+# could run the real merchant paths; every other step was from the app UI
+# itself.
+
+### FIX-02 BEFORE 0144 — executed on the production database (DONE by the reviewers)
+
+# Direct session: session_user=postgres.
+# After SET request.jwt.claims sub=11111111-1111-4111-8111-111111111111,
+# modified a real order and wrote an order.edited row with actor_id = the
+# same forged id.
+# All inside ONE transaction that was rolled back: the order is still
+# "Clean Buyer", zero rows in audit_log with the forged actor, and the
+# highest id in the log is 251.
+#
+# (No order id was reported for the modified order; the order is identified
+# here only as reported: still "Clean Buyer". The forged-actor row was
+# observed inside the transaction and rolled back with it, so no row with
+# the forged actor persists.)
+
+### FIX-02 AFTER 0144 — NOT EXECUTED
+
+# Waiting for Ahmed's explicit approval to apply 0144 to production. No
+# application and no attempt before that. Muse must not apply it.
+# The production before/after pair stays "not executed" until approval, with
+# re-execution steps in supabase/tests/security-10-forgery-prod.sql (run the
+# 'before' phase first, then apply 0144 on approval, then the 'after' phase).
+
+### CAVEAT 2 (new register row, NOT item-10 work)
+
+# Saving store settings writes ZERO rows in audit_log. Discovered during
+# FIX-01. This is a new row for the problems board (audit-coverage gap for
+# store settings, different from platform settings covered by 0125) — not
+# work inside item 10.

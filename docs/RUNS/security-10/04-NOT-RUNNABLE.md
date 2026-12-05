@@ -18,7 +18,8 @@ GoTrue canonicalises Gmail plus-addresses to the base mailbox, and both base mai
 3. Open the confirmation email in that inbox and click the confirmation link (Confirm email is ON — without this step the account cannot sign in).
 4. Sign in as the new merchant and edit one of the merchant's own orders (for example change `customer_name`).
 5. Read the audit back: as admin (AAL2, TOTP), call `admin_audit_log` and find the new `order.edited` row. Its `actor_id` must equal the demo merchant's id.
-6. Delete the demo merchant afterwards in the Supabase dashboard (Auth → Users → the demo account). Audit rows are append-only and are never deleted; the test's audit rows stay in the log as the record of the test.
+6. Match the result with the admin panel: open the audit view in the admin panel and confirm the same row shows the same `actor_id`; take a screenshot of the panel showing the row.
+7. Delete the demo merchant afterwards in the Supabase dashboard (Auth → Users → the demo account). Audit rows are append-only and are never deleted; the test's audit rows stay in the log as the record of the test.
 
 ## (b) The production before/after — not runnable: it needs a production DB session only Ahmed has
 
@@ -42,8 +43,18 @@ Expected output on current production code: `PASS direct edit: 1 row, limit 75, 
 
 The live admin half (a) is an owner-only run: it needs the admin account with TOTP (`assert_admin_aal2`), then the new `settings.updated` row is read back through `admin_audit_log`. Concretely: as admin (AAL2), call `admin_update_settings` with the current value (a no-op change — do not alter a real setting), then read `admin_audit_log`; the new `settings.updated` row's `actor_id` must be the admin's id. Until that run exists, 0144's admin side is unproven on production.
 
-**The orders before/after on production.** The local forgery probe (`scripts/security-10-forgery-check.mjs`, log `02`) proves the before/after on the embedded test DB only. Running the same forgery against production would write real audit rows (append-only, never deleted) and needs a throwaway order on a test store; it must NOT be run without Ahmed's explicit approval, and the test order and its audit rows must be accounted for afterwards. Expected outputs, if Ahmed runs it: BEFORE (pre-0144 production code) a forged direct session records `actor = <forged id>` on `order.edited` / `order.deleted` / `order.payment_transition`; AFTER (0144 applied) the same attempts record actor null (and `order.edited` is not written at all, per the 0116 guard); the gateway control — a merchant editing their own order through PostgREST — records `actor = <merchant id>` in both halves.
+**The orders before/after on production.** The local forgery probe (`scripts/security-10-forgery-check.mjs`, log `02`) proves the before/after on the embedded test DB only. The production test is ready in `supabase/tests/security-10-forgery-prod.sql` (FIX-02): one transaction, rolled back at the end, touching exactly one throwaway order whose id Ahmed passes on the command line. The ready command, the expected results for the `before` and `after` phases, and who runs it are all in that file's header — Ahmed runs it after reviewing the file. Running the same forgery against production would write real audit rows (append-only, never deleted) and needs a throwaway order on a test store; it must NOT be run without Ahmed's explicit approval, and the test order and its audit rows must be accounted for afterwards. Expected outputs, if Ahmed runs it: BEFORE (pre-0144 production code) a forged direct session records `actor = <forged id>` on `order.edited` / `order.deleted` / `order.payment_transition`; AFTER (0144 applied) the same attempts record actor null (and `order.edited` is not written at all, per the 0116 guard); the gateway control — a merchant editing their own order through PostgREST — records `actor = <merchant id>` in both halves.
 
 ## (c) Applying 0144 to production — needs Ahmed's explicit approval
 
 0144 is a file in this pack only. It has not been applied to production. Any application to production needs Ahmed's explicit approval first, and the migration must be tested on a branch first (the local verification in `03-local-checks.log` is that test). The production before/after in (b) above can only be measured once 0144 is applied, which is itself a decision for Ahmed.
+
+## (d) FIX-03 — settle the actor-less rows (prepared, NOT RUNNABLE until Ahmed runs the queries)
+
+The read-only queries are ready in `supabase/tests/security-10-fix03-prod-queries.sql`. Run by Ahmed only, on the production database, after reviewing the file:
+
+```sh
+psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security-10-fix03-prod-queries.sql
+```
+
+Rows to settle (from the reviewers' read-only production check, 2026-12-05): `order.deleted` order id 241 (2026-12-05 12:15 UTC, merchant 664a1137's own store, total 0, status new) and 162/163/164 (2026-12-02) — expected one audit row each, `actor_id` NULL; `auth.signin` 2026-12-03 17:38 — expected the sign-in audit row at that time, `actor_id` NULL (failed sign-in, null by design — to be confirmed by the row itself). Record the result for EACH row (id, time, `actor_id`) in the pack; if any row differs (actor non-null, or missing), record that literally instead of forcing a match. Until Ahmed runs these queries, FIX-03 is NOT RUNNABLE for exactly that reason: it needs a direct production session, which only Ahmed holds.

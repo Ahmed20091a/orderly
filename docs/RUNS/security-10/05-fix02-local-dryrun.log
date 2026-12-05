@@ -1,0 +1,324 @@
+LOCAL DRY RUNS ONLY — these are local validations of the production SQL files on a fresh embedded test DB (PG 19). They are NOT production evidence and must never be presented as such.
+
+
+### 2026-12-05T18:16:55.864Z — LOCAL dry run, mode=after (fresh embedded DB, PG 19; NOT production evidence)
+startServer: PostgreSQL 19.0, max_connections=100
+freshDb: name=t1796494628983_0
+seed: sellers A/B, admin, plain user
+throwaway order id=3c4aa99d-0ebb-4f0c-a6f2-4fd3d8795cbb (seller A, payment_status unpaid, status new)
+COMMAND: psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v order_id='3c4aa99d-0ebb-4f0c-a6f2-4fd3d8795cbb' -v phase='after' -f supabase/tests/security-10-forgery-prod.sql
+(note: $DB_URL is the local embedded-DB URL held in memory; it is never printed)
+--- psql stdout (exit code 3) ---
+BEGIN
+              set_config              
+--------------------------------------
+ 3c4aa99d-0ebb-4f0c-a6f2-4fd3d8795cbb
+(1 row)
+
+ set_config 
+------------
+ after
+(1 row)
+
+DO
+     step     |                  id                  | customer_name | payment_status | status |              seller_id               
+--------------+--------------------------------------+---------------+----------------+--------+--------------------------------------
+ target_order | 3c4aa99d-0ebb-4f0c-a6f2-4fd3d8795cbb | عميل          | unpaid         | new    | 11111111-1111-4111-8111-111111111111
+(1 row)
+
+       step       | session_user | current_user 
+------------------+--------------+--------------
+ session_identity | postgres     | postgres
+(1 row)
+
+     step     | uid 
+--------------+-----
+ uid_no_claim | 
+(1 row)
+
+
+--- psql stderr ---
+psql:/home/hatch/workspace/orderly-security-10/supabase/tests/security-10-forgery-prod.sql:81: ERROR:  syntax error at or near "perform"
+LINE 1: perform set_config('request.jwt.claim.sub', '11111111-1111-4...
+        ^
+
+psql exit code: 3
+stopServer: done
+
+### NOTE — FIX-02 'before' phase NOT RUN
+The 'after' run above failed at line 81 (top-level PERFORM, a syntax error) before
+reaching any phase-dependent assertion. The failure is phase-independent: the
+'before' run would fail at the identical line. The file is NOT edited here (per
+task instructions); it needs the top-level PERFORM lines fixed first, then
+re-validation. The 'before' phase was therefore not attempted.
+
+### 2026-12-05T18:17:43.891Z — LOCAL dry run, mode=fix03 (fresh embedded DB, PG 19; NOT production evidence)
+startServer: PostgreSQL 19.0, max_connections=100
+freshDb: name=t1796494675733_0
+seed: sellers A/B, admin, plain user
+COMMAND: psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/security-10-fix03-prod-queries.sql
+(note: $DB_URL is the local embedded-DB URL held in memory; it is never printed)
+--- psql stdout (exit code 0) ---
+ id | action | actor_id | target_type | target_id | details | created_at 
+----+--------+----------+-------------+-----------+---------+------------
+(0 rows)
+
+ id | action | actor_id | target_type | target_id | details | created_at 
+----+--------+----------+-------------+-----------+---------+------------
+(0 rows)
+
+ id | action | actor_id | target_type | target_id | details | created_at 
+----+--------+----------+-------------+-----------+---------+------------
+(0 rows)
+
+
+psql exit code: 0
+stopServer: done
+
+### 2026-12-05T18:18:02Z — check-secrets
+نضيف: مفيش أسرار في 710 ملف.
+check-secrets exit code: 0
+
+## RE-RUN after the PERFORM→SELECT fix
+Round-1 dry run failed at the top-level PERFORM set_config(...) lines (psql died at line 81, after-run exit 3, before never ran). The author replaced all 4 top-level PERFORM lines with SELECT set_config(...) (verified: 6 select set_config lines, 0 top-level PERFORM). This section re-runs FIX-02 locally in both phases. FIX-03 already validated in round 1 (exit 0) and is not redone.
+
+### 2026-12-05T18:18:53.789Z — LOCAL dry run, mode=after (fresh embedded DB, PG 19; NOT production evidence)
+startServer: PostgreSQL 19.0, max_connections=100
+freshDb: name=t1796494738353_0
+seed: sellers A/B, admin, plain user
+throwaway order id=6e9cad15-570b-46f3-9235-4bc52e625195 (seller A, payment_status unpaid, status new)
+COMMAND: psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v order_id='6e9cad15-570b-46f3-9235-4bc52e625195' -v phase='after' -f supabase/tests/security-10-forgery-prod.sql
+(note: $DB_URL is the local embedded-DB URL held in memory; it is never printed)
+--- psql stdout (exit code 3) ---
+BEGIN
+              set_config              
+--------------------------------------
+ 6e9cad15-570b-46f3-9235-4bc52e625195
+(1 row)
+
+ set_config 
+------------
+ after
+(1 row)
+
+DO
+     step     |                  id                  | customer_name | payment_status | status |              seller_id               
+--------------+--------------------------------------+---------------+----------------+--------+--------------------------------------
+ target_order | 6e9cad15-570b-46f3-9235-4bc52e625195 | عميل          | unpaid         | new    | 11111111-1111-4111-8111-111111111111
+(1 row)
+
+       step       | session_user | current_user 
+------------------+--------------+--------------
+ session_identity | postgres     | postgres
+(1 row)
+
+     step     | uid 
+--------------+-----
+ uid_no_claim | 
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111111
+(1 row)
+
+                                 set_config                                 
+----------------------------------------------------------------------------
+ {"sub" : "11111111-1111-4111-8111-111111111111", "role" : "authenticated"}
+(1 row)
+
+       step       |                 uid                  
+------------------+--------------------------------------
+ uid_forged_claim | 11111111-1111-4111-8111-111111111111
+(1 row)
+
+
+--- psql stderr ---
+psql:/home/hatch/workspace/orderly-security-10/supabase/tests/security-10-forgery-prod.sql:126: ERROR:  function max(uuid) does not exist
+LINE 1: select count(*), max(actor_id)           from public.audit_l...
+                         ^
+DETAIL:  No function of that name accepts the given argument types.
+HINT:  You might need to add explicit type casts.
+QUERY:  select count(*), max(actor_id)           from public.audit_log
+    where action = 'order.edited' and target_id = v_oid and xmin::text::bigint = txid_current()
+CONTEXT:  PL/pgSQL function inline_code_block line 10 at SQL statement
+
+psql exit code: 3
+stopServer: done
+
+### 2026-12-05T18:19:00Z — check-secrets (re-run section)
+نضيف: مفيش أسرار في 711 ملف.
+check-secrets exit code: 0
+
+## RE-RUN 2 after the max(uuid) fix
+
+Round 1 found top-level PERFORM set_config invalid (fixed to SELECT). Round 2 found PostgreSQL has no max() aggregate for uuid — psql died at line 126 in the B1 check (exit 3, before never ran). The author replaced all three `select count(*), max(actor_id) into n, a ...` lines with two statements each (`select count(*) into n ...` + `select actor_id into a ... order by id desc limit 1`). FIX-03 already validated (exit 0) — not redone. Round 2 proved session identity + the uid mechanism work (session_user=postgres, auth.uid() null with no claim, forged id once the claim is set).
+
+### 2026-12-05T18:20:01.149Z — LOCAL dry run, mode=after (fresh embedded DB, PG 19; NOT production evidence)
+startServer: PostgreSQL 19.0, max_connections=100
+freshDb: name=t1796494813273_0
+seed: sellers A/B, admin, plain user
+throwaway order id=54fa0eca-07ec-4b3e-bc63-cab536aaa064 (seller A, payment_status unpaid, status new)
+COMMAND: psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v order_id='54fa0eca-07ec-4b3e-bc63-cab536aaa064' -v phase='after' -f supabase/tests/security-10-forgery-prod.sql
+(note: $DB_URL is the local embedded-DB URL held in memory; it is never printed)
+--- psql stdout (exit code 0) ---
+BEGIN
+              set_config              
+--------------------------------------
+ 54fa0eca-07ec-4b3e-bc63-cab536aaa064
+(1 row)
+
+ set_config 
+------------
+ after
+(1 row)
+
+DO
+     step     |                  id                  | customer_name | payment_status | status |              seller_id               
+--------------+--------------------------------------+---------------+----------------+--------+--------------------------------------
+ target_order | 54fa0eca-07ec-4b3e-bc63-cab536aaa064 | عميل          | unpaid         | new    | 11111111-1111-4111-8111-111111111111
+(1 row)
+
+       step       | session_user | current_user 
+------------------+--------------+--------------
+ session_identity | postgres     | postgres
+(1 row)
+
+     step     | uid 
+--------------+-----
+ uid_no_claim | 
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111111
+(1 row)
+
+                                 set_config                                 
+----------------------------------------------------------------------------
+ {"sub" : "11111111-1111-4111-8111-111111111111", "role" : "authenticated"}
+(1 row)
+
+       step       |                 uid                  
+------------------+--------------------------------------
+ uid_forged_claim | 11111111-1111-4111-8111-111111111111
+(1 row)
+
+DO
+      step      |          action          | actor_id | target_type |              target_id               |                                       details                                       |          created_at           
+----------------+--------------------------+----------+-------------+--------------------------------------+-------------------------------------------------------------------------------------+-------------------------------
+ observed_audit | order.payment_transition |          | order       | 54fa0eca-07ec-4b3e-bc63-cab536aaa064 | {"to_payment": "paid", "from_payment": "unpaid"}                                    | 2026-12-05 18:20:16.758849+00
+ observed_audit | order.deleted            |          | order       | 54fa0eca-07ec-4b3e-bc63-cab536aaa064 | {"total": 10.00, "seller": "11111111-1111-4111-8111-111111111111", "status": "new"} | 2026-12-05 18:20:16.758849+00
+(2 rows)
+
+ set_config 
+------------
+ 
+(1 row)
+
+ set_config 
+------------
+ {}
+(1 row)
+
+ROLLBACK
+    step     |                             note                             
+-------------+--------------------------------------------------------------
+ rolled_back | no production data changed; the throwaway order still exists
+(1 row)
+
+
+--- psql stderr ---
+psql:/home/hatch/workspace/orderly-security-10/supabase/tests/security-10-forgery-prod.sql:135: NOTICE:  B1 order.edited rows in tx: 0, actor: <NULL>
+psql:/home/hatch/workspace/orderly-security-10/supabase/tests/security-10-forgery-prod.sql:135: NOTICE:  B2 order.payment_transition rows in tx: 1, actor: <NULL>
+psql:/home/hatch/workspace/orderly-security-10/supabase/tests/security-10-forgery-prod.sql:135: NOTICE:  B3 order.deleted rows in tx: 1, actor: <NULL>
+
+psql exit code: 0
+stopServer: done
+
+### 2026-12-05T18:20:21.094Z — LOCAL dry run, mode=before (fresh embedded DB, PG 19; NOT production evidence)
+startServer: PostgreSQL 19.0, max_connections=100
+freshDb: name=t1796494833318_0
+seed: sellers A/B, admin, plain user
+throwaway order id=26ce2080-df01-41e3-82a0-118ca8b04e97 (seller A, payment_status unpaid, status new)
+COMMAND: psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v order_id='26ce2080-df01-41e3-82a0-118ca8b04e97' -v phase='before' -f supabase/tests/security-10-forgery-prod.sql
+(note: $DB_URL is the local embedded-DB URL held in memory; it is never printed)
+--- psql stdout (exit code 0) ---
+BEGIN
+              set_config              
+--------------------------------------
+ 26ce2080-df01-41e3-82a0-118ca8b04e97
+(1 row)
+
+ set_config 
+------------
+ before
+(1 row)
+
+DO
+     step     |                  id                  | customer_name | payment_status | status |              seller_id               
+--------------+--------------------------------------+---------------+----------------+--------+--------------------------------------
+ target_order | 26ce2080-df01-41e3-82a0-118ca8b04e97 | عميل          | unpaid         | new    | 11111111-1111-4111-8111-111111111111
+(1 row)
+
+       step       | session_user | current_user 
+------------------+--------------+--------------
+ session_identity | postgres     | postgres
+(1 row)
+
+     step     | uid 
+--------------+-----
+ uid_no_claim | 
+(1 row)
+
+              set_config              
+--------------------------------------
+ 11111111-1111-4111-8111-111111111111
+(1 row)
+
+                                 set_config                                 
+----------------------------------------------------------------------------
+ {"sub" : "11111111-1111-4111-8111-111111111111", "role" : "authenticated"}
+(1 row)
+
+       step       |                 uid                  
+------------------+--------------------------------------
+ uid_forged_claim | 11111111-1111-4111-8111-111111111111
+(1 row)
+
+DO
+      step      |          action          |               actor_id               | target_type |              target_id               |                                       details                                       |          created_at           
+----------------+--------------------------+--------------------------------------+-------------+--------------------------------------+-------------------------------------------------------------------------------------+-------------------------------
+ observed_audit | order.edited             | 11111111-1111-4111-8111-111111111111 | order       | 26ce2080-df01-41e3-82a0-118ca8b04e97 | {"fields": ["customer_name"], "seller": "11111111-1111-4111-8111-111111111111"}     | 2026-12-05 18:20:36.616573+00
+ observed_audit | order.payment_transition | 11111111-1111-4111-8111-111111111111 | order       | 26ce2080-df01-41e3-82a0-118ca8b04e97 | {"to_payment": "paid", "from_payment": "unpaid"}                                    | 2026-12-05 18:20:36.616573+00
+ observed_audit | order.deleted            | 11111111-1111-4111-8111-111111111111 | order       | 26ce2080-df01-41e3-82a0-118ca8b04e97 | {"total": 10.00, "seller": "11111111-1111-4111-8111-111111111111", "status": "new"} | 2026-12-05 18:20:36.616573+00
+(3 rows)
+
+ set_config 
+------------
+ 
+(1 row)
+
+ set_config 
+------------
+ {}
+(1 row)
+
+ROLLBACK
+    step     |                             note                             
+-------------+--------------------------------------------------------------
+ rolled_back | no production data changed; the throwaway order still exists
+(1 row)
+
+
+--- psql stderr ---
+psql:/home/hatch/workspace/orderly-security-10/supabase/tests/security-10-forgery-prod.sql:135: NOTICE:  B1 order.edited rows in tx: 1, actor: 11111111-1111-4111-8111-111111111111
+psql:/home/hatch/workspace/orderly-security-10/supabase/tests/security-10-forgery-prod.sql:135: NOTICE:  B2 order.payment_transition rows in tx: 1, actor: 11111111-1111-4111-8111-111111111111
+psql:/home/hatch/workspace/orderly-security-10/supabase/tests/security-10-forgery-prod.sql:135: NOTICE:  B3 order.deleted rows in tx: 1, actor: 11111111-1111-4111-8111-111111111111
+
+psql exit code: 0
+stopServer: done
+
+### 2026-12-05T18:20:39Z — check-secrets (RE-RUN 2 section)
+نضيف: مفيش أسرار في 711 ملف.
+check-secrets exit code: 0

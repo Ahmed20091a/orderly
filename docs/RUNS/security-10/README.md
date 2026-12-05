@@ -2,9 +2,32 @@
 
 **Item:** Security 10, «اختبار هوية الفاعل الحي على البروكشن (ChatGPT شرط 1)»
 **Status:** OPEN.
-**Score recorded here:** 45/100, agreed by Instinct + ChatGPT (2026-12-05). Breakdown: 20 — no raw DB evidence on actor identity in real operations; 20 — forgery-resistance test not executed on production; 10 — the two actor-less rows unresolved; 5 — no complete published test pack. No score is given in this pack: the next score comes from Instinct + ChatGPT after this pack publishes. Nothing in this pack claims the item is closed.
+**Score recorded here:** 57/100, agreed by Instinct + ChatGPT (2026-12-05 19:59 EET). Up from 45/100: the pack moved the item from theory to a successful local test, and the "no published test pack" deduction was removed. Still missing: proof on the production DB. CI on commit `c605afb1` was verified by the reviewers directly from GitHub: all three success (secrets, tests, PostgreSQL security and regression). No score is given in this pack by Muse: the 57/100 is the reviewers' agreed score, and the next score comes from Instinct + ChatGPT. Nothing in this pack claims the item is closed.
 **Work clone:** `~/workspace/orderly-security-10`, from origin/main at HEAD `37356ae`. Main has since moved on (latest seen: `57e5a3bb`); the publish re-fetches the register fresh.
 **Production build at probe time:** commit `7917cf4` (deployment `orderly-b8t6ngd8j-ahmed-eid4.vercel.app`, checked 2026-12-05 18:34–18:36 EET).
+
+## Required corrections before 100 (FIX-01 – FIX-04)
+
+Agreed by Instinct + ChatGPT (2026-12-05 19:59 EET). These four, and nothing else — no side additions.
+
+| Fix | What | Status now |
+|---|---|---|
+| FIX-01 | Prove actor identity on production: full demo-merchant path (account, email confirmation, sign-in, normal app write, extract audit row, match actor_id with the real user, match with the admin panel) + raw evidence + panel screenshot. | DONE — by the reviewers on production (see `06-fix01-fix02-prod-evidence.log` for the literal numbers). Demo merchant `omarhamdy20473@gmail.com`, uid `0d3996a5-b2df-427e-b3cc-1ecdcb7f4e52`, email confirmed 18:07Z; order `b8973027-983c-48e6-870e-806fa765e840`; audit rows 249 (`order.edited`, actor = merchant, 18:12:27Z) and 250 (`order.payment_transition` unpaid→paid, actor = merchant, 18:12:56Z). Account/store/order deleted afterwards (0/0/0); rows 249/250 left as evidence. Caveat: the demo seller row was activated with direct SQL (new sellers are created pending and the DB refuses order creation with `seller_pending` until admin AAL2 activation, not available to the reviewers); every other step was from the app UI. Panel screenshot: not yet in the pack (see FIX-04). |
+| FIX-02 | Forgery-prevention test on the production DB: prove real session_user, real current_user, auth.uid() result, and that a forged claim from a non-authenticator session is not trusted as identity. | BEFORE — DONE by the reviewers on production (see `06`): direct session `session_user=postgres`, forged claim `11111111-1111-4111-8111-111111111111`, modified a real order, wrote `order.edited` with actor = forged id, all in one rolled-back transaction (order still "Clean Buyer", zero audit rows with the forged actor, highest log id 251). AFTER — NOT EXECUTED: waiting for Ahmed's explicit approval to apply 0144 to production; no application, no attempt; Muse must not apply it. Ready command in `supabase/tests/security-10-forgery-prod.sql`, validated locally in both phases (see `05-fix02-local-dryrun.log`: the dry run caught two bugs in the file as first written — top-level `PERFORM` invalid outside PL/pgSQL, and no `max()` aggregate for uuid — both fixed locally before publishing; 'after' exit 0 with B1 no row, B2/B3 actor null; 'before' exit 0 with B1/B2/B3 actor = forged id). The local result (`02`) is NOT production proof and is never presented as such. |
+| FIX-03 | Settle the rows: order.deleted ids 241 (2026-12-05 12:15 UTC) + 162/163/164 (Dec 2), and auth.signin Dec 3 17:38 — extract from the DB matching id, time, actor_id; document each. | PREPARED, NOT RUN — read-only queries ready in `supabase/tests/security-10-fix03-prod-queries.sql`. NOT RUNNABLE until Ahmed runs them (needs a direct production session). |
+| FIX-04 | Document the final result: published pack with commit SHA, raw evidence, test results, status of each test, CI links, live screenshots. | IN PROGRESS — this pack documents the state as of the c605afb1 publish plus this update (FIX-01/02-before production evidence, prepared + locally validated FIX-02/03 commands, CI links for c605afb1 below). The panel screenshot waits on FIX-01; the production test results wait on FIX-02-after/FIX-03. |
+
+### CI links (commit `c605afb1`)
+
+Overall: 4/4 checks passed, success (read from the commit page + checks tab, 2026-12-05 20:01 EET, no sign-in). The reviewers verified the three exchange-checks jobs directly from GitHub.
+
+- Workflow run (exchange-checks on push): https://github.com/Ahmed20091a/orderly/actions/runs/47549987675
+- exchange-checks / secrets (push) — Successful, 7s: https://github.com/Ahmed20091a/orderly/actions/runs/47549987675/job/145767228172
+- exchange-checks / tests (push) — Successful, 30s: https://github.com/Ahmed20091a/orderly/actions/runs/47549987675/job/145767228134
+- exchange-checks / PostgreSQL security and regression tests (push) — Successful, 1m 53s (1 warning shown under Annotations; content not read): https://github.com/Ahmed20091a/orderly/actions/runs/47549987675/job/145767227928
+- Vercel Deployment — Successful ("Deployment has completed"): https://vercel.com/ahmed-eid4/orderly-eg/6Wj2WoY3zxuHYkRFkjHRppDZtxNg
+- Commit page: https://github.com/Ahmed20091a/orderly/commit/c605afb10c9d4b3096771cf2bf7bd193fe02611e
+- Checks tab: https://github.com/Ahmed20091a/orderly/commit/c605afb10c9d4b3096771cf2bf7bd193fe02611e/checks
 
 ## Files in this folder
 
@@ -14,6 +37,8 @@
 | `02-forgery-before-after.log` | Before/after forgery probe on the local embedded DB: forged direct session vs gateway control, literal outputs. Includes the AFTER re-run against the final 0144 (actor-only sign-in fix). |
 | `03-local-checks.log` | Local verification: `npm ci`, typecheck, targeted + full vitest, affected DB checks, full `test:db` (round 1 and round 2), `check-secrets --all`. |
 | `04-NOT-RUNNABLE.md` | What is not runnable on production, why, and the exact steps for Ahmed. |
+| `05-fix02-local-dryrun.log` | Local dry runs of the FIX-02/FIX-03 production files (NOT production evidence): FIX-03 works (exit 0); FIX-02 as first written failed twice locally (top-level `PERFORM` invalid, then no `max()` for uuid) — both fixed, final re-run exit 0 in both phases (after: B1 no row, B2/B3 actor null; before: B1/B2/B3 actor = forged id). |
+| `06-fix01-fix02-prod-evidence.log` | FIX-01 + FIX-02 (before) production evidence, reported by the reviewers, recorded literally. NOT re-run by Muse. |
 | `README.md` | This file. |
 
 ## The fix: migration 0144 (file only, NOT applied to production)
@@ -73,7 +98,19 @@ Ahmed's addition (2026-12-05): apply the strongest known practices for actor ide
 
 ### 01 — merchant live probe (production, read-only except two failed signups)
 
-`01-merchant-live-probe.log`. Live build `7917cf4`. Two GoTrue signup attempts, both `500 email_taken` (code 23505): `memesnew286+sec10-20261205@gmail.com` (18:36:56 EET) and `aassddffgghhjjkkll004096+sec10-20261205@gmail.com` (18:37:24 EET). GoTrue canonicalises Gmail plus-addresses to the base mailbox and both bases are already registered (reviewers resolved: a signup on Dec 5 11:53 UTC, unconfirmed, never signed in; and `aassddffgghhjjkkll004096@gmail.com`, confirmed Dec 4). **No user was created by either call.** The demo-merchant part of the item is therefore NOT RUNNABLE (see `04-NOT-RUNNABLE.md`).
+`01-merchant-live-probe.log`. Live build `7917cf4`. Two GoTrue signup attempts, both `500 email_taken` (code 23505): `memesnew286+sec10-20261205@gmail.com` (18:36:56 EET) and `aassddffgghhjjkkll004096+sec10-20261205@gmail.com` (18:37:24 EET). GoTrue canonicalises Gmail plus-addresses to the base mailbox and both bases are already registered (reviewers resolved: a signup on Dec 5 11:53 UTC, unconfirmed, never signed in; and `aassddffgghhjjkkll004096@gmail.com`, confirmed Dec 4). **No user was created by either call.** The demo-merchant part of the item is therefore NOT RUNNABLE (see `04-NOT-RUNNABLE.md`). — Superseded by FIX-01 below: the reviewers ran the demo-merchant path themselves with a new email.
+
+### 06 — FIX-01 + FIX-02 (before) on production (reviewers, literal)
+
+`06-fix01-fix02-prod-evidence.log`. Reported by Instinct + ChatGPT (2026-12-05 20:17 EET), recorded literally, NOT re-run by Muse.
+
+FIX-01 (done): demo merchant `omarhamdy20473@gmail.com`, auth uid `0d3996a5-b2df-427e-b3cc-1ecdcb7f4e52`, email confirmed 18:07Z. Created order `b8973027-983c-48e6-870e-806fa765e840` from the store panel, then changed payment_status unpaid → paid from the UI. Raw audit rows: 249 `order.edited` actor_id=`0d3996a5-b2df-427e-b3cc-1ecdcb7f4e52` details={fields:[total], seller:`0d3996a5-…`} 18:12:27Z; 250 `order.payment_transition` actor_id=`0d3996a5-b2df-427e-b3cc-1ecdcb7f4e52` details={from_payment:unpaid, to_payment:paid} 18:12:56Z. A normal merchant write is recorded with the merchant's own id, not null. Cleanup done by the reviewers: account, store and order deleted afterwards (0 users, 0 sellers, 0 orders); rows 249/250 left in `audit_log` as evidence. Caveat: the demo seller row was activated with direct SQL (new sellers are created pending; the DB refuses order creation with error `seller_pending` until admin AAL2 activation, not available to the reviewers); every other step was from the app UI itself.
+
+FIX-02 before (done): direct session `session_user=postgres`; after `SET request.jwt.claims sub=11111111-1111-4111-8111-111111111111`, modified a real order and wrote an `order.edited` row with actor_id = the same forged id; all inside one rolled-back transaction: the order is still "Clean Buyer", zero rows in `audit_log` with the forged actor, highest id in the log is 251. (No order id was reported for the modified order. The forged-actor row was observed inside the transaction and rolled back with it, so no row with the forged actor persists.)
+
+FIX-02 after: NOT EXECUTED — waiting for Ahmed's explicit approval to apply 0144 to production. The production before/after pair stays "not executed" until approval, with re-execution steps in `supabase/tests/security-10-forgery-prod.sql`.
+
+Caveat 2 (new register row, not item-10 work): saving store settings writes ZERO rows in `audit_log` — discovered during FIX-01. Audit-coverage gap for store settings (different from platform settings covered by 0125); added to the problems board as security row 29.
 
 ### 02 — before/after forgery probe (local embedded DB, PG 19)
 
