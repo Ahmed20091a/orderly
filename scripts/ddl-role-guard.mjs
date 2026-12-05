@@ -11,20 +11,48 @@
 // postgres:16 service in CI). It never touches production and never writes
 // to the database it inspects: every query below is a SELECT.
 //
-// Pass condition (either branch is enough):
-//   1. the DDL role really is postgres (current_user, read from the live
-//      session, plus the ownership map below), and postgres itself holds no
-//      wide default privileges in public; OR
-//   2. if the DDL role is not postgres, no other role is actually exposed:
-//      a role is exposed only when it BOTH owns objects in public AND holds
-//      wide default privileges there. Either half on its own is not a
-//      violation: a dormant wide default (no objects) and a tight owner (no
-//      wide defaults) are reported as notes, never as failures.
+// What the guard proves, and what it does not:
+//   - It runs on the SAME connection that applied the migrations in the test
+//     path (scripts/lib/pg-harness.mjs freshDb(): the owner connection
+//     applies every migration file, then this guard reads current_user /
+//     session_user from that connection). So the DDL-role identity it checks
+//     is the test migration executor's identity, not an env-var name or a
+//     comment. In CI the same path runs against the postgres:16 service as
+//     user postgres (DATABASE_URL in .github/workflows/exchange-checks.yml).
+//   - It does NOT prove the production DDL role: the guard never connects to
+//     production. Production identity is UNVERIFIED here; the only live
+//     evidence is the earlier production check (postgres is the only object
+//     owner in public, 0138 applied -- docs/RUNNING-RECORD.md). A production
+//     role change still needs its own review (docs/DEFAULT-PRIVILEGES.md).
+//
+// Pass condition -- BOTH must hold:
+//   1. Identity: the DDL role really is postgres (current_user AND
+//      session_user, read from the live session). A change of the DDL role
+//      is a security change: the guard FAILS until the expected role, the
+//      migration for the new role, the guard and the docs are all updated
+//      together (docs/DEFAULT-PRIVILEGES.md, role-change procedure).
+//   2. No exposed role: no non-postgres role holds wide default privileges
+//      in public while it can leak them -- i.e. while it OWNS objects in
+//      public OR it CAN CREATE objects there (CREATE on schema public, by
+//      direct grant, via PUBLIC, or via role membership -- checked with
+//      has_schema_privilege, which resolves all three). A wide default with
+//      no objects AND no way to create any is dormant: a note, not a
+//      failure. A role that can create or owns objects but holds no wide
+//      defaults is a tight creator/owner: a note, not a failure.
 //
 // A violation is any of:
+//   - the DDL role is not postgres (identity);
 //   - postgres holds a wide default privilege in public (a 0138 regression);
-//   - a non-postgres role owns >= 1 object in public and holds wide default
-//     privileges in public (its next object would leak access).
+//   - a non-postgres role holds wide default privileges in public and owns
+//     objects there or can create objects there.
+//
+// Ownership covers pg_class relkinds r (ordinary), p (partitioned),
+// f (foreign), v (view), m (materialized view), S (sequence); pg_proc
+// functions; and pg_type types b (custom base), c (composite), d (domain),
+// e (enum), r (range), m (multirange) -- excluding dependent types that
+// would double-count: a table's row type (typrelid <> 0), array types
+// (typelem <> 0) and shell types (not typisdefined) are not independent
+// objects. Indexes are skipped: they share their table's owner.
 //
 // "Wide" means any default grant to anon, authenticated or PUBLIC, on any
 // object type the guard reviews:
@@ -33,6 +61,11 @@
 //   sequences:     USAGE, SELECT, UPDATE
 //   functions:     EXECUTE
 //   types:         USAGE
+// Schema defaults (defaclobjtype 'n', i.e. defaults for future SCHEMAS)
+// are NOT public-object exposure and are excluded from the evaluation:
+// a wide schema default alone never fails the guard. Global defaults
+// (defaclnamespace = 0, no IN SCHEMA) for object types that apply to
+// public objects -- functions above all -- are still evaluated.
 // PUBLIC is the PostgreSQL pseudo-role: in an ACL it appears as an empty
 // grantee ("=r/postgres"), never as a literal role name. Default privileges
 // are pg_default_acl only; current grants on existing objects (relacl) and
@@ -110,29 +143,50 @@ export function wideDefaultGrants(row) {
 export async function checkDdlRoleGuard(client) {
   const who = (await client.query("select current_user as current_user, session_user as session_user")).rows[0];
 
-  // 1. Who owns the objects in public? Tables, views, materialized views and
-  //    sequences come from pg_class; functions from pg_proc; composite/enum
-  //    types from pg_type. Indexes are skipped: they share their table's owner.
+  // 1. Who owns the objects in public? pg_class relkinds r/p/f/v/m/S;
+  //    functions from pg_proc; standalone types from pg_type (typrelid = 0
+  //    and typelem = 0 exclude a table's row type and array types, which
+  //    are dependent elements, not independent objects; typisdefined
+  //    excludes shell types). Indexes are skipped: they share their
+  //    table's owner.
   const owners = (
     await client.query(`
       select owner, kind, count(*)::int as n from (
         select pg_get_userbyid(c.relowner) as owner,
-               case c.relkind when 'r' then 'table' when 'v' then 'view'
+               case c.relkind when 'r' then 'table' when 'p' then 'partitioned table'
+                    when 'f' then 'foreign table' when 'v' then 'view'
                     when 'm' then 'materialized view' when 'S' then 'sequence' end as kind
         from pg_class c
-        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'S')
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'f', 'v', 'm', 'S')
         union all
         select pg_get_userbyid(p.proowner), 'function'
         from pg_proc p where p.pronamespace = 'public'::regnamespace
         union all
-        select pg_get_userbyid(t.typowner), 'type'
-        from pg_type t where t.typnamespace = 'public'::regnamespace and t.typtype in ('c', 'e')
+        select pg_get_userbyid(t.typowner),
+               case t.typtype when 'b' then 'base type' when 'c' then 'composite type'
+                    when 'd' then 'domain' when 'e' then 'enum type'
+                    when 'r' then 'range type' when 'm' then 'multirange type' end
+        from pg_type t
+        where t.typnamespace = 'public'::regnamespace and t.typtype in ('b', 'c', 'd', 'e', 'r', 'm')
+          and t.typrelid = 0 and t.typelem = 0 and t.typisdefined
       ) x group by 1, 2 order by 1, 2`)
   ).rows;
   const ownedBy = new Map();
   for (const row of owners) ownedBy.set(row.owner, (ownedBy.get(row.owner) ?? 0) + row.n);
 
-  // 2. Default privileges that apply to public. A row with defaclnamespace 0
+  // 2. Who CAN create objects in public? has_schema_privilege resolves a
+  //    direct grant, a grant to PUBLIC, and grants inherited through role
+  //    membership, so one query covers all three paths.
+  const creators = (
+    await client.query(`
+      select r.rolname as role,
+             has_schema_privilege(r.oid, 'public'::regnamespace, 'CREATE') as can_create
+      from pg_roles r
+      where r.rolname <> 'pg_database_owner' -- pseudo-role standing in for the database owner (postgres here, already evaluated directly); its CREATE capability is the owner's capability, so counting it separately would double-count the same capability under another name`)
+  ).rows;
+  const canCreateByRole = new Map(creators.map((row) => [row.role, row.can_create === true]));
+
+  // 3. Default privileges that apply to public. A row with defaclnamespace 0
   //    is global (no IN SCHEMA): it covers functions in every schema,
   //    including public -- 0138's PUBLIC function revoke lives there.
   const defaults = (
@@ -147,8 +201,12 @@ export async function checkDdlRoleGuard(client) {
       order by 1, 2, 4`)
   ).rows;
 
+  // Schema defaults (objtype 'n') are defaults for future SCHEMAS, not
+  // exposure of objects in public: they are listed (see the CLI printout)
+  // but excluded from the wide evaluation below.
   const wideByRole = new Map();
   for (const row of defaults) {
+    if (row.objtype === "n") continue;
     const wide = wideDefaultGrants(row);
     if (wide.length === 0) continue;
     const list = wideByRole.get(row.creator) ?? [];
@@ -158,6 +216,20 @@ export async function checkDdlRoleGuard(client) {
 
   const violations = [];
   const warnings = [];
+  const exposedRoles = [];
+
+  // Identity (HIGH-02): the DDL role must be postgres -- both the effective
+  // role (current_user, which SET ROLE can change) and the login role
+  // (session_user). A change fails loudly until the role change is reviewed
+  // and the expected role, its migration, this guard and the docs are
+  // updated together.
+  const ddlRoleIsPostgres = who.current_user === DDL_ROLE && who.session_user === DDL_ROLE;
+  if (!ddlRoleIsPostgres) {
+    violations.push(
+      `DDL role is ${who.current_user} (session_user ${who.session_user}), not ${DDL_ROLE} -- ` +
+        `a DDL-role change is a security change and needs review before it is accepted: see docs/DEFAULT-PRIVILEGES.md`,
+    );
+  }
 
   // postgres itself must hold no wide defaults: that is what 0138 guarantees.
   const postgresWide = wideByRole.get(DDL_ROLE) ?? [];
@@ -168,39 +240,52 @@ export async function checkDdlRoleGuard(client) {
     );
   }
 
-  // Any other role is exposed only when it both owns objects in public and
-  // holds wide defaults there. One half alone is a note, not a failure.
+  // Any other role is exposed when it holds wide defaults AND it can leak
+  // them: it owns objects in public, or it can create objects there.
   for (const [role, wide] of [...wideByRole.entries()].sort()) {
     if (role === DDL_ROLE) continue;
     const owned = ownedBy.get(role) ?? 0;
+    const canCreate = canCreateByRole.get(role) ?? false;
     const detail =
       `${role} holds wide default privileges in public: ` +
       wide.map((w) => `${w.kind} ${w.names.join("/")} to ${w.grantee} (${w.scope})`).join("; ");
-    if (owned > 0) {
-      violations.push(`${detail}, and owns ${owned} object(s) in public -- its next object would leak access to anon/authenticated/PUBLIC`);
+    if (owned > 0 || canCreate) {
+      const how = [
+        owned > 0 ? `owns ${owned} object(s) in public` : null,
+        canCreate ? `can CREATE objects in public` : null,
+      ]
+        .filter(Boolean)
+        .join(" and ");
+      violations.push(`${detail}, and ${how} -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC`);
+      exposedRoles.push({ role, owned, canCreate, wide });
     } else {
-      warnings.push(`${detail}, but owns 0 objects in public (dormant: no exposure yet)`);
+      warnings.push(`${detail}, but owns 0 objects in public and cannot CREATE there (dormant: no exposure yet)`);
     }
   }
   for (const [role, owned] of [...ownedBy.entries()].sort()) {
     if (role === DDL_ROLE || wideByRole.has(role)) continue;
-    warnings.push(`${role} owns ${owned} object(s) in public but holds no wide default privileges there (tight owner: no exposure, review why DDL ran as ${role})`);
-  }
-  if (who.current_user !== DDL_ROLE) {
+    const canCreate = canCreateByRole.get(role) ?? false;
     warnings.push(
-      `DDL role is ${who.current_user}, not ${DDL_ROLE} (current_user read from the live session, not from an env var or a comment) -- ` +
-        `no exposed role was found, so this alone does not fail the guard, but a role change is a security change: see docs/DEFAULT-PRIVILEGES.md`,
+      `${role} owns ${owned} object(s) in public${canCreate ? " and can CREATE objects there" : ""} but holds no wide default privileges there (tight owner${canCreate ? "/creator" : ""}: no exposure, review why DDL ran as ${role})`,
     );
+  }
+  // Roles that can CREATE but own nothing and hold no wide defaults: a
+  // standing capability worth a note, not a failure.
+  for (const [role, canCreate] of [...canCreateByRole.entries()].sort()) {
+    if (!canCreate || role === DDL_ROLE || wideByRole.has(role) || ownedBy.has(role)) continue;
+    warnings.push(`${role} can CREATE objects in public but holds no wide default privileges there (tight creator: no exposure, review why it can create)`);
   }
 
   return {
     passed: violations.length === 0,
     currentUser: who.current_user,
     sessionUser: who.session_user,
-    ddlRoleIsPostgres: who.current_user === DDL_ROLE,
+    ddlRoleIsPostgres,
     owners,
     defaults,
     wideByRole: Object.fromEntries(wideByRole),
+    canCreateByRole: Object.fromEntries(canCreateByRole),
+    exposedRoles,
     violations,
     warnings,
   };
@@ -221,10 +306,11 @@ async function main() {
   for (const row of result.defaults) console.log(`  default ACL ${row.creator} ${row.objtype} [${row.scope}]: ${row.acl}`);
   for (const warning of result.warnings) console.log(`  note: ${warning}`);
 
+  console.log(`  can CREATE in public: ${Object.entries(result.canCreateByRole).filter(([, v]) => v).map(([r]) => r).join(", ") || "(none)"}`);
   suite.check(
-    "DDL role verified from the live session, and either it is postgres or no role is actually exposed (0138 only covers postgres)",
-    result.ddlRoleIsPostgres || result.violations.length === 0,
-    `current_user=${result.currentUser}; violations=${result.violations.length}`,
+    "migration executor is postgres (identity read from the same connection that applied the migrations)",
+    result.ddlRoleIsPostgres,
+    `current_user=${result.currentUser}; session_user=${result.sessionUser}`,
   );
   suite.check(
     "postgres default privileges in public still give anon/authenticated/PUBLIC nothing",
@@ -232,8 +318,8 @@ async function main() {
     JSON.stringify(result.wideByRole[DDL_ROLE] ?? []),
   );
   suite.check(
-    "no non-postgres role both owns objects in public and holds wide default privileges there",
-    result.violations.filter((v) => !v.startsWith(`${DDL_ROLE} still holds`)).length === 0,
+    "no role with wide default privileges owns objects in public or can CREATE objects there",
+    result.exposedRoles.length === 0,
     result.violations.join(" | "),
   );
   suite.check(
