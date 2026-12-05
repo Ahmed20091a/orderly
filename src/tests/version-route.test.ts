@@ -18,7 +18,9 @@ describe("the version route says which build is answering", () => {
     expect(body.short).toBe("32fb6c9");
     expect(body.source).toBe("build");
     expect(body.builtAt).toBe("2026-12-04T04:30:00Z");
-    expect(body.environment).toBe("production");
+    // F-4: the deploy environment and deployment id are not exposed to anonymous callers.
+    expect(body.environment).toBeUndefined();
+    expect(body.deployment).toBeUndefined();
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
