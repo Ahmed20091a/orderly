@@ -171,7 +171,7 @@ production secret is used anywhere in this path.
 ## Negative control
 
 `scripts/ddl-role-guard-negative-control.mjs` proves the guard really
-detects the unsafe state, on a real database (41 checks):
+detects the unsafe state, on a real database (42 checks):
 
 1. Baseline: guard passes on the untouched test database.
 2. Benign extra role 1 (`orderly_ddl_dormant`): wide defaults, owns nothing
@@ -213,14 +213,32 @@ detects the unsafe state, on a real database (41 checks):
    probe role: a plain role cannot `CREATE TYPE AS RANGE`, and the
    multirange transfer is version-dependent -- see above. The base type
    is `hstore`: a base type cannot be created in pure SQL, so it is
-   created as `postgres` and its ownership is transferred the same way.)
+   created as `postgres` and its ownership is transferred the same way.
+   Before creating it the test checks `pg_extension`: if `hstore`
+   already exists, the test refuses the contaminated fixture with a
+   clear message instead of using it indiscriminately.
 9. Cleanup (in `finally`, even if a check fails): `RESET ROLE` first (a
    planting failure can leave the session `SET ROLE` to a test role),
-   planted objects, the `hstore` extension and the foreign server dropped,
-   defaults revoked, all seven test roles dropped; then the guard must
-   pass again, with no test role, no test object, no test type, no
-   default-ACL row for a test role, no test foreign server and no test
-   extension left behind.
+   planted objects and the foreign server dropped, defaults revoked, all
+   seven test roles dropped; then the guard must pass again, with no test
+   role, no test object, no test type, no default-ACL row for a test role,
+   no test foreign server and no test extension left behind. Two
+   robustness rules: (FIX-04) roles are created gradually, so cleanup
+   checks each role's existence in `pg_roles` first and silently skips a
+   role that was never created -- a failure after the first two roles
+   must not report spurious errors for the other five, while a role that
+   exists is still revoked, `DROP OWNED BY`'d and dropped, with real
+   errors recorded; (FIX-05) the `hstore` extension is dropped only when
+   this test created it -- a pre-existing extension survives cleanup
+   untouched, and the leftover-type check does not count its type.
+   Partial-failure behaviour is tested deliberately with test-only env
+   vars (unset in normal runs, including CI): `DDL_GUARD_FAIL_AT=roles2`
+   fails after the first two roles, `DDL_GUARD_FAIL_AT=midplant` fails
+   mid-planting, `DDL_GUARD_PREEXISTING_EXTENSION=1` installs `hstore`
+   before step 8 so the refusal must trigger and cleanup must not
+   delete it. In all three cases cleanup reports no errors, the guard
+   passes again, and zero test roles/objects/types/default-ACL rows are
+   left behind.
 
 Cleanup note: revoking a function's `PUBLIC` execute leaves a residual
 `{role=X/role}` default-ACL row (the owner's own `EXECUTE`), and `DROP ROLE`

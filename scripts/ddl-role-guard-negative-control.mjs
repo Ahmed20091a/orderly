@@ -63,12 +63,31 @@
 //      it is created as postgres and its ownership is transferred to the
 //      probe role, exactly like the range.
 //   9. cleanup (finally, even if a check above fails): drop the planted
-//      objects, the hstore extension and the foreign server, revoke the
-//      planted defaults, drop all seven roles, then run the guard once
-//      more -- it must pass again, proving the database is clean and the
-//      guard clears. No test role, no test object, no test type, no
-//      default-ACL row for a test role, no test foreign server and no
-//      test extension may be left.
+//      objects, the foreign server, revoke the planted defaults, drop all
+//      seven roles, then run the guard once more -- it must pass again,
+//      proving the database is clean and the guard clears. No test role,
+//      no test object, no test type, no default-ACL row for a test role,
+//      no test foreign server and no test extension may be left.
+//      FIX-04: roles are created gradually during the test, so cleanup
+//      checks each role's existence in pg_roles first and silently skips
+//      a role that was never created -- a failure after the first two
+//      roles must not report spurious errors for the other five. A role
+//      that exists is still revoked, DROP OWNED BY'd and dropped, and
+//      real cleanup errors are still recorded, never hidden.
+//      FIX-05: the hstore extension is dropped only when this test created
+//      it. Before creating it, the test checks pg_extension: if hstore
+//      already exists, the test refuses the contaminated fixture with a
+//      clear message instead of using it indiscriminately -- and cleanup
+//      then leaves it alone.
+//
+// Test-only failure injection (cleanup robustness; unset in normal runs,
+// including CI). These env vars only inject failures to exercise cleanup;
+// they never weaken a check:
+//   DDL_GUARD_FAIL_AT=roles2   -- throw after the first two roles exist
+//   DDL_GUARD_FAIL_AT=midplant -- throw mid-planting in step 8
+//   DDL_GUARD_PREEXISTING_EXTENSION=1 -- install hstore before step 8,
+//     so the pre-existence check must refuse it and cleanup must not
+//     delete it.
 //
 // This script itself exits 0 only when the guard rejected every unsafe state
 // above and passed everywhere else. A real database error is never
@@ -109,6 +128,17 @@ await startServer();
 const db = await freshDb();
 const o = db.owner;
 let planted = false;
+// FIX-05 bookkeeping: was the hstore extension created by THIS test run?
+// Cleanup drops it only when the answer is yes. A pre-existing extension
+// (simulated by DDL_GUARD_PREEXISTING_EXTENSION=1, or found by the step-8
+// check in a non-fresh database) must be refused, never deleted.
+let extensionCreatedByTest = false;
+let extensionPreexisting = false;
+const failAt = process.env.DDL_GUARD_FAIL_AT;
+if (process.env.DDL_GUARD_PREEXISTING_EXTENSION === "1") {
+  await o.query(`create extension if not exists ${PROBE_BASE} with schema public`);
+  extensionPreexisting = true;
+}
 
 async function dropRoleIfExists(role) {
   await o.query(`drop role if exists ${role}`);
@@ -141,7 +171,9 @@ async function cleanup() {
     ["foreign table", `drop foreign table if exists public.${PROBE_FTABLE}`],
     ["server", `drop server if exists ${PROBE_SERVER} cascade`],
     ["base-type use table", `drop table if exists public.${PROBE_BASE_USE}`],
-    ["extension", `drop extension if exists ${PROBE_BASE} cascade`],
+    // FIX-05: drop the extension only when this test created it. An
+    // extension that pre-existed must survive cleanup untouched.
+    ...(extensionCreatedByTest ? [["extension", `drop extension ${PROBE_BASE} cascade`]] : []),
     ["range", `drop type if exists public.${PROBE_RANGE}`],
     ["multirange", `drop type if exists public.${PROBE_MULTIRANGE}`],
     ["enum", `drop type if exists public.${PROBE_ENUM}`],
@@ -159,6 +191,14 @@ async function cleanup() {
     }
   }
   for (const role of ALL_ROLES) {
+    // FIX-04: roles are created gradually during the test. If the test
+    // fails after only the first two roles exist, cleanup must not report
+    // spurious errors for roles that were never created. Check existence
+    // in pg_roles first; skip a missing role silently. A role that exists
+    // is still revoked, DROP OWNED BY'd and dropped, and real errors are
+    // recorded exactly as before -- nothing is hidden.
+    const exists = (await o.query(`select 1 from pg_roles where rolname = $1`, [role])).rows.length > 0;
+    if (!exists) continue;
     try {
       await revokeProbeDefaults(role);
     } catch (error) {
@@ -226,6 +266,9 @@ try {
     tight.passed && tight.warnings.some((w) => w.includes(TIGHT_ROLE)),
     tight.violations.join(" | "),
   );
+  if (failAt === "roles2") {
+    throw new Error("injected failure (DDL_GUARD_FAIL_AT=roles2): the test failed after creating only the first two roles");
+  }
 
   // 4. Wide GLOBAL schema defaults alone: not public-object exposure.
   //    The guard must SEE the 'n' row (it is in its defaults list) and
@@ -335,12 +378,24 @@ try {
   // created in pure SQL -- its I/O functions cannot return a shell type in
   // SQL or PL/pgSQL (both refuse), and there is no C code here -- so it is
   // created as postgres and its ownership is transferred to the probe role.
-  await o.query(`create extension if not exists ${PROBE_BASE} with schema public`);
+  // FIX-05: never silently use -- or later delete -- an extension the test
+  // did not create. If hstore already exists, refuse the contaminated
+  // fixture with a clear message instead of using it indiscriminately.
+  const hstorePreexists = (await o.query(`select 1 from pg_extension where extname = $1`, [PROBE_BASE])).rows.length > 0;
+  suite.check("fixture: the hstore extension does not pre-exist (this test must be its creator)", hstorePreexists === false, `pre-existing=${hstorePreexists}`);
+  if (hstorePreexists) {
+    throw new Error(`refusing to use pre-existing extension ${PROBE_BASE}: it was not created by this test and cleanup must not delete it`);
+  }
+  await o.query(`create extension ${PROBE_BASE} with schema public`);
+  extensionCreatedByTest = true;
   await o.query(`alter type public.${PROBE_BASE} owner to ${PROBE_ROLE}`);
   await o.query(`set role ${PROBE_ROLE}`);
   await o.query(`create table public.${PROBE_TABLE} (id serial primary key, v text)`);
   await o.query(`create function public.${PROBE_FN}() returns int language sql stable as $$ select 1 $$`);
   await o.query(`create view public.${PROBE_VIEW} as select id, v from public.${PROBE_TABLE}`);
+  if (failAt === "midplant") {
+    throw new Error("injected failure (DDL_GUARD_FAIL_AT=midplant): the test failed mid-planting, after the table, function and view were created");
+  }
   await o.query(`create table public.${PROBE_PART} (id int primary key, v text) partition by range (id)`);
   await o.query(`create materialized view public.${PROBE_MVIEW} as select id, v from public.${PROBE_TABLE}`);
   await o.query(`create type public.${PROBE_COMPOSITE} as (id integer, value text)`);
@@ -432,8 +487,12 @@ try {
     await o.query(`select count(*)::int n from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname = any($1)`, [ALL_OBJECTS])
   ).rows[0].n;
   suite.check("cleanup: no test object is left behind", leftoverObjects === 0 && planted === false, `objects left=${leftoverObjects}`);
+  // FIX-05: when the test did not create the extension, the hstore type
+  // belongs to the pre-existing extension, not to the test -- it must not
+  // count as a leftover test type (and it must not be dropped either).
+  const expectedTypes = extensionCreatedByTest ? ALL_TYPES : ALL_TYPES.filter((t) => t !== PROBE_BASE);
   const leftoverTypes = (
-    await o.query(`select count(*)::int n from pg_type t where t.typnamespace = 'public'::regnamespace and t.typname = any($1)`, [ALL_TYPES])
+    await o.query(`select count(*)::int n from pg_type t where t.typnamespace = 'public'::regnamespace and t.typname = any($1)`, [expectedTypes])
   ).rows[0].n;
   suite.check("cleanup: no test type is left behind", leftoverTypes === 0, `types left=${leftoverTypes}`);
   const leftoverAcls = (
@@ -444,10 +503,19 @@ try {
     await o.query(`select count(*)::int n from pg_foreign_server where srvname = $1`, [PROBE_SERVER])
   ).rows[0].n;
   suite.check("cleanup: no test foreign server is left behind", leftoverServer === 0, `servers left=${leftoverServer}`);
-  const leftoverExtension = (
-    await o.query(`select count(*)::int n from pg_extension where extname = $1`, [PROBE_BASE])
-  ).rows[0].n;
-  suite.check("cleanup: no test extension is left behind", leftoverExtension === 0, `extensions left=${leftoverExtension}`);
+  if (extensionCreatedByTest) {
+    const leftoverExtension = (
+      await o.query(`select count(*)::int n from pg_extension where extname = $1`, [PROBE_BASE])
+    ).rows[0].n;
+    suite.check("cleanup: no test extension is left behind", leftoverExtension === 0, `extensions left=${leftoverExtension}`);
+  } else if (extensionPreexisting) {
+    // FIX-05: an extension the test did not create must still be there
+    // after cleanup -- deleting it would destroy state the test never owned.
+    const stillThere = (
+      await o.query(`select count(*)::int n from pg_extension where extname = $1`, [PROBE_BASE])
+    ).rows[0].n;
+    suite.check("cleanup: an extension the test did not create was not deleted", stillThere === 1, `extensions present=${stillThere}`);
+  }
 }
 
 suite.finish();
