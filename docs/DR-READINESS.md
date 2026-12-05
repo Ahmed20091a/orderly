@@ -6,8 +6,16 @@ As of 2026-12-05 03:27 EET:
 
 - GitHub Actions execution: RUNNING. It was blocked from 23:15Z to 00:29Z by metered
   private-repository usage, and it started again when the repository became public at 00:29Z.
-- Hourly backup execution: VERIFIED. The scheduled run fired on its own: `db-backup` run
-  47458417684, event `schedule`, on aec3baa, green 01:00:31Z to 01:02:06Z, every step passing.
+- Hourly backup execution: SCHEDULED, NOT FIRING HOURLY. One scheduled run was observed:
+  `db-backup` run 47458417684, event `schedule`, on aec3baa, green 01:00:31Z to 01:02:06Z,
+  every step passing. But the schedule is not delivering hourly runs: the whole history of
+  scheduled `db-backup` runs is three runs in three days (2026-12-03T04:34Z failure,
+  2026-12-04T03:44Z success, 2026-12-05T01:00Z success). GitHub drops or delays scheduled
+  runs at the top of the hour. The hourly cron moved off the hour to `23 * * * *`, with the
+  daily `17 2 * * *` run as a second off-hour backstop. Until the off-hour schedule proves
+  itself with several consecutive runs, the real recovery point is about a day, not an hour.
+  The 60-minute snapshot-age gate in the drill measures the snapshot it actually drills,
+  not the schedule.
 - Daily backup execution: NOT YET OBSERVED in this cycle. Its cron (`17 2 * * *`) has not come
   round since Actions restarted.
 - Weekly restore drill execution: NOT YET OBSERVED. Its cron (`30 4 * * 0`) next falls on Sunday;
@@ -19,7 +27,9 @@ As of 2026-12-05 03:27 EET:
 - Supabase Storage recovery: NOT COVERED.
 
 Historical successful runs remain historical evidence and are not proof of current operation; the
-hourly line above is the one that is observed, and it names its run id so it can be re-checked.
+hourly line above is the one that is observed, and it names its run id so it can be re-checked. The
+one green scheduled run proves the workflow works when it fires; it does not prove the schedule
+fires hourly.
 
 Read-only assessment. Nothing in this file changes production. This document records workflow evidence by run ID. Detailed production identifiers and timestamps are intentionally omitted.
 
@@ -95,12 +105,15 @@ cost and are not timed anywhere.
 
 Still missing for a certified DR position:
 1. PITR: unverified (see c). With the configured hourly backup schedule operating, the intended
-   recovery point is the newest successful hourly artifact. If hourly execution stops, the
-   recovery point falls back to the newest available successful artifact, which may be the daily
-   artifact and may be up to 24 hours old. The actual RPO is measured from `snapshot_epoch`,
-   recorded in `backup-metadata.txt` at capture time, not from artifact creation time; the
-   restore drill rejects any snapshot older than 60 minutes, so a green drill proves the selected
-   snapshot was under an hour old when the drill ran. The schedule alone does not prove it.
+   recovery point is the newest successful hourly artifact. In practice the schedule has
+   fired about once a day (three scheduled runs in three days, see the status section), so
+   the real recovery point is about a day until the off-hour cron proves otherwise. If hourly
+   execution stops, the recovery point falls back to the newest available successful artifact,
+   which may be the daily artifact and may be up to 24 hours old. The actual RPO is measured
+   from `snapshot_epoch`, recorded in `backup-metadata.txt` at capture time, not from artifact
+   creation time; the restore drill rejects any snapshot older than 60 minutes, so a green
+   drill proves the selected snapshot was under an hour old when the drill ran. The schedule
+   alone does not prove it.
 2. Auth dashboard settings are hand-rebuilt from a checklist that lives in a doc, not in the
    backup. No export exists.
 3. Vercel and gateway secrets (Brevo SMTP, sealing key, cron secret) are re-entered by hand.
@@ -161,7 +174,8 @@ plan-level fact and is still not readable from the database, so treat it as owne
 dashboard or the Management API confirms it. The answer built for it is frequency and proof, not
 redundancy:
 
-- `db-backup` now runs hourly (`cron: "0 * * * *"`) as well as daily (`cron: "17 2 * * *"`). Both runs
+- `db-backup` runs hourly (`cron: "23 * * * *"`, moved off the top of the hour because GitHub
+  drops or delays scheduled runs there) as well as daily (`cron: "17 2 * * *"`). Both runs
   do exactly what the daily run already did: one exported repeatable-read snapshot, `pg_dump`,
   SHA-256 checks, age encryption to the owner recipient, upload. Each bundle also carries
   `prod-extensions.txt` (extension inventory), `backup-metadata.txt` (`snapshot_epoch`, source
@@ -169,6 +183,11 @@ redundancy:
 - Retention is per run: hourly artifacts are kept 7 days, the daily run and any manual run are kept
   30 days. Same artifact name; `restore-drill` picks the artifact belonging to the latest
   successful scheduled run, not simply the newest one by name.
+- The extension comparison is split, because a plain diff can never pass: extensions present
+  on both sides must match exactly (name, version, schema); Supabase-managed production-only
+  extensions (`pg_stat_statements`, `supabase_vault`, `uuid-ossp`) and the workflow-created
+  restore-only `pg_trgm` are recorded as expected environmental differences with a reason. Any
+  other one-sided extension fails the run.
 - `restore-drill` runs weekly (`cron: "30 4 * * 0"`) and can also be started manually. It drills
   the artifact of the latest successful scheduled `db-backup` run and rejects it if the snapshot
   recorded in `backup-metadata.txt` is older than 60 minutes. A manual artifact cannot mask a
@@ -178,14 +197,19 @@ redundancy:
   without anyone watching the Actions tab.
 
 Cost, estimated from the recorded run durations (dump 38 s, encrypt under 1 s, upload 2 s, whole job
-74 s): 24 hourly runs plus one separate daily run is approximately 31 minutes of runner time per day,
-or about 925 minutes in a 30-day month. This is an estimate, not a measurement of future runs.
-Artifact storage is about 168 hourly copies at 0.6 MB (~100 MB) plus 30 daily copies (~18 MB) against
+74 s): if the hourly schedule fired every hour, 24 hourly runs plus one separate daily run would
+be approximately 31 minutes of runner time per day, or about 925 minutes in a 30-day month. This
+is an estimate of the configured schedule, not a measurement of future runs, and observed runs
+have been far fewer (about one scheduled run a day). Artifact storage at full cadence would be
+about 168 hourly copies at 0.6 MB (~100 MB) plus 30 daily copies (~18 MB) against
 the 500 MB free allowance.
 
-What this buys: the recovery point drops from up to 24 hours to under an hour, and the weekly drill
-proves the selected snapshot was under an hour old (60-minute snapshot-age gate measured from
-`snapshot_epoch`) instead of testing a day-old copy.
+What this buys when the schedule fires: the recovery point drops from up to 24 hours to under an
+hour, and the weekly drill proves the selected snapshot was under an hour old (60-minute
+snapshot-age gate measured from `snapshot_epoch`) instead of testing a day-old copy. What it
+does not buy yet: the schedule has fired about once a day in practice, so until the off-hour
+cron (`23 * * * *`) proves itself with several consecutive hourly runs, the real recovery
+point is about a day.
 
 What it does not buy, and must not be read as: the project is still one database instance with no
 replica and no failover, so a regional or instance failure is still an outage until a restore
@@ -215,8 +239,11 @@ gets). The alert job was skipped, as designed when the backup succeeds.
 
 So the cadence in section g can run again. The scheduled runs themselves are not yet observed: the
 first hourly run after this note is what proves the schedule, and this file should record it when it
-happens. The exposure that came with the fix: the workflows, their logs and the encrypted artifacts
-are public along with the repository. The workflow prints no secret and the artifact is age-encrypted,
+happens. What has been observed since is that the schedule does not fire hourly: three scheduled
+runs in three days (2026-12-03T04:34Z failure, 2026-12-04T03:44Z success, 2026-12-05T01:00Z
+success). That is why the hourly cron moved off the hour to `23 * * * *`. The exposure that came
+with the fix: the workflows, their logs and the encrypted artifacts are public along with the
+repository. The workflow prints no secret and the artifact is age-encrypted,
 but the logs and the artifact are now readable by anyone.
 
 ## h. Open decisions (undecided, recorded 2026-12-05)

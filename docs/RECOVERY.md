@@ -6,7 +6,7 @@ Written 2026-12-02 (v10.1.39). Plain steps, no secret values. The encrypted back
 
 The db-backup workflow schedules:
 - One daily run.
-- Hourly runs.
+- Hourly runs (cron `23 * * * *`, off the top of the hour).
 - Seven-day retention for hourly scheduled artifacts.
 - Thirty-day retention for daily and manual artifacts.
 
@@ -17,7 +17,13 @@ measured from `snapshot_epoch` in `backup-metadata.txt`.
 
 These are configured schedules, not proof that jobs are currently
 running. GitHub Actions billing restrictions may prevent execution.
-`pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; hourly runs keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts (note: `schema_md5` is a limited column-data check, not a full schema fingerprint), and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`, which prints only table names with PASS/FAIL. The bundle also carries `prod-extensions.txt`, compared against the restored database, and `prod-schema.sql`, diffed against a fresh schema-only dump of the restored database to prove policy, function, trigger, and index definitions match.
+Observed cadence has been about one scheduled run a day (three runs in
+three days: 2026-12-03T04:34Z failure, 2026-12-04T03:44Z success,
+2026-12-05T01:00Z success), because GitHub drops or delays scheduled
+runs at the top of the hour; that is why the hourly cron sits at minute
+23. Until the off-hour schedule proves itself, the real recovery point
+is about a day, not an hour.
+`pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; hourly runs keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts (note: `schema_md5` is a limited column-data check, not a full schema fingerprint), and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`, which prints only table names with PASS/FAIL. The bundle also carries `prod-extensions.txt`, compared against the restored database in two parts (extensions on both sides must match exactly; Supabase-managed production-only extensions and the workflow-created restore-only `pg_trgm` are recorded as expected differences, anything else fails), and `prod-schema.sql`, diffed against a fresh schema-only dump of the restored database to prove policy, function, trigger, and index definitions match.
 Included: all app tables (33) with RLS policies, functions, triggers, and `auth.users`, `auth.identities`, `auth.mfa_factors` (admin TOTP factor).
 NOT included: Supabase dashboard settings, role passwords, Storage objects, Edge secrets, Vercel and GitHub settings.
 
@@ -49,7 +55,10 @@ A restored project gets NEW API keys (anon, service role) and a new URL, unless 
 2. Create a new Supabase project. In the SQL editor enable extensions pgcrypto and pg_trgm as in the live project.
 3. `pg_restore --no-owner -d "<new connection string>" prod.dump` (the restore drill uses this same command shape against its isolated PostgreSQL 17 database; the archive itself contains the `public` and `auth` schemas selected by the backup). Ignore "already exists" only for expected built-in schemas, and investigate any other error.
 4. Run `scripts/backup-checks.sql` on the new project and compare its table counts and schema checks with `prod-checks.txt` from the same encrypted artifact. Then run `scripts/backup-core-checks.sql` and compare every public/auth table's row count and deterministic SHA-256 checksum with `prod-core.txt` from that artifact using `scripts/compare-backup-core-checks.py`. Both comparisons must match exactly before continuing; count comparison alone is not sufficient.
-Also compare `prod-extensions.txt` with a fresh extension inventory of the new project, and diff
+Also compare `prod-extensions.txt` with a fresh extension inventory of the new project: extensions
+on both sides must match exactly, and any one-sided extension must be an expected environmental
+difference (Supabase-managed on the production side, workflow-created on the restore side) or the
+check fails. And diff
 `prod-schema.sql` against a fresh schema-only dump (`pg_dump --schema-only --no-owner
 --no-privileges -n public -n auth`) of the new project; definition differences must fail the
 check even when counts match.
