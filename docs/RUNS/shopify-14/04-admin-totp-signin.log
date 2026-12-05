@@ -1,0 +1,26 @@
+Shopify item 14 — admin acceptance evidence (step 3)
+File: docs/RUNS/shopify-14/04-admin-totp-signin.log
+Command: TMPDIR=/home/hatch/workspace/orderly-item14/.tmp npm run test:admin-totp-signin   (run as user pgtest via runuser; embedded-postgres refuses root)
+Date: 2026-12-05 16:56:35 EET to 2026-12-05 16:57:02 EET
+Commit: afa8c49a86d9901cae5a744581ea5dac045f9b21
+Environment: local run, embedded PostgreSQL (pg-harness startServer/freshDb), work copy /home/hatch/workspace/orderly-item14, tests run as pgtest with TMPDIR=/home/hatch/workspace/orderly-item14/.tmp
+Exit code: 0
+Assertions: [admin-totp-signin] 10/10 checks passed;
+Verdict line: (none — plain pass/fail suite; see the checks-passed lines below)
+--- raw output below (verbatim, except the redaction above) ---
+
+> orderly@0.1.0 test:admin-totp-signin
+> node scripts/admin-totp-signin-check.mjs
+
+PASS  an aal1 session (failed code) is refused  - mfa_required
+PASS  an aal1 session writes no sign-in row  - rows=0
+PASS  an aal2 session writes one sign-in row  - result=ok rows=1
+PASS  the row is action admin.signed_in with method totp, target admin, target_id the admin user  - {"id":"2","action":"admin.signed_in","actor_id":"33333333-3333-4333-8333-333333333333","target_type":"admin","target_id":"33333333-3333-4333-8333-333333333333","details":{"method":"totp"}}
+PASS  the same session does not write a second row  - result=already rows=1
+PASS  another session writes its own row  - result=ok rows=2
+PASS  a non-admin is refused  - forbidden
+PASS  a non-admin writes no row  - rows=2
+PASS  a made-up method is rejected by the sanitizer  - audit_details_rejected
+PASS  the emailed-code method still inserts
+
+[admin-totp-signin] 10/10 checks passed

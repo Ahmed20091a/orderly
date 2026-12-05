@@ -1,0 +1,54 @@
+Shopify item 14 — admin acceptance evidence (step 3)
+File: docs/RUNS/shopify-14/03-admin-gate-reverse.log
+Command: TMPDIR=/home/hatch/workspace/orderly-item14/.tmp npm run test:admin-gate-reverse   (run as user pgtest via runuser; embedded-postgres refuses root)
+Date: 2026-12-05 16:56:21 EET to 2026-12-05 16:56:35 EET
+Commit: afa8c49a86d9901cae5a744581ea5dac045f9b21
+Environment: local run, embedded PostgreSQL (pg-harness startServer/freshDb), work copy /home/hatch/workspace/orderly-item14, tests run as pgtest with TMPDIR=/home/hatch/workspace/orderly-item14/.tmp
+Exit code: 0
+Assertions: [admin-gate-reverse] 38/38 checks passed;
+Verdict line: (none — plain pass/fail suite; see the checks-passed lines below)
+--- raw output below (verbatim, except the redaction above) ---
+
+> orderly@0.1.0 test:admin-gate-reverse
+> node scripts/admin-gate-reverse-check.mjs
+
+PASS  inventory covers every SECURITY DEFINER function (132 total: 25 aal2-gated, 17 triggers, 69 service-only, 21 public-facing)
+PASS  every public-facing SECURITY DEFINER function is explicitly justified in this check  - 21 justified
+PASS  public-facing admin_access keeps its compensating guard (is_admin)  - read-only status for the MFA page; answers only whether the caller is an admin
+PASS  public-facing admin_totp_required keeps its compensating guard (auth.uid())  - read-only MFA-page helper scoped to the caller's own session
+PASS  public-facing admin_email_verified keeps its compensating guard (admin_session_id)  - read-only check bound to the caller's own login session
+PASS  public-facing admin_issue_email_code keeps its compensating guard (not_authenticated)  - the email-MFA path itself (must run at aal1); guards with not_authenticated + forbidden
+PASS  public-facing admin_verify_email_code keeps its compensating guard (forbidden)  - the email-MFA path itself (must run at aal1); guards with not_authenticated + forbidden
+PASS  public-facing customer_orders keeps its compensating guard (auth.uid())  - returns only the caller's own orders (auth.uid() scoped)
+PASS  public-facing set_store keeps its compensating guard (auth.uid())  - the merchant's own signup/store row
+PASS  public-facing set_gateway_enabled keeps its compensating guard (auth.uid())  - seller-side DISABLE only after 0134 (enable raises enable_requires_server_check); re-checks auth and active seller; flips only the caller own row
+PASS  public-facing review_order keeps its compensating guard (auth.uid())  - merchant reviews only their own store's orders
+PASS  public-facing save_source_step keeps its compensating guard (auth.uid())  - saves the caller's own onboarding step
+PASS  public-facing request_platform keeps its compensating guard (auth.uid())  - requests a platform connection for the caller's own store
+PASS  public-facing list_platform_connections keeps its compensating guard (auth.uid())  - lists only the caller's own platform connections
+PASS  public-facing list_platform_pull keeps its compensating guard (auth.uid())  - lists only the caller's own pull-sync state
+PASS  public-facing remove_platform_connection keeps its compensating guard (auth.uid())  - removes only the caller's own platform connection
+PASS  public-facing seller_is_active keeps its compensating guard (auth.uid())  - boolean on the caller's own seller row
+PASS  public-facing seller_is_suspended keeps its compensating guard (auth.uid())  - boolean on the caller's own seller row
+PASS  public-facing seller_mark_refund_state keeps its compensating guard (auth.uid())  - merchant moves only their own order's refund record (seller_id = auth.uid() check), one-way state machine
+PASS  public-facing my_plan keeps its compensating guard (auth.uid())  - read-only: the caller's own plan/usage row (auth.uid() scoped)
+PASS  public-facing session_bundle keeps its compensating guard (auth.uid())  - read-only: the caller's own seller, customer and plan rows plus a product count, every read scoped to auth.uid()
+PASS  no stale public-facing justifications (each still exists and is still public-facing)  - none stale
+PASS  every admin-named SECURITY DEFINER function calls assert_admin_aal2() or is a documented exemption (32 enumerated)  - all gated
+PASS  exemption exists and is still needed: assert_admin_aal2 (the aal2 assertion itself)  - present
+PASS  exemption exists and is still needed: is_admin (boolean predicate used by the other gates; performs no writes)  - present
+PASS  exemption exists and is still needed: claim_first_admin (bootstrap: creates the very first admin, cannot require an existing aal2 admin)  - present
+PASS  exemption exists and is still needed: admin_access (read-only status for the MFA page; answers only whether the caller is an admin)  - present
+PASS  exemption admin_access keeps its compensating guard (is_admin)
+PASS  exemption exists and is still needed: admin_totp_required (read-only MFA-page helper scoped to the caller's own session)  - present
+PASS  exemption admin_totp_required keeps its compensating guard (auth.uid())
+PASS  exemption exists and is still needed: admin_email_verified (read-only check bound to the caller's own login session)  - present
+PASS  exemption admin_email_verified keeps its compensating guard (admin_session_id)
+PASS  exemption exists and is still needed: admin_issue_email_code (the email-MFA path itself (must run at aal1); guards with not_authenticated + forbidden)  - present
+PASS  exemption admin_issue_email_code keeps its compensating guard (not_authenticated)
+PASS  exemption exists and is still needed: admin_verify_email_code (the email-MFA path itself (must run at aal1); guards with not_authenticated + forbidden)  - present
+PASS  exemption admin_verify_email_code keeps its compensating guard (forbidden)
+PASS  exemption exists and is still needed: admin_totp_enrolled (service-role-only digest/banner helper; runs from the daily cron with no caller session, returns only whether any verified TOTP factor exists)  - present
+PASS  no stale exemptions (every exempted name still exists)  - none stale
+
+[admin-gate-reverse] 38/38 checks passed

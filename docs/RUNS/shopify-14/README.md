@@ -34,9 +34,14 @@ Verdict line: <injection / acceptance verdict line as printed, or "(none)">
 ```
 
 Secrets rule (learned in item 13, round 6): no passwords, codes, TOTP
-secrets, tokens or `postgres://user:password@host` URLs in any log.
-Redact before committing and run the repo secrets check; a redacted
-file must say what was redacted, exactly where.
+secrets, tokens, private keys, or database URLs carrying a password in
+any log. Redact before committing and run the repo secrets check
+(`node scripts/oex check-secrets --all`); a redacted file must say
+what was redacted, exactly where. Do not write an example database URL
+with credentials anywhere in this directory — the scanner flags that
+pattern even as an example (this README itself failed CI run
+47532547498 on commit afa8c49 for exactly that; see
+07-ci-exchange-checks-47532547498.txt, fixed in the next commit).
 
 Scope: no app code, no migrations, no `package.json`, no workflows,
 no item-13 files. Only evidence files under this directory (and, in
@@ -110,3 +115,30 @@ NOT edited in this commit.
 Only this README (step 2). No test was run, no log was written,
 no register row was changed, no code / migration / `package.json` /
 workflow was touched. Item 14 stays OPEN until reviewers score 100/100.
+
+## Step 3 results (added after this README was first published)
+
+Raw logs ran 2026-12-05 16:54–16:57 EET on commit afa8c49 (see files
+01–06). Two claimed counts were wrong and the raw logs correct them:
+
+- A2 `test:aal1-matrix`: docs/admin-mfa.md says "13 checks" — the run
+  actually printed 19/19, exit 0.
+- A3 `test:admin-gate-reverse`: claimed "37/37 locally" — the run
+  actually printed 38/38, exit 0 (the suite grew by the f6bf9a83
+  justification check).
+- A1 `test:admin`: 70/70, exit 0, as claimed. A4
+  `test:admin-totp-signin`: 10/10, exit 0.
+- A5 live-admin-denied: NOT RUNNABLE (no DB_PASSWORD_FILE; literal
+  error in 05-live-admin-denied-NOT-RUNNABLE.md). A6 real admin login /
+  enrollment: owner-only. A7 Shopify admin screenshots: 8 named
+  cloud-browser PNGs missing from the repo (see 06 file).
+
+## Step 4 — CI snapshot
+
+- `07-ci-exchange-checks-47532547498.txt`: run for commit afa8c49
+  (this README's first publish). Conclusion: FAILURE — the `secrets`
+  job failed on this README's example database URL with credentials
+  (see the secrets rule above); `tests` and `database-security` jobs
+  both succeeded. The fix (removing that example) is in the next
+  commit, whose run is snapshotted in
+  `08-ci-exchange-checks-<run-id>.txt`.

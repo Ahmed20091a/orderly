@@ -1,0 +1,35 @@
+Shopify item 14 — admin acceptance evidence (step 3)
+File: docs/RUNS/shopify-14/02-aal1-matrix.log
+Command: TMPDIR=/home/hatch/workspace/orderly-item14/.tmp npm run test:aal1-matrix   (run as user pgtest via runuser; embedded-postgres refuses root)
+Date: 2026-12-05 16:55:54 EET to 2026-12-05 16:56:21 EET
+Commit: afa8c49a86d9901cae5a744581ea5dac045f9b21
+Environment: local run, embedded PostgreSQL (pg-harness startServer/freshDb), work copy /home/hatch/workspace/orderly-item14, tests run as pgtest with TMPDIR=/home/hatch/workspace/orderly-item14/.tmp
+Exit code: 0
+Assertions: [aal1-matrix] 19/19 checks passed;
+Verdict line: (none — plain pass/fail suite; see the checks-passed lines below)
+--- raw output below (verbatim, except the redaction above) ---
+
+> orderly@0.1.0 test:aal1-matrix
+> node scripts/aal1-matrix-check.mjs
+
+PASS  every admin RPC except the sign-in probes runs the aal2 assertion
+PASS  the aal2-gated set is exactly the surface this suite walks  - gated=admin_audit_log,admin_create_replacement,admin_drop_push_subscription,admin_get_settings,admin_list_feedback,admin_list_sellers,admin_lookup_order,admin_payment_exceptions,admin_record_totp_signin,admin_review_payment_exception,admin_revoke_seller_plan,admin_save_push_subscription,admin_set_feedback_state,admin_set_seller_plan,admin_set_seller_status,admin_stats,admin_update_settings,help_admin_delete,help_admin_end,help_admin_mark_read,help_admin_note,help_admin_reply,help_admin_set_status,help_list_tickets walked=admin_audit_log,admin_create_replacement,admin_drop_push_subscription,admin_get_settings,admin_list_feedback,admin_list_sellers,admin_lookup_order,admin_payment_exceptions,admin_record_totp_signin,admin_review_payment_exception,admin_revoke_seller_plan,admin_save_push_subscription,admin_set_feedback_state,admin_set_seller_plan,admin_set_seller_status,admin_stats,admin_update_settings,help_admin_delete,help_admin_end,help_admin_mark_read,help_admin_note,help_admin_reply,help_admin_set_status,help_list_tickets
+PASS  the authenticator switch ships on
+PASS  a signed-in admin cannot flip the switch through the API  - permission denied for table admin_security
+PASS  switch off: an aal1 admin with a verified email code can use the admin surface
+PASS  with a verified authenticator the switch reports required
+PASS  switch on: an aal1 admin is refused with mfa_required on every admin RPC, emailed code or not
+PASS  the refused calls changed nothing
+PASS  the refused calls wrote no audit row
+PASS  switch on: an aal2 admin passes every admin RPC
+PASS  the aal2 call did change seller B
+PASS  switch on: an unenrolled admin is refused with totp_enrollment_required on every admin RPC, emailed code or not
+PASS  the unenrolled admin still reads their own sign-in state (enforced, not enrolled)  - {"aal":"aal2","admin":true,"method":"email","jwt_aal":"aal1","totp_enforced":true,"totp_enrolled":false}
+PASS  the sign-in probes stay open for the unenrolled admin
+PASS  after enrolling, the second admin works at aal2
+PASS  break-glass: clearing require_totp lets the aal1 admin back in
+PASS  two admins, one enrolled: the aggregate digest helper reads true
+PASS  two admins, none enrolled: the aggregate digest helper reads false
+PASS  a verified factor on a non-admin never flips the helper
+
+[aal1-matrix] 19/19 checks passed

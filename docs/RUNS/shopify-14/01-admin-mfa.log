@@ -1,0 +1,86 @@
+Shopify item 14 — admin acceptance evidence (step 3)
+File: docs/RUNS/shopify-14/01-admin-mfa.log
+Command: TMPDIR=/home/hatch/workspace/orderly-item14/.tmp npm run test:admin   (run as user pgtest via runuser; embedded-postgres refuses root)
+Date: 2026-12-05 16:54:41 EET to 2026-12-05 16:55:54 EET
+Commit: afa8c49a86d9901cae5a744581ea5dac045f9b21
+Environment: local run, embedded PostgreSQL (pg-harness startServer/freshDb), work copy /home/hatch/workspace/orderly-item14, tests run as pgtest with TMPDIR=/home/hatch/workspace/orderly-item14/.tmp
+Exit code: 0
+Assertions: [admin-mfa] 70/70 checks passed;
+Verdict line: (none — plain pass/fail suite; see the checks-passed lines below)
+--- raw output below (verbatim, except the redaction above) ---
+
+> orderly@0.1.0 test:admin
+> node scripts/admin-mfa-check.mjs
+
+PASS  admin_stats as normal user (aal1)  - forbidden
+PASS  admin_stats as normal user with aal2  - forbidden
+PASS  admin_stats as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_stats as authenticated role without a user  - not_authenticated
+PASS  admin_stats as admin with MFA (aal2)  - allowed
+PASS  admin_list_sellers as normal user (aal1)  - forbidden
+PASS  admin_list_sellers as normal user with aal2  - forbidden
+PASS  admin_list_sellers as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_list_sellers as authenticated role without a user  - not_authenticated
+PASS  admin_list_sellers as admin with MFA (aal2)  - allowed
+PASS  admin_audit_log as normal user (aal1)  - forbidden
+PASS  admin_audit_log as normal user with aal2  - forbidden
+PASS  admin_audit_log as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_audit_log as authenticated role without a user  - not_authenticated
+PASS  admin_audit_log as admin with MFA (aal2)  - allowed
+PASS  admin_get_settings as normal user (aal1)  - forbidden
+PASS  admin_get_settings as normal user with aal2  - forbidden
+PASS  admin_get_settings as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_get_settings as authenticated role without a user  - not_authenticated
+PASS  admin_get_settings as admin with MFA (aal2)  - allowed
+PASS  admin_set_seller_status as normal user (aal1)  - forbidden
+PASS  admin_set_seller_status as normal user with aal2  - forbidden
+PASS  admin_set_seller_status as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_set_seller_status as authenticated role without a user  - not_authenticated
+PASS  admin_set_seller_status as admin with MFA (aal2)  - allowed
+PASS  admin_update_settings as normal user (aal1)  - forbidden
+PASS  admin_update_settings as normal user with aal2  - forbidden
+PASS  admin_update_settings as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_update_settings as authenticated role without a user  - not_authenticated
+PASS  admin_update_settings as admin with MFA (aal2)  - allowed
+PASS  admin_stats as anon is denied  - permission denied for function admin_stats
+PASS  admin_list_sellers as anon is denied  - permission denied for function admin_list_sellers
+PASS  admin_audit_log as anon is denied  - permission denied for function admin_audit_log
+PASS  admin_get_settings as anon is denied  - permission denied for function admin_get_settings
+PASS  admin_set_seller_status as anon is denied  - permission denied for function admin_set_seller_status
+PASS  admin_update_settings as anon is denied  - permission denied for function admin_update_settings
+PASS  only the aal2 admin call changed seller B (suspended)
+PASS  exactly 2 audit rows from the 2 allowed mutations  - seller.status_changed,settings.updated
+PASS  audit rows store no email and no free-form personal data
+PASS  settings keep only allowlisted keys  - platformName,supportWelcome,maintenanceMode,supportWhatsapp,supportAgentName,freePlanMonthlyOrders
+PASS  settings values are sanitized  - +201000000
+PASS  invalid settings are rejected  - invalid_settings
+PASS  invalid seller status is rejected  - invalid_status
+PASS  admin_access: normal user is not admin
+PASS  admin_access: admin at aal1 reports aal1
+PASS  admin_access: admin at aal2 reports aal2
+PASS  service_role cannot UPDATE audit_log  - permission denied for table audit_log
+PASS  service_role cannot TRUNCATE audit_log  - permission denied for table audit_log
+PASS  audit insert with a password key is rejected  - audit_details_rejected
+PASS  audit insert with nested key "access_token" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "phone" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "customer_address" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "email" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "service_role_key" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "Authorization" is rejected  - audit_details_rejected
+PASS  actor_email is forced to NULL on insert
+PASS  a non-owner role cannot use the maintenance flag even with DELETE granted  - audit_log_is_append_only
+PASS  even the owner cannot delete directly (only through audit_log_purge)  - audit_log_is_append_only
+PASS  even the owner cannot TRUNCATE directly  - audit_log_is_append_only
+PASS  purge refuses retention under 90 days  - retention_too_short
+PASS  owner purge removes only rows older than the retention  - removed=1
+PASS  the purge itself is recorded in the audit log  - audit.purged
+PASS  maintenance flag is switched off again after the purge
+PASS  bootstrap writes exactly one audit row (no email)
+PASS  a later claim is refused once an admin exists
+PASS  unique index alone blocks a second bootstrap row  - duplicate key value violates unique constraint "admins_single_bootstrap"
+PASS  claiming for an unknown user id is rejected  - unknown_user
+PASS  a signed-in user cannot call claim_first_admin  - permission denied for function claim_first_admin
+PASS  bootstrap race: 5 rounds x 12 concurrent connections produced exactly 5 winners  - winners=5
+PASS  bootstrap race: exactly one admin row per database  - rows=5
+
+[admin-mfa] 70/70 checks passed
