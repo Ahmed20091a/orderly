@@ -31,7 +31,12 @@ As of 2026-12-05 06:35Z (08:35 EET). All times in this section are UTC, with EET
   06:21:28Z, expires 2026-12-12T06:21:27Z (seven days, the `*/15` retention), with the guard
   lines "Newest real backup artifact was created 2026-12-05T05:23:59Z (56 minutes ago)" and
   "GUARD DECISION: run the backup". Drill 47489523499 passed on that artifact with a
-  13-minute snapshot age.
+  13-minute snapshot age. The guard's skip path and the drill's pass-over are observed live too:
+  scheduled run 47495480518 (07:43:31Z, head 673e3bf) found a real artifact created 07:42:44Z,
+  logged "GUARD DECISION: skip (a real backup is under 50 minutes old)", concluded success in
+  5 s and uploaded nothing; drill 47495522700 then logged "Scheduled run 47495480518 succeeded
+  with no unexpired backup artifact (guard-skipped or artifact expired)", used artifact
+  15919357782 from 47488366832 with an 84-minute snapshot age, and passed every check.
   Update 2026-12-05 05:10Z, pre-guard hourly evidence: scheduled run 47478876976 (04:29:00Z,
   6 minutes after its slot) ran on commit 348ef99, which was the hourly cron with no guard and
   a different retention expression. It succeeded and made artifact 15915048407 (7-day

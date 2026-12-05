@@ -43,7 +43,10 @@ previously stated here is withdrawn. Update 06:35Z: the deployed workflow is now
 cron `*/15 * * * *` with the artifact-based guard, plus the unguarded daily run; the hourly cron
 is gone. Scheduled run 47488366832 (06:19:59Z, head 796ef73) made artifact 15919357782 (213,124
 bytes, created 06:21:28Z, expires 2026-12-12T06:21:27Z, seven days) with the guard deciding to
-run, and drill 47489523499 passed on it with a 13-minute snapshot age.
+run, and drill 47489523499 passed on it with a 13-minute snapshot age. Pass-over observed live
+as well: scheduled run 47495480518 (07:43:31Z) skipped because a real artifact existed from
+07:42:44Z, and drill 47495522700 passed over it, used artifact 15919357782 from 47488366832 at
+an 84-minute snapshot age, and passed every check.
 `pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; `*/15` runs keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts (note: `schema_md5` is a limited column-metadata fingerprint, not a full schema-definition fingerprint), and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`, which prints only table names with PASS/FAIL. The bundle also carries `prod-extensions.txt`, compared against the restored database in two parts (extensions on both sides must match exactly; Supabase-managed production-only extensions and the workflow-created restore-only `pg_trgm` are recorded as expected differences, anything else fails), and `prod-schema.sql`, diffed against a fresh schema-only dump of the restored database to prove policy, function, trigger, and index definitions match.
 Included: all app tables (33) with RLS policies, functions, triggers, and `auth.users`, `auth.identities`, `auth.mfa_factors` (admin TOTP factor).
 NOT included: Supabase dashboard settings, role passwords, Storage objects, Edge secrets, Vercel and GitHub settings.
