@@ -2,20 +2,24 @@
 
 ## Current operational status
 
-As of 2026-12-05:
+As of 2026-12-05 03:27 EET:
 
-- GitHub Actions execution: BLOCKED according to owner report.
-- Hourly backup execution: NOT VERIFIED.
-- Daily backup execution: NOT VERIFIED.
-- Weekly restore drill execution: NOT VERIFIED.
-- Latest existing artifact: NOT VERIFIED in this assessment.
-- Current artifact age: NOT VERIFIED.
-- Latest successful restore drill: historical evidence only.
+- GitHub Actions execution: RUNNING. It was blocked from 23:15Z to 00:29Z by metered
+  private-repository usage, and it started again when the repository became public at 00:29Z.
+- Hourly backup execution: VERIFIED. The scheduled run fired on its own: `db-backup` run
+  47458417684, event `schedule`, on aec3baa, green 01:00:31Z to 01:02:06Z, every step passing.
+- Daily backup execution: NOT YET OBSERVED in this cycle. Its cron (`17 2 * * *`) has not come
+  round since Actions restarted.
+- Weekly restore drill execution: NOT YET OBSERVED. Its cron (`30 4 * * 0`) next falls on Sunday;
+  the drill runs recorded in sections a and e remain historical evidence.
+- Latest existing artifact: 15906126487 (`orderly-prod-backup`, 171,513 bytes, created
+  2026-12-05T01:02:03Z, expires 2026-12-12, the seven-day hourly retention).
+- Current artifact age: about 25 minutes at the time of this note.
 - Supabase PITR: UNVERIFIED.
 - Supabase Storage recovery: NOT COVERED.
 
-Historical successful runs remain historical evidence and must
-not be interpreted as proof of current operation.
+Historical successful runs remain historical evidence and are not proof of current operation; the
+hourly line above is the one that is observed, and it names its run id so it can be re-checked.
 
 Read-only assessment. Nothing in this file changes production. This document records workflow evidence by run ID. Detailed production identifiers and timestamps are intentionally omitted.
 
