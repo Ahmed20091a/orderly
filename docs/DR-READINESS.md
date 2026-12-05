@@ -10,15 +10,19 @@ sides. The diff was empty and the log printed `CORE CHECK OK: core row counts an
 
 | check | production | restored copy |
 | --- | --- | --- |
-| orders | 289 / [digest withheld] | identical |
-| sellers | 10 / [digest withheld] | identical |
-| products | 2 / [digest withheld] | identical |
-| order_items | 289 / [digest withheld] | identical |
-| order_payments | 5 / [digest withheld] | identical |
-| order_payments_amount_sum | 89800 | identical |
-| orders_total_sum | 43470.00 | identical |
-| auth_users | 12 | identical |
-| auth_mfa_factors | 1 | identical |
+| orders | count and digest withheld | identical |
+| sellers | count and digest withheld | identical |
+| products | count and digest withheld | identical |
+| order_items | count and digest withheld | identical |
+| order_payments | count and digest withheld | identical |
+| order_payments_amount_sum | sum withheld | identical |
+| orders_total_sum | sum withheld | identical |
+| auth_users | count withheld | identical |
+| auth_mfa_factors | count withheld | identical |
+
+Exact row counts, sums and digests are withheld in this file because it is published with the
+repository. Each check compared the real production value with the restored one and reported
+identical; the comparison itself, not the number, is the evidence.
 
 Schema shape was compared too and matched: tables 36, rls_enabled 36, policies 41, triggers 34,
 functions 157, indexes 73, constraints 153, schema_md5 [digest withheld], plus
