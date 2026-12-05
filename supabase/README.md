@@ -15,8 +15,10 @@
    - `service_role key` → `SUPABASE_SERVICE_ROLE_KEY` (سيرفر فقط، عمره ما يوصل للمتصفح)
 6. حط القيم في `.env.local` وشغّل المشروع. وضع Supabase بيتفعّل لما `NEXT_PUBLIC_SUPABASE_URL` (لازم
    https) و`NEXT_PUBLIC_SUPABASE_ANON_KEY` يبقوا الاتنين موجودين؛ واحد بس منهم بيرفض التشغيل، والإنتاج
-   مش بيرجع لوضع التجربة تلقائيًا لو الإعدادات ناقصة. وضع التجربة بيتفعّل بس بـ `NEXT_PUBLIC_DEMO_MODE=true`
-   وبشرط عدم وجود أي متغير Supabase. القاعدة في `src/lib/mode.ts` والأمثلة في `.env.example`.
+   مش بيرجع لوضع التجربة تلقائيًا لو الإعدادات ناقصة. وضع التجربة بيتفعّل بـ `NEXT_PUBLIC_DEMO_MODE=true`
+   وبشرط عدم وجود أي متغير Supabase، وكمان بره الإنتاج لو البيئة فاضية تمامًا (مفيش أي متغير Supabase
+   ومفيش العلم) بيرجع لوضع التجربة عشان أي checkout جديد يشتغل. القاعدة في `src/lib/mode.ts` والأمثلة
+   في `.env.example`.
 
 ## ملاحظات أمنية
 

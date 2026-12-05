@@ -19,9 +19,9 @@ npm run dev      # http://localhost:3000
 متصفحك فقط (`localStorage`). ده الوضع اللي بيشتغل في النسخة المنشورة للمعاينة.
 
 حسابات البذرة في وضع التجربة (`demo@orderly.app` للبائع و`admin@orderly.app` للإدارة) مش هتقدر تدخل بيها
-بكلمة سر معروفة: كلمة السر بتتولد عشوائي وقت الـ build إلا لو حطيت `NEXT_PUBLIC_DEMO_SEED_PW` للبائع
-و`NEXT_PUBLIC_DEMO_SEED_ADMIN_PW` للإدارة (`src/lib/demo/store/core.ts`)، ومن غير الأخير حساب الإدارة
-مش بيتزرع خالص. أسهل طريق: اعمل حساب من `/register`.
+بكلمة سر معروفة: كلمة السر بتتولد عشوائي وقت التشغيل أول ما المخزن يتزرع في المتصفح، إلا لو حطيت
+`NEXT_PUBLIC_DEMO_SEED_PW` للبائع و`NEXT_PUBLIC_DEMO_SEED_ADMIN_PW` للإدارة وقت الـ build
+(`src/lib/demo/store/core.ts`)، ومن غير الأخير حساب الإدارة مش بيتزرع خالص. أسهل طريق: اعمل حساب من `/register`.
 
 ## التشغيل على Supabase (الوضع الحقيقي)
 

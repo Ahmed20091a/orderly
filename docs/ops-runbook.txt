@@ -7,7 +7,7 @@ ORDERLY - OPERATIONS NOTES
 - Manual fallback (database owner only): delete from auth.users where id = '<user id>'. Cascades handle the rest.
 
 2) Backup and restore
-- The free Supabase plan has no managed backups and no point-in-time restore (recorded in docs/DR-READINESS.md section g). The repository's own encrypted backups are the whole recovery position: db-backup runs hourly and daily, and restore-drill proves the newest one restores. Before any risky change, export the data with pg_dump using the database password (from the vault) and keep the file private.
+- The free Supabase plan has no managed backups and no point-in-time restore (recorded in docs/DR-READINESS.md section g). The repository's own encrypted backups are the whole recovery position: db-backup runs hourly and daily, and restore-drill restores the artifact of the latest scheduled run (it fails rather than falling back if that run did not complete successfully). Before any risky change, export the data with pg_dump using the database password (from the vault) and keep the file private.
 - The schema travels inside the dump: the pg_dump archive carries the public and auth schemas, so a restore loads it in one step. The migration set is still proven continuously: scripts/lib/pg-harness.mjs applies every file in supabase/migrations (0001 to the highest number; `ls supabase/migrations | wc -l` counts them) to an empty database in every test run.
 - Restore order (docs/RECOVERY.md): restore the dump directly with pg_restore --no-owner --exit-on-error into a new empty project (do not apply migrations first), run the schema/count/checksum comparisons, redo the Auth settings, then set the environment variables on Vercel and deploy.
 

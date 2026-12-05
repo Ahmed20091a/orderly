@@ -7,7 +7,7 @@ One de-duplicated state document. Detail and evidence per release: docs/RELEASE-
 - Fallback mirror on Cloudflare (same source, same prod database, noindex): https://orderly-mirror.ahmedahmed2009ar.workers.dev. Unused unless the main host fails. Free-tier CPU limits are unmeasured.
 - Staging: separate Supabase project and Vercel alias, behind Vercel login (SSO), used for tests only.
 - Database: Supabase, migrations up to 0142 (`ls supabase/migrations | wc -l`). Mail: Brevo (free cap 300 a day, owner alert at 250 and 290).
-- Backups: encrypted pg_dump hourly (artifacts kept 7 days) and daily (kept 30 days), age-encrypted to the owner recipient. restore-drill runs weekly and restores the newest backup into an isolated PostgreSQL 17 container, comparing schema, per-table counts and SHA-256 checksums; backup-selftest runs weekly with a throwaway key. Only the owner holds the key. A recovery into a new Supabase project has not been run. Steps: docs/RECOVERY.md.
+- Backups: encrypted pg_dump hourly (artifacts kept 7 days) and daily (kept 30 days), age-encrypted to the owner recipient. restore-drill runs weekly, selects the latest scheduled backup run (if that run did not complete successfully it fails instead of falling back to an older one) and restores that artifact into an isolated PostgreSQL 17 container, comparing schema, per-table counts and SHA-256 checksums; backup-selftest runs weekly with a throwaway key. Only the owner holds the key. A recovery into a new Supabase project has not been run. Steps: docs/RECOVERY.md.
 
 ## Security posture (what is proven, and where)
 - Admin: one admin, TOTP required (proven on staging with a real factor; not on prod), noindex, no extra path hiding by choice.
