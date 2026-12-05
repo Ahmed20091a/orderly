@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 18:21 EET (قسم «ours»: نصا البندين 2 و3 النهائيان + ملف الأدلة docs/RUNS/ours/02-perf-ab-evidence.md — البنود لسه open بانتظار التقييم)",
+ "updated": "2026-12-05 18:25 EET (تصحيح كوميت المنطقة في صفّي السرعة 1 و11 + حذف جملة التصحيح من بند ours 1 — البنود لسه open)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -385,7 +385,7 @@
     [
      "fixed",
      "الدوال بعيدة عن قاعدة البيانات",
-     "كان مسجل إنها اتحلت 30/11 (دبلن) وده ما كانش صح: القياس يوم 5/12 لقي النشر لسه على dub1 والقاعدة على eu-west-1. اتنقلت الدوال لـ lhr1 (لندن، أقرب منطقة Vercel لأيرلندا) في commit 9d7e0aa، والنشر نشط ومتأكد: x-vercel-id بيرجع pdx1::lhr1. ملاحظة: eu-west-1 اسم منطقة AWS/Supabase مش اسم منطقة Vercel، وأول محاولة نشر فشلت بـ invalid region selector."
+     "كان مسجل إنها اتحلت 30/11 (دبلن) وده ما كانش صح: القياس يوم 5/12 لقي النشر لسه على dub1 والقاعدة على eu-west-1. اتنقلت الدوال لـ lhr1 (لندن، أقرب منطقة Vercel لأيرلندا) في commit 9dbb520a، والنشر نشط ومتأكد: x-vercel-id بيرجع pdx1::lhr1. ملاحظة: eu-west-1 اسم منطقة AWS/Supabase مش اسم منطقة Vercel، وأول محاولة نشر فشلت بـ invalid region selector. (تصحيح 5/12: الرقم اللي كان مكتوب 9d7e0aa هو كوميت التوثيق، وتغيير المنطقة في 9dbb520a.)"
     ],
     [
      "fixed",
@@ -435,7 +435,7 @@
     [
      "fixed",
      "قرار منطقة التشغيل dub1 مقابل eu-west-1",
-     "اتقرر واتنفذ 5/12: الدوال على lhr1 (لندن) جنب قاعدة eu-west-1 بدل dub1 (كل رحلة قاعدة كانت بتعدي ~5000 كم). النشر 9d7e0aa نشط ومتأكد من x-vercel-id: pdx1::lhr1. لسه مفيش قياس لتفاعل الأزرار على جلسة تاجر حقيقية."
+     "اتقرر واتنفذ 5/12: الدوال على lhr1 (لندن) جنب قاعدة eu-west-1 بدل dub1 (كل رحلة قاعدة كانت بتعدي ~5000 كم). النشر 9dbb520a نشط ومتأكد من x-vercel-id: pdx1::lhr1. لسه مفيش قياس لتفاعل الأزرار على جلسة تاجر حقيقية. (تصحيح 5/12: الرقم اللي كان مكتوب 9d7e0aa هو كوميت التوثيق، وتغيير المنطقة في 9dbb520a.)"
     ],
     [
      "open",
@@ -706,7 +706,7 @@
     [
      "open",
      "السرعة جولة 1: الدوال في lhr1 + كاش موديل الـ 3D + تحميله وقت الفراغ",
-     "الشغل: vercel.json regions بقى lhr1 (أقرب منطقة Vercel لقاعدة eu-west-1) في 9dbb520a؛ وnext.config بيدي /models/* كاش أسبوع + stale-while-revalidate، والـ mascot-switch بقى يبدأ تحميل الموديل بعد load في وقت الفراغ، في 695dc836. القياس قبل/بعد: load event لصفحة /login كان 2034ms والموديل لوحده 1292ms، وبعد النشر بقى 522-776ms (الوسيط ~630)، والموديل بيبدأ 936-1197ms بعد الـ load. تحقق حي 5/12 18:09 EET (docs/RUNS/ours/01-ttfb-public.txt): x-vercel-id على / و/login بيرجع pdx1::lhr1، و/models/robot.glb بيرجع cache-control: public, max-age=604800, stale-while-revalidate=86400 بطول 1,441,832 بايت، وTTFB من صندوقنا (مش من مصر): / p50=0.249s p95=0.388s، و/login p50=0.234s p95=0.257s. CI: run 47523198079 على 695dc836 كله أخضر (secrets + PostgreSQL + tests). تصحيح لصفوف السجل: صف السرعة 1 و11 بينسبوا نشر المنطقة لـ 9d7e0aa، وده كوميت التوثيق اللي أضاف صف 13 (13:09:21Z)؛ كوميت تغيير المنطقة هو 9dbb520a (13:09:20Z). مش متحقق من المستودع: أرقام load event قبل/بعد جاية من قياس في المتصفح السحابي على الإنتاج، وملف اللقطة الخام مش محفوظ في المستودع."
+     "الشغل: vercel.json regions بقى lhr1 (أقرب منطقة Vercel لقاعدة eu-west-1) في 9dbb520a؛ وnext.config بيدي /models/* كاش أسبوع + stale-while-revalidate، والـ mascot-switch بقى يبدأ تحميل الموديل بعد load في وقت الفراغ، في 695dc836. القياس قبل/بعد: load event لصفحة /login كان 2034ms والموديل لوحده 1292ms، وبعد النشر بقى 522-776ms (الوسيط ~630)، والموديل بيبدأ 936-1197ms بعد الـ load. تحقق حي 5/12 18:09 EET (docs/RUNS/ours/01-ttfb-public.txt): x-vercel-id على / و/login بيرجع pdx1::lhr1، و/models/robot.glb بيرجع cache-control: public, max-age=604800, stale-while-revalidate=86400 بطول 1,441,832 بايت، وTTFB من صندوقنا (مش من مصر): / p50=0.249s p95=0.388s، و/login p50=0.234s p95=0.257s. CI: run 47523198079 على 695dc836 كله أخضر (secrets + PostgreSQL + tests). مش متحقق من المستودع: أرقام load event قبل/بعد جاية من قياس في المتصفح السحابي على الإنتاج، وملف اللقطة الخام مش محفوظ في المستودع."
     ],
     [
      "open",
