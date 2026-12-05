@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 17:59 EET (بند شوبيفاي 14: أُغلق — تقييم المراجع 100/100 APPROVED)",
+ "updated": "2026-12-05 18:13 EET (قسم «ours» بنود فريق Instinct أُضيف — 6 بنود open بانتظار تقييم Muse)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -699,6 +699,42 @@
      "6c13dfc: latest-wins guard للتحميل الأول والبحث وunmount، 4 اختبارات سباق"
     ]
    ]
+  },
+  {
+   "id": "ours",
+   "items": [
+    [
+     "open",
+     "السرعة جولة 1: الدوال في lhr1 + كاش موديل الـ 3D + تحميله وقت الفراغ",
+     "الشغل: vercel.json regions بقى lhr1 (أقرب منطقة Vercel لقاعدة eu-west-1) في 9dbb520a؛ وnext.config بيدي /models/* كاش أسبوع + stale-while-revalidate، والـ mascot-switch بقى يبدأ تحميل الموديل بعد load في وقت الفراغ، في 695dc836. القياس قبل/بعد: load event لصفحة /login كان 2034ms والموديل لوحده 1292ms، وبعد النشر بقى 522-776ms (الوسيط ~630)، والموديل بيبدأ 936-1197ms بعد الـ load. تحقق حي 5/12 18:09 EET (docs/RUNS/ours/01-ttfb-public.txt): x-vercel-id على / و/login بيرجع pdx1::lhr1، و/models/robot.glb بيرجع cache-control: public, max-age=604800, stale-while-revalidate=86400 بطول 1,441,832 بايت، وTTFB من صندوقنا (مش من مصر): / p50=0.249s p95=0.388s، و/login p50=0.234s p95=0.257s. CI: run 47523198079 على 695dc836 كله أخضر (secrets + PostgreSQL + tests). تصحيح لصفوف السجل: صف السرعة 1 و11 بينسبوا نشر المنطقة لـ 9d7e0aa، وده كوميت التوثيق اللي أضاف صف 13 (13:09:21Z)؛ كوميت تغيير المنطقة هو 9dbb520a (13:09:20Z). مش متحقق من المستودع: أرقام load event قبل/بعد جاية من قياس في المتصفح السحابي على الإنتاج، وملف اللقطة الخام مش محفوظ في المستودع."
+    ],
+    [
+     "open",
+     "السرعة جولة 2: session_bundle + dashboardBundleAction (نداء واحد للجلسة ونداء واحد للداشبورد)",
+     "الشغل في 0b805d08: migration 0143_session_bundle بترجع صف البائع وفلاج الأدمن وفلاج العميل في نداء واحد بدل 3-4 نداءات متسلسلة في getSessionAction، ولو الدالة مش موجودة أو رمت خطأ بيرجع للقراءات القديمة ففشل المايجريشن ما يقفلش الدخول؛ وdashboardBundleAction بيجمّع 4 server actions (طلبات، بائع، إعدادات المنصة، إعدادات المتجر) اللي كل واحدة كانت بتتحقق من الجلسة لوحدها (8 رحلات قاعدة للصفحة) في نداء واحد بجلسة واحدة، و/dashboard و/dashboard/orders بيستخدموه؛ وORDER_COLS/ITEM_COLS اتنقلوا لـ src/lib/api/columns.ts. بعدها 1b77a1c9 ضاف session_bundle لقائمة الـ SECURITY DEFINER المراجعة (الـ acl-audit كان فاشل على 0b805d0)، وf6bf9a83 ظبط الـ pg_proc reverse check اللي كان لسه بيفشل على session_bundle (38/38 محليًا). المقاس (نفس الطريقة في القياسين، على orderly-eg.vercel.app، متجر تجريبي مؤقت، ديسكتوب 1920x993، تحميل المستند الكامل، وقراءة performance.getEntriesByType(\"resource\") بعد 8 ثواني): صفحة /dashboard/orders — الوقت لحد آخر جلب داتا 3479ms و3484ms، وTTFB للمستند 717-764ms قبل؛ وبعد التغيير 2387ms و2646ms، وTTFB 608-674ms. ملاحظة أمانة: التقرير اللي وصّل الأرقام بيسمّي القياس القبلي 1b77a1c والبعدي 0b805d0، وده ما يتفقش مع ترتيب الكوميتات، لأن 0b805d08 هو كوميت التغيير نفسه و1b77a1c9 كوميت لاحق بيشمله، فالتسميتين محتاجين تأكيد من اللي قاس. ملف اللقطة الخام موجود عند وكيل تاني ومش في المستودع، فالأرقام مسجلة هنا كمُبلّغة وملفها الخام لسه مش متاح. CI: كوميت 0b805d08 نفسه كان أحمر (secrets وPostgreSQL فاشلين)، وأول رن أخضر على شجرة بتشمله هو run 47526280564 على f6bf9a83 (secrets + PostgreSQL + tests كلهم success)."
+    ],
+    [
+     "open",
+     "الداشبورد: إيقاف prefetch السايدبار + تصحيح الادعاء للقياس الحقيقي",
+     "1e9cb9fb: روابط السايدبار بقت تتحمّل لما تتداس بدل ما كلها تتعمل لها prefetch عند أول نظرة (أول قياس قال 15-16 طلب للصفحة، 10-15 منهم prefetch رندر كامل 380-1150ms بسبب force-dynamic في الـ root layout). 96de6d22: القياس على الإنتاج طلع 0 طلبات prefetch فعلًا، فالفلاج اتحول لحماية من loading boundary مستقبلي، والتعليق في الكود اتكتب بالحقيقة دي بدل ادعاء مكسب مش موجود. البند ده مش تحسين مقاس، هو منع سلوك غير مرغوب + تصحيح ادعاء. CI: run 47530148683 على 96de6d22 أخضر (secrets + PostgreSQL + tests). مش متحقق من المستودع: مفيش ملف قياس خام لعدد طلبات الـ prefetch قبل التغيير، كان من شبكة المتصفح في جلسة حقيقية."
+    ],
+    [
+     "open",
+     "صفحة تفاصيل الطلب: حالة pending لكل زرار بدل تجميد كل الأزرار",
+     "8f8fd7c9: صفحة تفاصيل الطلب كانت بتقلب فلاج busy واحد فكل الست أزرار بتقف من غير spinner ومن غير ما تعرف أي واحد شغال؛ كل زرار بقى ليه pending خاص، وزراير الكوبون في /dashboard/offers ما بقتش تقبل دوسة تانية أثناء الحفظ. CI: كوميت التغيير 8f8fd7c9 كان فيه secrets وPostgreSQL فاشلين لأسباب الشجرة وقتها، وأول رن أخضر على شجرة بتشمله هو run 47526578291 على e0886a85. مش متحقق: مفيش اختبار آلي للواجهة ولا لقطة شاشة قبل/بعد بتثبت السلوك."
+    ],
+    [
+     "open",
+     "صفحات /demo العامة (متجر + داشبورد + تتبع)",
+     "e0886a85: src/app/demo/{page,dashboard,track/[id]} + بيانات متجر تجريبي في src/lib/demo/sample.ts، noindex على التلاتة + Disallow في robots.ts، كارت في الصفحة الرئيسية ولينك في الفوتر، واختبارات src/tests/demo-pages.test.ts. التحقق وقت الكوميت (من رسالة الكوميت): typecheck نضيف، 70 ملف / 563 اختبار، وnext build طلّع التلات راوتس dynamic. CI: run 47526578291 على e0886a85 أخضر (secrets + PostgreSQL + tests). مش متحقق من المستودع: مفيش لوج خام لتشغيل الاختبارات والبناء، الأرقام من رسالة الكوميت، ومفيش لقطة شاشة للصفحات."
+    ],
+    [
+     "open",
+     "صفحة /how-it-works بدل anchor في النافبار",
+     "c668d865: لينك إزاي بيشتغل في النافبار كان بيوصل لـ anchor جوه الصفحة الرئيسية، وبقى يوصل لصفحة شرح كاملة src/app/how-it-works/page.tsx مع sitemap ولينك في الفوتر. التحقق وقت الكوميت: typecheck، 555/555 اختبار، وnext build على الشجرة المدمجة. CI: كوميت التغيير c668d865 كان أحمر (secrets + PostgreSQL)، وأول رن أخضر على شجرة بتشمله هو run 47526578291 على e0886a85. مش متحقق: مفيش لوج خام ولا تحقق بصري متسجل (لقطة شاشة) للصفحة."
+    ]
+   ],
+   "title": "بنود فريق Instinct (شغلنا) — بتتقيّم من Muse"
   }
  ],
  "video": "MEDOCODE 'أفهم متحفظش' (scalable-website), 2:34, ASR caption track read in full 13:46 EET: the 6 steps match; 2 small under-scopes added"

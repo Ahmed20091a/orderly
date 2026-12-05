@@ -1,0 +1,76 @@
+# TTFB, production https://orderly-eg.vercel.app
+# taken: 2026-12-05 18:09:49 EET
+# client: our sandbox (not Egypt)
+# server build: {"commit":"4d5adf1aeb37e9760d5d94d915b60676767fc54e","short":"4d5adf1","source":"vercel-git","builtAt":null,"environment":"production","deployment":"orderly-g3ltxws18-ahmed-eid4.vercel.app","checkedAt":"2026-12-05T16:09:50.062Z"}
+# command: for i in $(seq 1 30); do curl -s -o /dev/null -w '%{time_starttransfer}\n' https://orderly-eg.vercel.app<PAGE>; done
+== page / (n=30, seconds)
+     1	0.388123
+     2	0.325871
+     3	0.248139
+     4	0.245443
+     5	0.258014
+     6	0.360926
+     7	0.261020
+     8	0.242314
+     9	0.249518
+    10	0.238175
+    11	0.252212
+    12	0.242968
+    13	0.255691
+    14	0.243255
+    15	0.263489
+    16	0.245320
+    17	0.249223
+    18	0.247252
+    19	0.267933
+    20	0.559712
+    21	0.236569
+    22	0.239858
+    23	0.266635
+    24	0.239739
+    25	0.241559
+    26	0.237039
+    27	0.262583
+    28	0.248772
+    29	0.237940
+    30	0.248929
+p50=0.249 p95=0.388 min=0.237 max=0.560
+== page /login (n=30, seconds)
+     1	0.239305
+     2	0.240815
+     3	0.256751
+     4	0.241651
+     5	0.252132
+     6	0.232038
+     7	0.234041
+     8	0.239757
+     9	0.239304
+    10	0.232295
+    11	0.238872
+    12	0.231887
+    13	0.242282
+    14	0.231394
+    15	0.256255
+    16	0.227562
+    17	0.232891
+    18	0.232941
+    19	0.228809
+    20	0.229353
+    21	0.243320
+    22	0.233053
+    23	0.237297
+    24	0.239197
+    25	0.232932
+    26	0.267928
+    27	0.243498
+    28	0.233627
+    29	0.233997
+    30	0.233798
+p50=0.234 p95=0.257 min=0.228 max=0.268
+== robot model headers
+HTTP/2 200 
+cache-control: public, max-age=604800, stale-while-revalidate=86400
+x-vercel-id: pdx1::8dh7f-1796487010027-56b5d48f780b
+content-length: 1441832
+== region header on /
+x-vercel-id: pdx1::lhr1::6kzzj-1796487010220-d81a45131deb
