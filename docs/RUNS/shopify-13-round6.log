@@ -87,7 +87,7 @@ PASS  a second stopServer() call does not break anything
 
 ================================================================================
 RUN 3/3: FIX-15 sixth run — initialization failure (wrong DATABASE_URL)
-Command: PG_HARNESS_ALLOW_EXTERNAL=1 DATABASE_URL=postgres://postgres@192.0.2.1:5432/postgres node scripts/ddl-role-guard-negative-control.mjs
+Command: PG_HARNESS_ALLOW_EXTERNAL=1 DATABASE_URL=<unroutable TEST-NET host, password and URL form removed> node scripts/ddl-role-guard-negative-control.mjs
 Exit code: 1
 Assertions: [ddl-role-guard-negative-control] 0/1 (1 failed: 'run: initialization completed without an unexpected error')
 Injection verdict: (none - untagged init failure: FAIL  run: initialization completed without an unexpected error, serverStarted=false; suite.finish() and stopServer() still ran, exit 1 as required)
