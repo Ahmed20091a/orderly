@@ -1,6 +1,9 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { GatewayId } from "./catalog";
 
+/** GCM authentication tag length in bytes. Pinned so a truncated tag can never be accepted. */
+export const AUTH_TAG_LENGTH = 16;
+
 function key(env: NodeJS.ProcessEnv = process.env): Buffer | null {
   const raw = env.GATEWAY_SEAL_KEY;
   if (!raw || raw.length < 32) return null;
@@ -25,10 +28,14 @@ export function unseal(id: GatewayId | string, blob: string, env: NodeJS.Process
   try {
     const raw = Buffer.from(blob, "base64url");
     if (raw.length < 29) return null;
-    const decipher = createDecipheriv("aes-256-gcm", k, raw.subarray(0, 12));
+    // Pin the tag length: without authTagLength Node accepts a tag as short as 4 bytes,
+    // so a truncated tag would be verified against fewer bits than the cipher intends.
+    const tag = raw.subarray(12, 12 + AUTH_TAG_LENGTH);
+    if (tag.length !== AUTH_TAG_LENGTH) return null;
+    const decipher = createDecipheriv("aes-256-gcm", k, raw.subarray(0, 12), { authTagLength: AUTH_TAG_LENGTH });
     decipher.setAAD(Buffer.from(id));
-    decipher.setAuthTag(raw.subarray(12, 28));
-    const text = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+    decipher.setAuthTag(tag);
+    const text = Buffer.concat([decipher.update(raw.subarray(12 + AUTH_TAG_LENGTH)), decipher.final()]).toString("utf8");
     const parsed = JSON.parse(text);
     return parsed && typeof parsed === "object" ? (parsed as Record<string, string>) : null;
   } catch {
