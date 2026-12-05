@@ -1,6 +1,6 @@
-# FIX-01 + FIX-02 (before) — production evidence, reported by the reviewers
+# FIX-01 + FIX-02 (before and after) — production evidence, reported by the reviewers
 #
-# Source: Instinct + ChatGPT, 2026-12-05 20:17 EET. Recorded here LITERALLY as
+# Source: Instinct + ChatGPT, 2026-12-05. Recorded here LITERALLY as
 # reported. NOT re-run by Muse; Muse has no production DB access and did not
 # perform these steps. Do not present the local results in
 # 02-forgery-before-after.log as production proof; the runs below are the
@@ -53,13 +53,49 @@
 # (The forged-actor row was observed inside the transaction and rolled back
 # with it, so no row with the forged actor persists.)
 
-### FIX-02 AFTER 0144 — NOT EXECUTED
+### 0144 APPLIED to production — with Ahmed's explicit approval (20:28 EET)
 
-# Waiting for Ahmed's explicit approval to apply 0144 to production. No
-# application and no attempt before that. Muse must not apply it.
-# The production before/after pair stays "not executed" until approval, with
-# re-execution steps in supabase/tests/security-10-forgery-prod.sql (run the
-# 'before' phase first, then apply 0144 on approval, then the 'after' phase).
+# What was applied, literally: the committed migration file
+# supabase/migrations/0144_trusted_actor_all_audit_writers.sql,
+# md5 5f578cfbb194fa209e1dc8c95ffc93a6, 479 lines, wrapped in
+# begin; ... commit; and run in the SQL editor on the production database.
+# Supabase showed a "destructive operations" warning (because of the
+# REVOKE lines) and Run query was confirmed. Result: Success. No rows
+# returned.
+#
+# (Muse verified the md5 and line count against the pack file and the
+# committed file on origin/main: both 5f578cfbb194fa209e1dc8c95ffc93a6,
+# 479 lines. The applied file is byte-identical to the pack's file.)
+#
+# Post-application verification (read-only):
+# - public.trusted_actor() exists, its ACL is {postgres=X/postgres} only,
+#   and authenticated and anon are denied execute.
+# - All 16 audit writers now call trusted_actor() in their real
+#   definitions (count 16).
+# - schema_migrations has a 0144 row.
+# - The definition fingerprint of audit_order_change changed from
+#   09a09987290cdc810479aa6afa87db06 to 52d6aa68ad4c2c8d2c34fed62d24c364.
+# - The migration itself wrote nothing: audit_log row count 185 and
+#   highest id 251 as they were, order count 289, and order dded5981
+#   still "Clean Buyer".
+
+### FIX-02 AFTER 0144 — EXECUTED on production
+
+# Same forged claim, inside one transaction that throws an exception to
+# roll back. Literal message text:
+# FIX02AFTER session_user=postgres auth_uid=11111111-1111-4111-8111-111111111111 trusted_actor=NULL rows_after_update=0 last_actor=NULL
+#
+# Meaning (as reported): auth.uid() still returns the forged id,
+# trusted_actor() returns NULL, the UPDATE wrote no audit row
+# (order.edited skipped), and order.deleted was written with actor NULL
+# instead of naming someone.
+#
+# After the test: highest id still 251, count 185, zero rows with the
+# forged actor, the order as-is, order count 289.
+#
+# The production before/after pair is now complete: BEFORE (forged actor
+# recorded) and AFTER (actor null / no row). Re-execution steps remain in
+# supabase/tests/security-10-forgery-prod.sql.
 
 ### CAVEAT 2 (new register row, NOT item-10 work)
 
