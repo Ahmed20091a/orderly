@@ -11,11 +11,13 @@ The db-backup workflow schedules:
 - Thirty-day retention for daily and manual artifacts.
 
 The restore-drill workflow runs weekly and can also be started
-manually.
+manually. It drills the artifact of the latest successful scheduled
+`db-backup` run and requires the snapshot to be under 60 minutes old,
+measured from `snapshot_epoch` in `backup-metadata.txt`.
 
 These are configured schedules, not proof that jobs are currently
 running. GitHub Actions billing restrictions may prevent execution.
-`pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; hourly runs keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts, and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`.
+`pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; hourly runs keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts (note: `schema_md5` is a limited column-data check, not a full schema fingerprint), and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`, which prints only table names with PASS/FAIL. The bundle also carries `prod-extensions.txt`, compared against the restored database, and `prod-schema.sql`, diffed against a fresh schema-only dump of the restored database to prove policy, function, trigger, and index definitions match.
 Included: all app tables (33) with RLS policies, functions, triggers, and `auth.users`, `auth.identities`, `auth.mfa_factors` (admin TOTP factor).
 NOT included: Supabase dashboard settings, role passwords, Storage objects, Edge secrets, Vercel and GitHub settings.
 
@@ -41,11 +43,16 @@ A restored project gets NEW API keys (anon, service role) and a new URL, unless 
 1. Download the newest `db-backup` artifact from GitHub Actions (owner account).
    Verify its SHA-256 checksum.
    Decrypt the encrypted bundle using the authorized private key.
-   Extract prod.dump, prod-checks.txt and prod-core.txt.
+   Extract prod.dump, prod-checks.txt, prod-core.txt, prod-extensions.txt,
+   backup-metadata.txt, and prod-schema.sql.
    Restore prod.dump into the approved isolated target.
 2. Create a new Supabase project. In the SQL editor enable extensions pgcrypto and pg_trgm as in the live project.
 3. `pg_restore --no-owner -d "<new connection string>" prod.dump` (the restore drill uses this same command shape against its isolated PostgreSQL 17 database; the archive itself contains the `public` and `auth` schemas selected by the backup). Ignore "already exists" only for expected built-in schemas, and investigate any other error.
 4. Run `scripts/backup-checks.sql` on the new project and compare its table counts and schema checks with `prod-checks.txt` from the same encrypted artifact. Then run `scripts/backup-core-checks.sql` and compare every public/auth table's row count and deterministic SHA-256 checksum with `prod-core.txt` from that artifact using `scripts/compare-backup-core-checks.py`. Both comparisons must match exactly before continuing; count comparison alone is not sufficient.
+Also compare `prod-extensions.txt` with a fresh extension inventory of the new project, and diff
+`prod-schema.sql` against a fresh schema-only dump (`pg_dump --schema-only --no-owner
+--no-privileges -n public -n auth`) of the new project; definition differences must fail the
+check even when counts match.
 5. Redo the Auth settings above, set Vercel envs to the new keys, redeploy, then run /api/health and one login.
 6. Sign in as admin: the TOTP factor returns with the dump. If it does not, follow docs/admin-mfa.md.
 

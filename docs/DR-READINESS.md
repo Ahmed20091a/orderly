@@ -50,6 +50,11 @@ functions 157, indexes 73, constraints 153, schema_md5 [digest withheld], plus
 `RESTORE CHECK OK: restored copy matches production`. The permanent-refund guard still fires on
 the restored copy (`REFUND GUARD OK`).
 
+`schema_md5` is a limited column-data check (column names, types, and defaults); it is not a
+full schema fingerprint — equal object counts do not prove equal definitions. The full definition
+proof is the `prod-schema.sql` diff, which compares the actual definitions of policies,
+functions, triggers, and indexes.
+
 The owner-key link is separately proven by `restore-drill` run 47262685417 (commit 6103986,
 the recorded run time): artifact 15806378103, `sha256sum -c` OK, decrypted with the owner's age
 key, `pg_restore took 0 s`, `DRILL OK`. Its core numbers were taken from a backup made at
@@ -92,8 +97,10 @@ Still missing for a certified DR position:
 1. PITR: unverified (see c). With the configured hourly backup schedule operating, the intended
    recovery point is the newest successful hourly artifact. If hourly execution stops, the
    recovery point falls back to the newest available successful artifact, which may be the daily
-   artifact and may be up to 24 hours old. The actual RPO must be calculated from the creation time
-   of the newest successful artifact; the schedule alone does not prove it.
+   artifact and may be up to 24 hours old. The actual RPO is measured from `snapshot_epoch`,
+   recorded in `backup-metadata.txt` at capture time, not from artifact creation time; the
+   restore drill rejects any snapshot older than 60 minutes, so a green drill proves the selected
+   snapshot was under an hour old when the drill ran. The schedule alone does not prove it.
 2. Auth dashboard settings are hand-rebuilt from a checklist that lives in a doc, not in the
    backup. No export exists.
 3. Vercel and gateway secrets (Brevo SMTP, sealing key, cron secret) are re-entered by hand.
@@ -115,7 +122,14 @@ does not echo the connection string or secret. A single exported repeatable-read
 snapshot is shared by the baseline queries and `pg_dump`.
 
 The updated `restore-drill` compares deterministic per-table SHA-256 checksums and row counts,
-rejects an empty or mismatched table set, and prints expected/actual values with PASS/FAIL.
+rejects an empty or mismatched table set, and prints only the table name with PASS/FAIL — no
+row counts or digests appear in the public workflow logs. It drills the artifact of the latest
+successful scheduled `db-backup` run (not just the newest artifact by name) and requires the
+snapshot to be under 60 minutes old, measured from `snapshot_epoch` in `backup-metadata.txt`.
+It also compares the production extension inventory (`prod-extensions.txt`) against the restored
+database and diffs a schema-only dump (`prod-schema.sql`) against a fresh schema-only dump of
+the restored database, so a changed policy, function, trigger, or index definition fails the
+check even when the object counts are unchanged.
 Its negative control changes only the isolated restored copy and must be detected by the same
 comparison. The success log markers are `CORE CHECK OK`, `RESTORE CHECK OK`, and
 `NEGATIVE CONTROL PASS`.
@@ -149,12 +163,17 @@ redundancy:
 
 - `db-backup` now runs hourly (`cron: "0 * * * *"`) as well as daily (`cron: "17 2 * * *"`). Both runs
   do exactly what the daily run already did: one exported repeatable-read snapshot, `pg_dump`,
-  SHA-256 checks, age encryption to the owner recipient, upload.
+  SHA-256 checks, age encryption to the owner recipient, upload. Each bundle also carries
+  `prod-extensions.txt` (extension inventory), `backup-metadata.txt` (`snapshot_epoch`, source
+  event/run/SHA), and `prod-schema.sql` (schema-only dump).
 - Retention is per run: hourly artifacts are kept 7 days, the daily run and any manual run are kept
-  30 days. Same artifact name, so `restore-drill` always picks the newest one.
-- `restore-drill` runs weekly (`cron: "30 4 * * 0"`) and can also be started manually. It selects
-  the newest non-expired artifact and rejects it if its age exceeds 90 minutes. This is a
-  maximum-age gate, not proof that every selected artifact is less than one hour old.
+  30 days. Same artifact name; `restore-drill` picks the artifact belonging to the latest
+  successful scheduled run, not simply the newest one by name.
+- `restore-drill` runs weekly (`cron: "30 4 * * 0"`) and can also be started manually. It drills
+  the artifact of the latest successful scheduled `db-backup` run and rejects it if the snapshot
+  recorded in `backup-metadata.txt` is older than 60 minutes. A manual artifact cannot mask a
+  failed or missing scheduled run. The 60-minute gate is measured from `snapshot_epoch` (capture
+  time), not from artifact creation time.
 - Both workflows open an issue when they fail, so a missed backup or a failed drill is visible
   without anyone watching the Actions tab.
 
@@ -165,7 +184,8 @@ Artifact storage is about 168 hourly copies at 0.6 MB (~100 MB) plus 30 daily co
 the 500 MB free allowance.
 
 What this buys: the recovery point drops from up to 24 hours to under an hour, and the weekly drill
-tests a copy that is under an hour old instead of a day old.
+proves the selected snapshot was under an hour old (60-minute snapshot-age gate measured from
+`snapshot_epoch`) instead of testing a day-old copy.
 
 What it does not buy, and must not be read as: the project is still one database instance with no
 replica and no failover, so a regional or instance failure is still an outage until a restore
@@ -198,3 +218,12 @@ first hourly run after this note is what proves the schedule, and this file shou
 happens. The exposure that came with the fix: the workflows, their logs and the encrypted artifacts
 are public along with the repository. The workflow prints no secret and the artifact is age-encrypted,
 but the logs and the artifact are now readable by anyone.
+
+## h. Open decisions (undecided, recorded 2026-12-05)
+
+A. `audit_log.actor_email` is excluded from the per-table checksum by design, and the drill
+   verifies it is NULL on every restored row. Whether that loss is acceptable as a privacy
+   policy, or full restoration of the field is required, is undecided.
+B. `scripts/backup-core-checks.sql` loads whole tables into memory with `string_agg` before
+   hashing. That fails closed if it ever hits a memory limit, but no growth limit or
+   chunked/streaming hashing migration has been decided yet.

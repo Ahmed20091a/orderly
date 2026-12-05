@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Strict per-table count and SHA-256 comparison for restore drills."""
+"""Strict per-table count and SHA-256 comparison without exposing values.
+
+Only table names and PASS/FAIL are printed to stdout. Row counts and digests
+are compared but never printed, so public CI logs reveal no data volumes.
+"""
 
 import re
 import sys
@@ -56,22 +60,16 @@ def main():
     actual_names = set(actual)
     same_set = expected_names == actual_names
 
-    print("TABLE | EXPECTED COUNT | ACTUAL COUNT | RESULT")
+    print("TABLE | RESULT")
     failed = not same_set
     for table in sorted(expected_names | actual_names):
         exp = expected.get(table)
         got = actual.get(table)
-        exp_count, _exp_hash = exp if exp else ("MISSING", "MISSING")
-        got_count, _got_hash = got if got else ("MISSING", "MISSING")
         passed = same_set and exp is not None and got is not None and exp == got
         result = "PASS" if passed else "FAIL"
         failed |= not passed
-        print(f"{table} | {exp_count} | {got_count} | {result}")
+        print(f"{table} | {result}")
 
-    if not same_set:
-        missing = sorted(expected_names - actual_names)
-        extra = sorted(actual_names - expected_names)
-        print(f"TABLE SET FAIL: missing={missing}; extra={extra}")
     return 1 if failed else 0
 
 
