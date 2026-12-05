@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 18:36 EET (ملف REVIEW-LOOP.md + «المطلوب من أحمد» في الأمان 18/20/21 والمدفوعات 6 — الحالات زي ما هي)",
+ "updated": "2026-12-05 19:42 EET (الأمان 10: حزمة 0144 + الأدلة المحلية قبل/بعد + 7 صفوف جديدة من اكتشافات البند 10 — البند 10 مفتوح زي ما هو)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -177,7 +177,7 @@
     [
      "open",
      "اختبار هوية الفاعل الحي على البروكشن (ChatGPT شرط 1)",
-     "مؤجل بقرار أحمد"
+     "مفتوح — المراجعة المتفق عليها (Instinct + ChatGPT) 45/100: 20 لا دليل خام على هوية الفاعل في عمليات حقيقية، 20 اختبار التزوير لم يُنفذ على الإنتاج، 10 الصفان بلا فاعل لم يُحسما، 5 لا حزمة اختبار كاملة. التصحيح: migration 0144_trusted_actor_all_audit_writers.sql (ملف فقط، لم يُطبق على الإنتاج — التطبيق يحتاج موافقة أحمد الصريحة) يبوّب الفاعل بـ public.trusted_actor() (session_user='authenticator' فقط) على 16 كاتب تدقيق بالاسم (platform_settings_direct_audit + 15 دالة، منها audit_order_change وorders_paid_cancel_audit وorders_payment_transition_audit)؛ 0125 لم تُمس. الأدلة: docs/RUNS/security-10/ (README + 01-merchant-live-probe.log + 02-forgery-before-after.log + 03-local-checks.log + 04-NOT-RUNNABLE.md). قبل/بعد محلي: جلسة مباشرة بادعاء مزوّر سجلت الفاعل = الـ id المزوّر على order.edited/order.deleted/order.payment_transition قبل 0144، وبعده null (ولا صف order.edited) والتحكم من البوابة لسه بيسمي التاجر؛ test:db كامل أخضر 30/30 محليًا. غير قابل للتشغيل: جزء التاجر التجريبي (Confirm email ON ولا صندوق بريد جديد متاح — محاولتا تسجيل فشلتا email_taken ولم يُنشأ أي حساب) وقبل/بعد الإنتاج (يحتاج جلسة قاعدة إنتاج أحمد وحده) — الخطوات الدقيقة في 04-NOT-RUNNABLE.md. التزوير لم يُجرَّب على الإنتاج. صفوف order.deleted بلا فاعل (service_role/cascade) موثقة كقيد بالتصميم، مش إصلاح."
     ],
     [
      "fixed",
@@ -233,6 +233,41 @@
      "open",
      "أكواد استرداد احتياطية (backup codes) لحساب جوجل التجريبي",
      "orderlyeg.app@gmail.com — وافق أحمد على التوليد 2026-12-03 22:33؛ التخزين في الـ vault فقط، مش مولّدة لسه المطلوب من أحمد: يولّد أكواد الاسترداد بنفسه من إعدادات حساب orderlyeg.app@gmail.com (صاحب الحساب بس هو اللي يقدر)، ويحطها في الـ vault."
+    ],
+    [
+     "open",
+     "إزالة مرآة Cloudflare القديمة من قائمة redirect المسموح بها في Auth",
+     "اكتُشف أثناء البند 10 (فحص المراجعين للوحة Supabase): قائمة redirect المسموح بها فيها /auth/callback على orderly-mirror.ahmedahmed2009ar.workers.dev — مرآة قديمة لازم تتشال. خارج نطاق البند 10، لم تُمس."
+    ],
+    [
+     "open",
+     "فصل القنوات: حقل يبين مصدر الإجراء (لوحة الأدمن ولا API مباشر)",
+     "اكتُشف أثناء البند 10: سجل التدقيق لا يفرّق بين إجراء جاء من لوحة الأدمن وإجراء جاء من API مباشر. خارج نطاق البند 10، لم يُنفذ."
+    ],
+    [
+     "open",
+     "فجوة صلاحيات: جلسة مباشرة بادعاءات مزوّرة لسه تقدر تنادي دوال الأدمن",
+     "0144 إصلاح attribution فقط مش authorization: assert_admin_aal2() وis_admin() بيقروا قيم من الـ claims، فجلسة مباشرة بادعاءات مزوّرة تقدر تنادي دوال الأدمن، وجلسة مالك الجدول تقدر تدخل صفوف تدقيق مباشرة. إصلاح الصلاحيات (فحوص مستقلة عن الـ claims) بند منفصل."
+    ],
+    [
+     "open",
+     "orders_refund_record.created_by = auth.uid() — نفس ثغرة التزوير على صف تجاري",
+     "اكتُشف أثناء مسح البند 10: التريجر بيكتب order_refunds.created_by من auth.uid() الخام، فجلسة مباشرة بادعاء مزوّر تقدر تنسب استرداد لحد تاني. صف تجاري مش سجل تدقيق — خارج نطاق 0144، لم يُصلح."
+    ],
+    [
+     "open",
+     "Security Definer View على public.platform_settings_public (خطأ مستشار أمان Supabase)",
+     "اكتُشف أثناء البند 10 (فحص المراجعين): مستشار الأمان بيطلع خطأ واحد — Security Definer View على public.platform_settings_public — + 46 تحذير و23 اقتراح. خارج نطاق البند 10، لم يُصلح."
+    ],
+    [
+     "open",
+     "scripts/paid-cancel-check.mjs بيفشل على order_total_locked_by_refund (seed قديم)",
+     "اكتُشف أثناء تحقق البند 10: السكربت بينشئ طلب بـ payment_status='refunded' فبيضرب قفل الاسترداد (0110) — فشل مسبق ثابت قبل/بعد 0144، والـ 13 فحص اللي قبله ناجحة منها تأكيد الفاعل. مش في CI ولا test:db. إصلاح الـ seed بند منفصل، خارج البند 10."
+    ],
+    [
+     "open",
+     "cast غير محمي لـ request.jwt.claims ::jsonb بيكسر تحديثات الطلبات (22P02)",
+     "اكتُشف أثناء تحقق البند 10: cast غير محمي في 0001:90 و0084:20 و0107:8 و0108:30 (ونسخ حرفية في 0144) — جلسة اتسابت بـ claims '' بتكسر كل تحديث طلب بعدها على نفس الاتصال بخطأ invalid input syntax for type json. خارج نطاق البند 10، لم يُصلح؛ سكربت الفحص بيتجاوزها في ملف الفحص بس."
     ]
    ]
   },

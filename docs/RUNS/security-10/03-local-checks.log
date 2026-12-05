@@ -1,0 +1,2610 @@
+# security-10 — local verification log (step 1-3, 5)
+# Clone: /home/hatch/workspace/orderly-security-10, HEAD 37356ae
+# NOTE: origin/main has since moved on (ls-remote 2026-12-05 ~18:56 EET: 57e5a3bb);
+#   this verification is against the 37356ae tree the draft was written on.
+# All commands below run locally only. No production contact.
+# DB checks run as user pgtest via runuser with TMPDIR=<copy>/.tmp (embedded-postgres
+#   refuses root; /tmp is a 512M tmpfs).
+# Times are UTC + EET (Africa/Cairo). Exit codes are recorded per command.
+
+### 2026-12-05 16:56:20 UTC / 18:56:20 EET — COMMAND: npm ci
+--- (already run before this log was created; tail of /tmp/sec10-npm-ci.log) ---
+
+added 457 packages in 55s
+
+168 packages are looking for funding
+  run `npm fund` for details
+npm ci exit code: 0 (completed; node_modules present, 376 top-level entries)
+
+### 2026-12-05 16:56:46 UTC / 18:56:46 EET — COMMAND: npx tsc --noEmit
+exit code: 0
+output: (empty — clean)
+
+### 2026-12-05 16:56:54 UTC / 18:56:54 EET — COMMAND: npx vitest run src/tests/trusted-actor-migration.test.ts src/tests/pull-migration-0120.test.ts src/tests/order-audit-migration.test.ts src/tests/migrations-register.test.ts
+exit code: 0
+output: (ANSI colour codes stripped for the log; content otherwise literal)
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.1.2 /home/hatch/workspace/orderly-security-10
+
+ ✓ src/tests/order-audit-migration.test.ts (7 tests) 12ms
+ ✓ src/tests/pull-migration-0120.test.ts (10 tests) 65ms
+ ✓ src/tests/trusted-actor-migration.test.ts (9 tests) 23ms
+ ✓ src/tests/migrations-register.test.ts (3 tests) 13ms
+
+ Test Files  4 passed (4)
+      Tests  29 passed (29)
+   Start at  16:56:48
+   Duration  2.18s (transform 53%, tests 20%, import 17%, worker 10%)
+
+    Isolate  4 workers spawned · ~1.28s startup each (spawn + environment, per file)
+             at least ~428ms faster with isolate: false — reuses workers across files instead of one per file
+
+
+### 2026-12-05 16:57:53 UTC / 18:57:53 EET — COMMAND: npm test (full vitest run)
+exit code: 1
+summary: Test Files 1 failed | 70 passed (71); Tests 1 failed | 571 passed (572)
+failing test: src/tests/code-mail.test.ts > every sendMail that says kind code uses the codeMail html (reverse guard) — TestTimeoutError: Test timed out in 5000ms (code-mail.test.ts:229). No assertion failed; no offender reported. The scan alone takes ~2.7s; under 71 parallel workers it exceeded the 5s timeout.
+re-run alone: npx vitest run src/tests/code-mail.test.ts — exit code 0, 31/31 passed (reverse guard 2688ms). Verdict: pre-existing load flake, unrelated to 0144 (no mail file changed by this item).
+full output (ANSI stripped):
+
+> orderly@0.1.0 test
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.1.2 /home/hatch/workspace/orderly-security-10
+
+ ✓ src/tests/source-guards.test.ts (16 tests) 319ms
+ ✓ src/tests/shopify-pull.test.ts (17 tests) 156ms
+ ✓ src/tests/round5.test.ts (20 tests) 54ms
+ ✓ src/tests/round3.test.ts (29 tests) 300ms
+ ✓ src/tests/pull-sync.test.ts (14 tests) 414ms
+ ✓ src/tests/google.test.ts (23 tests) 146ms
+ ✓ src/tests/round6.test.ts (19 tests) 87ms
+ ✓ src/tests/round4.test.ts (22 tests) 83ms
+ ✓ src/tests/admin-mfa-email-code.test.ts (9 tests) 400ms
+stdout | src/tests/code-mail.test.ts > code mails keep their subject; other mails keep the time suffix > the reverse guard reads nested arguments and fails a deliberately wrong code-mail call
+guard caught the deliberately wrong call: bad.ts: sendMail(getRecipient(), mail.subject, mail.text, process.env, other.html, false, "code")
+
+ ❯ src/tests/code-mail.test.ts (31 tests | 1 failed) 6500ms
+   ✓ verification code mails put the code first (3)
+     ✓ signup: subject, preview line and text start with the code 5ms
+     ✓ admin: subject, preview line and text start with the code 0ms
+     ✓ reset: subject, preview line and text start with the code 0ms
+   ✓ code mails carry no remote image and no link (4)
+     ✓ signup: no <a>, no <img>, no http(s) URL in html or text 1ms
+     ✓ admin: no <a>, no <img>, no http(s) URL in html or text 0ms
+     ✓ reset: no <a>, no <img>, no http(s) URL in html or text 0ms
+     ✓ notice mails keep their logo (unchanged) 0ms
+   ✓ Message-ID follows the sender domain (11)
+     ✓ uses the From domain 3ms
+     ✓ falls back for a broken From 1ms
+     ✓ rejects a domain with an empty label (consecutive dots) 0ms
+     ✓ rejects a label that starts with a hyphen 0ms
+     ✓ rejects a label that ends with a hyphen 0ms
+     ✓ rejects more than one @ 0ms
+     ✓ rejects a missing domain 0ms
+     ✓ rejects a domain longer than DNS allows 0ms
+     ✓ accepts a valid domain with digits and hyphens 0ms
+     ✓ a trailing-dot domain falls back on purpose, not by accident 0ms
+     ✓ falls back for a public mailbox sender instead of claiming its domain 1ms
+   ✓ one spam hint on every code page (4)
+     ✓ mentions Spam, Promotions and not-spam 0ms
+     ✓ src/components/site/code-step.tsx uses it 0ms
+     ✓ src/app/forgot-password/page.tsx uses it 0ms
+     ✓ src/app/admin/mfa/page.tsx uses it 0ms
+   ❯ code mails keep their subject; other mails keep the time suffix (9)
+     ✓ code: exact subject, no suffix 0ms
+     ✓ notice: suffix with Cairo time 85ms
+     ✓ a subject with a line break is flattened for both 0ms
+     ✓ every file that builds a code mail sends it with kind code 1ms
+     × every sendMail that says kind code uses the codeMail html (reverse guard) 6303ms
+     ✓ the reverse guard reads nested arguments and fails a deliberately wrong code-mail call 3ms
+     ✓ the guard reads the forms a text scanner misses 2ms
+     ✓ noticeMail still calls layout with three arguments, so its logo path is untouched 1ms
+     ✓ only these three files build code mails, scanning the whole tree 83ms
+ ✓ src/tests/round7.test.ts (12 tests) 160ms
+ ✓ src/tests/platforms.test.ts (11 tests) 97ms
+ ✓ src/tests/client-ip.test.ts (14 tests) 105ms
+ ✓ src/tests/paymob-webhook.test.ts (14 tests) 18ms
+ ✓ src/tests/shopify-lines-currency.test.ts (17 tests) 114ms
+ ✓ src/tests/rate-limit.test.ts (18 tests) 1259ms
+   ✓ sensitive server actions fail closed when the limiter cannot answer (2)
+     ✓ signInAction does not touch Supabase Auth when the database limiter is unreachable 1002ms
+ ✓ src/tests/pricing-edge.test.ts (10 tests) 505ms
+   ✓ invariants under many generated carts (deterministic generator) (1)
+     ✓ total is never negative, discount never exceeds subtotal, total = subtotal - discount + shipping 412ms
+ ✓ src/tests/pull-migration-0120.test.ts (10 tests) 16ms
+ ✓ src/tests/trusted-actor-migration.test.ts (9 tests) 87ms
+ ✓ src/tests/demo-pages.test.ts (8 tests) 70ms
+ ✓ src/tests/validation.test.ts (16 tests) 24ms
+ ✓ src/tests/gateway-validate.test.ts (11 tests) 584ms
+   ✓ the save and enable actions reject every non-paymob gateway (1)
+     ✓ saveGatewayAction and setGatewayEnabledAction refuse kashier and fawry before any work 509ms
+ ✓ src/tests/whatsapp-order-demo.test.ts (11 tests) 21ms
+ ✓ src/tests/demo-store.test.ts (10 tests) 98ms
+ ✓ src/tests/public-tracking.test.ts (6 tests) 86ms
+ ✓ src/tests/admin-gate.test.ts (5 tests) 410ms
+   ✓ admin MFA choke point (every admin mutation is gated) (5)
+     ✓ every exported admin action calls requireAdmin() (AST-verified call expression) 318ms
+ ✓ src/tests/security.test.ts (7 tests) 74ms
+ ✓ src/tests/help.test.ts (12 tests) 75ms
+stderr | src/tests/marketplace-data.test.ts > loadMarketplace > returns null for a half that errored, so the client fetches and can show the error
+marketplace-stores: db down
+
+stderr | src/tests/marketplace-data.test.ts > loadMarketplace > returns null for a half that threw instead of returning an error
+marketplace-products: network down
+
+ ✓ src/tests/marketplace-data.test.ts (6 tests) 77ms
+ ✓ src/tests/bot-guard.test.ts (4 tests) 34ms
+ ✓ src/tests/commerce.test.ts (5 tests) 82ms
+ ✓ src/tests/enum-drift.test.ts (6 tests) 15ms
+ ✓ src/tests/mail-gate.test.ts (6 tests) 1035ms
+   ✓ shared daily mail budget (6)
+     ✓ a denied notice does not spend the shared budget 929ms
+ ✓ src/tests/api-guard.test.ts (10 tests) 11ms
+ ✓ src/tests/auth-signin-audit.test.ts (4 tests) 14ms
+ ✓ src/tests/order-audit-migration.test.ts (7 tests) 15ms
+ ✓ src/tests/visitor-notify.test.ts (6 tests) 97ms
+ ✓ src/tests/pay-rules.test.ts (6 tests) 16ms
+ ✓ src/tests/csp.test.ts (7 tests) 227ms
+ ✓ src/tests/csp-report.test.ts (5 tests) 16ms
+ ✓ src/tests/mail-budget.test.ts (2 tests) 12ms
+ ✓ src/tests/server-log.test.ts (3 tests) 11ms
+ ✓ src/tests/latest-wins.test.ts (4 tests) 18ms
+ ✓ src/tests/dashboard-stats.test.ts (3 tests) 8ms
+ ✓ src/tests/version-route.test.ts (4 tests) 29ms
+ ✓ src/tests/admin-mfa-totp-record.test.ts (4 tests) 71ms
+ ✓ src/tests/same-origin.test.ts (5 tests) 17ms
+ ✓ src/tests/version.test.ts (4 tests) 12ms
+ ✓ src/tests/honest-claims.test.ts (4 tests) 24ms
+ ✓ src/tests/safe-next.test.ts (5 tests) 10ms
+ ✓ src/tests/utils.test.ts (4 tests) 203ms
+ ✓ src/tests/audit-snapshot.test.ts (2 tests) 73ms
+ ✓ src/tests/module-boundaries.test.ts (2 tests) 4329ms
+   ✓ module boundaries (2)
+     ✓ accepts the current help-widget and demo-store dependency graphs 2823ms
+     ✓ rejects static and dynamic cross-boundary imports resolved through @ aliases 1502ms
+ ✓ src/tests/footer-export.test.ts (4 tests) 55ms
+ ✓ src/tests/migrations-register.test.ts (3 tests) 64ms
+ ✓ src/tests/reset-ticket.test.ts (3 tests) 9ms
+ ✓ src/tests/session-cookie.test.ts (3 tests) 98ms
+ ✓ src/tests/seal-forgery.test.ts (5 tests) 11ms
+ ✓ src/tests/marketplace-state.test.ts (6 tests) 7ms
+ ✓ src/tests/count-up-math.test.ts (3 tests) 7ms
+ ✓ src/tests/help-done.test.ts (2 tests) 8ms
+ ✓ src/tests/help-widget-dismiss.test.ts (3 tests) 7ms
+ ✓ src/tests/shopify-pull-card.test.ts (3 tests) 9ms
+ ✓ src/tests/with-timeout.test.ts (3 tests) 70ms
+ ✓ src/tests/digest-mail-budget.test.ts (2 tests) 11ms
+ ✓ src/tests/client-error.test.ts (3 tests) 65ms
+ ✓ src/tests/mail-caps.test.ts (2 tests) 7ms
+ ✓ src/tests/brand-text.test.ts (3 tests) 19ms
+ ✓ src/tests/feedback-sanitize.test.ts (2 tests) 14ms
+ ✓ src/tests/background.test.ts (2 tests) 84ms
+ ✓ src/tests/security-txt.test.ts (1 test) 10ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/tests/code-mail.test.ts > code mails keep their subject; other mails keep the time suffix > every sendMail that says kind code uses the codeMail html (reverse guard)
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/tests/code-mail.test.ts:229:3
+    227|     }
+    228|   });
+    229|   it("every sendMail that says kind code uses the codeMail html (rever…
+       |   ^
+    230|     const offenders: string[] = [];
+    231|     let codeSends = 0;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 70 passed (71)
+      Tests  1 failed | 571 passed (572)
+   Start at  16:56:55
+   Duration  30.29s (tests 49%, import 33%, transform 15%, worker 3%)
+
+    Isolate  71 workers spawned · ~665ms startup each (spawn + environment, per file)
+             at least ~15.07s faster with isolate: false — reuses workers across files instead of one per file
+
+
+### 2026-12-05 16:57:53 UTC / 18:57:53 EET — COMMAND: npx vitest run src/tests/code-mail.test.ts (re-run alone)
+exit code: 0
+
+ Test Files  1 passed (1)
+      Tests  31 passed (31)
+   Start at  16:57:38
+   Duration  3.99s (tests 83%, import 13%, transform 4%)
+
+
+### 2026-12-05 16:58:34 UTC / 18:58:34 EET — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- npm run test:settings-audit (first attempt)
+exit code: 243
+output (literal):
+npm error code EACCES
+npm error syscall open
+npm error path /home/hatch/workspace/orderly-security-10/package.json
+npm error errno -13
+npm error Error: Could not read package.json: Error: EACCES: permission denied, open '/home/hatch/workspace/orderly-security-10/package.json'
+npm error     at async open (node:internal/fs/promises:1345:25)
+npm error     at async readFile (node:internal/fs/promises:2003:14)
+npm error     at async read (/opt/hatch-image/bin/npm-package/node_modules/@npmcli/package-json/lib/read-package.js:9:18)
+npm error     at async PackageJson.load (/opt/hatch-image/bin/npm-package/node_modules/@npmcli/package-json/lib/index.js:132:31)
+npm error     at async PackageJson.normalize (/opt/hatch-image/bin/npm-package/node_modules/@npmcli/package-json/lib/index.js:118:5)
+npm error     at async #run (/opt/hatch-image/bin/npm-package/lib/commands/run-script.js:86:13)
+npm error     at async RunScript.exec (/opt/hatch-image/bin/npm-package/lib/commands/run-script.js:40:7)
+npm error     at async Npm.exec (/opt/hatch-image/bin/npm-package/lib/npm.js:207:9)
+npm error     at async module.exports (/opt/hatch-image/bin/npm-package/lib/cli/entry.js:74:5) {
+npm error   errno: -13,
+npm error   code: 'EACCES',
+npm error   syscall: 'open',
+npm error   path: '/home/hatch/workspace/orderly-security-10/package.json'
+npm error }
+npm error
+npm error The operation was rejected by your operating system.
+npm error It is likely you do not have the permissions to access this file as the current user
+npm error
+npm error If you believe this might be a permissions issue, please double-check the
+npm error permissions of the file and its containing directories, or try running
+npm error the command again as root/Administrator.
+npm error A complete log of this run can be found in: /home/pgtest/.npm/_logs/2026-12-05T16_58_11_600Z-debug-0.log
+cause: clone is root-owned 770/660, pgtest could not read package.json (EACCES).
+fix (no chown of the clone; public repo, no secrets in these paths — only .env.example): chmod o+rx on the clone root; chmod -R o+rX on package.json, package-lock.json, scripts, supabase, node_modules. reports/ chowned to pgtest (harness writes reports/<suite>.json there); .tmp already pgtest-owned.
+
+### 2026-12-05 16:59:05 UTC / 18:59:05 EET — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- npm run test:settings-audit (second attempt, after permission fix)
+exit code: 0
+output (literal):
+
+> orderly@0.1.0 test:settings-audit
+> node scripts/settings-audit-check.mjs
+
+PASS  admin RPC writes exactly one audit row  - 1
+PASS  admin RPC row names the admin and the stored limit  - {"actor_id":"33333333-3333-4333-8333-333333333333","details":{"maintenanceMode":false,"freePlanMonthlyOrders":120}}
+PASS  direct edit writes exactly one row, actor null, logged = stored  - {"n":1,"last":{"actor_id":null,"details":{"maintenanceMode":false,"freePlanMonthlyOrders":75}}}
+PASS  a claim-set direct edit is audited once and records actor null (claim not trusted)  - {"n":1,"last":{"actor_id":null,"details":{"maintenanceMode":false,"freePlanMonthlyOrders":80}}}
+PASS  a forged sub claim cannot name an actor from a direct session  - {"n":2,"last":{"actor_id":null,"details":{"maintenanceMode":false,"freePlanMonthlyOrders":80}}}
+PASS  out-of-range limit 0 is rejected, no audit row, stored unchanged  - new row for relation "platform_settings" violates check constraint "platform_settings_limit_range" rows+0
+PASS  out-of-range limit 10001 is rejected, no audit row, stored unchanged  - new row for relation "platform_settings" violates check constraint "platform_settings_limit_range" rows+0
+PASS  out-of-range limit -5 is rejected, no audit row, stored unchanged  - new row for relation "platform_settings" violates check constraint "platform_settings_limit_range" rows+0
+PASS  a non-numeric limit is rejected  - new row for relation "platform_settings" violates check constraint "platform_settings_limit_range"
+PASS  deleting the settings row writes exactly one row with the effective limit (50)  - {"n":1,"last":{"actor_id":null,"details":{"maintenanceMode":false,"freePlanMonthlyOrders":50}}}
+PASS  re-insert writes one row, logged = stored  - {"n":1,"last":{"actor_id":null,"details":{"maintenanceMode":true,"freePlanMonthlyOrders":60}}}
+PASS  a different settings key writes no audit row  - 0
+
+[settings-audit] 12/12 checks passed
+
+### 2026-12-05 16:59:38 UTC / 18:59:38 EET — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- npm run test:refund-records
+exit code: 0
+output (literal):
+
+> orderly@0.1.0 test:refund-records
+> node scripts/refund-records-check.mjs
+
+PASS  paid->refunded: one pending full record  - [{"order_id":"8a67912f-d95c-4406-bff6-d722ed8dbf69","a":"120.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}]
+PASS  record carries the acting merchant  - [{"order_id":"8a67912f-d95c-4406-bff6-d722ed8dbf69","a":"120.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}]
+PASS  repeat refunded label: still one record
+PASS  amount <= order total
+PASS  unpaid->paid: no refund record
+PASS  back to pending refused  - invalid_refund_state
+PASS  unknown order refused with the same answer as someone else's order (forbidden)  - forbidden
+PASS  failed keeps the record with reason  - {"order_id":"64469131-33a3-42c4-96a2-b946695c44f8","a":"100.00","method":"full","state":"failed","reason":"gateway rejected","created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  failed is final  - refund_state_final
+PASS  state change audited  - [{"action":"order.refund_state","actor_id":"11111111-1111-4111-8111-111111111111","details":{"state":"failed"}}]
+PASS  pending -> completed  - {"order_id":"463cc8a2-efa5-4997-b2ce-229111723737","a":"100.00","method":"full","state":"completed","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  completed is final  - refund_state_final
+PASS  other merchant: record invisible  - {"n":0}
+PASS  other merchant: transition refused  - forbidden
+PASS  other merchant: audit insert refused  - permission denied for table audit_log
+PASS  record untouched by other merchant  - {"order_id":"d171a832-9314-4f60-991c-e1a7b83fb515","a":"100.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  order delete with refund record blocked  - order_final
+PASS  record survives the delete attempt
+PASS  refund record: no delete path  - permission denied for table order_refunds
+PASS  refund record: no direct insert path  - permission denied for table order_refunds
+PASS  owner writer: refunded transition creates a pending record  - [{"order_id":"7f22d303-c02f-4959-810d-2a9c321f0229","a":"75.00","method":"full","state":"pending","reason":null,"created_by":null}]
+PASS  service role writer: refunded transition creates a pending record  - null [{"order_id":"82781d03-5abc-4714-b1b3-460ac292b603","a":"80.00","method":"full","state":"pending","reason":null,"created_by":null}]
+PASS  partial -> refunded creates a record
+PASS  zero-total order: refunded transition rejected, status unchanged  - refund_amount_invalid / paid
+PASS  owner insert above order total rejected (refund_exceeds_total)  - refund_exceeds_total
+PASS  owner insert equal to the order total accepted
+PASS  amount cannot be edited after creation (refund_fields_immutable)  - refund_fields_immutable
+PASS  amount cannot be raised above the total after creation  - refund_exceeds_total
+PASS  method cannot be edited after creation  - refund_fields_immutable
+PASS  non-owner gets the identical error for: order without record, order with record, unknown order  - ["forbidden","forbidden","forbidden"]
+PASS  privileged writer cannot move a refunded order back (refund_cycle_final)  - refund_cycle_final
+PASS  second paid->refunded cycle rejected, final record untouched  - refund_cycle_final {"order_id":"571f744e-5334-4d4e-8759-d39e372f7f32","a":"120.00","method":"full","state":"completed","reason":null,"created_by":null}
+PASS  privileged update of an already refunded order keeps exactly one record
+PASS  order total cannot change after a refund record exists (order_total_locked_by_refund)  - order_total_locked_by_refund
+PASS  partial order with zero total: owner writer refunded transition rejected  - refund_amount_invalid
+PASS  racing total reduction and refund insert never leaves amount above total  - {"fin":{"total":"100.00","a":null},"insErr":"refund_exceeds_total"}
+PASS  single statement changing total while setting refunded is rejected, order unchanged  - {"e":"order_total_locked_by_refund","st":{"payment_status":"paid","total":"100.00"}}
+PASS  no refund record was created by the rejected statement
+PASS  record amount equals the order total at the refunded transition  - {"order_id":"35c652d8-cb1c-4583-b199-de7293236553","a":"100.00","method":"full","state":"pending","reason":null,"created_by":null}
+PASS  NULL state refused (invalid_refund_state)  - invalid_refund_state
+PASS  concurrent refunds: exactly one record  - 1
+PASS  refunded order without a record: total change refused  - 0 order_total_locked_by_refund
+PASS  race refund-then-total: the total update fails and the total is unchanged  - order_total_locked_by_refund total=80
+PASS  race total-then-refund: refund waits and records the committed total, never more  - ok {"order_id":"96d5e96c-637c-47c8-aa15-34ec8ed558b1","a":"95.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  after that, total is frozen  - order_total_locked_by_refund
+PASS  service_role: no INSERT/UPDATE/DELETE/TRUNCATE on order_refunds  - {"i":false,"u":false,"d":false,"t":false,"s":false}
+PASS  service_role direct INSERT is refused (permission denied)  - permission denied for table order_refunds
+PASS  service_role direct DELETE is refused (permission denied)  - permission denied for table order_refunds
+PASS  service_role marks an order refunded: the definer trigger still creates the record
+PASS  owner DELETE refused (refund_records_are_permanent)  - refund_records_are_permanent
+PASS  owner TRUNCATE refused (refund_records_are_permanent)  - refund_records_are_permanent
+PASS  the record survived both attempts  - 1
+
+[refund-records] 52/52 checks passed
+
+### 2026-12-05 17:03:05 UTC / 19:03:05 EET — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- npm run test:admin-totp-signin
+exit code: 1
+output (literal):
+
+> orderly@0.1.0 test:admin-totp-signin
+> node scripts/admin-totp-signin-check.mjs
+
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+/home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: permission denied for table sessions
+    at /home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async actAs (file:///home/hatch/workspace/orderly-security-10/scripts/lib/pg-harness.mjs:259:5)
+    at async file:///home/hatch/workspace/orderly-security-10/scripts/admin-totp-signin-check.mjs:51:3
+    at async file:///home/hatch/workspace/orderly-security-10/scripts/admin-totp-signin-check.mjs:50:11 {
+  length: 96,
+  severity: 'ERROR',
+  code: '42501',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'aclchk.c',
+  line: '2784',
+  routine: 'aclcheck_error'
+}
+
+Node.js v24.22.1
+FAILURE ANALYSIS (recorded, not fixed — per task, failures are reported, not edited away):
+Failing line: scripts/admin-totp-signin-check.mjs:51 — actAs(c, { role: 'authenticated', sub: IDS.ADMIN, aal: 'aal1', session: S_ADMIN }) after 'set session authorization authenticator'.
+pg-harness actAs inserts into auth.sessions with ON CONFLICT (id) DO NOTHING. The drafted script grants only INSERT on auth.sessions to authenticator.
+Isolated with /tmp/sec10-acl-probe{,2,3}.mjs (embedded test DB, pgtest): relacl shows authenticator=a (INSERT) and has_table_privilege INSERT=true, yet the ON CONFLICT insert fails 42501 — while a plain INSERT as authenticator succeeds. PostgreSQL requires SELECT on the table for ON CONFLICT (speculative-insert conflict check). Adding 'grant select on auth.users' did not help; the missing privilege is SELECT on auth.sessions itself.
+Fix for the pack author (NOT applied here): add 'grant select on auth.sessions to authenticator' next to the INSERT grant in scripts/admin-totp-signin-check.mjs and scripts/round10-check.mjs (same pattern). Production GoTrue already reads auth.sessions as authenticator, so this mirrors production rather than widening it. The 0144 migration and trusted_actor() are NOT implicated — the failure is in the drafted test-setup grants only.
+
+### 2026-12-05 17:03:55 UTC / 19:03:55 EET — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- node scripts/paid-cancel-check.mjs
+exit code: 1
+output (literal):
+PASS  paid order: status -> new allowed
+PASS  paid order: status -> confirmed allowed
+PASS  paid order: status -> preparing allowed
+PASS  paid order: status -> shipped allowed
+PASS  paid order: status -> delivered allowed
+PASS  paid order: status -> cancelled allowed
+PASS  paid order: status -> returned allowed
+PASS  paid: non-cancel statuses write no cancel audit  - []
+PASS  paid -> cancelled: exactly one audit row  - 1
+PASS  audit: action, actor, from_status, payment state  - {"action":"order.paid_cancelled","actor_id":"11111111-1111-4111-8111-111111111111","details":{"note":"تم الاسترداد عبر Paymob","from_status":"confirmed","payment_status":"paid"}}
+PASS  audit: note snapshot captured  - {"note":"تم الاسترداد عبر Paymob","from_status":"confirmed","payment_status":"paid"}
+PASS  paid -> cancelled with no note: still audited, no note key  - {"from_status":"new","payment_status":"paid"}
+PASS  cancel with unchanged old note: note not copied  - {"from_status":"new","payment_status":"paid"}
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+/home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: order_total_locked_by_refund
+    at /home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async mk (file:///home/hatch/workspace/orderly-security-10/scripts/paid-cancel-check.mjs:13:3)
+    at async file:///home/hatch/workspace/orderly-security-10/scripts/paid-cancel-check.mjs:63:15 {
+  length: 302,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function orders_total_refund_lock() line 7 at RAISE\n' +
+    'SQL statement "update public.orders o set total = new_total where o.id = target"\n' +
+    'PL/pgSQL function recalculate_order_total() line 14 at SQL statement',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3979',
+  routine: 'exec_stmt_raise'
+}
+
+Node.js v24.22.1
+FAILURE ANALYSIS (recorded, not fixed):
+13 checks PASS (including the paid->cancelled actor assertion: actor_id 11111111-... = merchant A, via the authenticator session — the 0144 gate works on this path). Then the script crashes at paid-cancel-check.mjs:63, in mk(IDS.A, 'refunded'): insert into order_items fires recalculate_order_total() -> UPDATE orders SET total -> orders_total_refund_lock() (migration 0110) raises 'order_total_locked_by_refund' because the order was created with payment_status='refunded'.
+0144 involvement: none on this path — 0144 touches only audit writers; the crash is in the 0110 refund-total lock during order_items insert, on the owner connection (mk uses o; the drafted authenticator setup only changes connection c). Whether it is pre-existing will be confirmed by re-running this script in the BEFORE phase (0144 stashed) in step 4. The script has no npm script and is not run in .github/workflows/exchange-checks.yml, so CI never exercised it.
+
+### 2026-12-05 17:04:35 UTC / 19:04:35 EET — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- node scripts/round10-check.mjs
+exit code: 1
+output (literal):
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+/home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: permission denied for table sessions
+    at /home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async actAs (file:///home/hatch/workspace/orderly-security-10/scripts/lib/pg-harness.mjs:259:5)
+    at async file:///home/hatch/workspace/orderly-security-10/scripts/round10-check.mjs:41:1 {
+  length: 96,
+  severity: 'ERROR',
+  code: '42501',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'aclchk.c',
+  line: '2784',
+  routine: 'aclcheck_error'
+}
+
+Node.js v24.22.1
+FAILURE ANALYSIS (recorded, not fixed): identical root cause to test:admin-totp-signin — actAs after 'set session authorization authenticator' inserts into auth.sessions with ON CONFLICT (id) DO NOTHING, and the drafted script grants only INSERT on auth.sessions to authenticator. PostgreSQL requires SELECT on the table for ON CONFLICT. Fix for the pack author (NOT applied here): add 'grant select on auth.sessions to authenticator' in scripts/round10-check.mjs (and admin-totp-signin-check.mjs). 0144/trusted_actor() not implicated.
+
+### 2026-12-05 17:04:36 UTC / 19:04:36 EET — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- npm run test:db (launched in background, output to /tmp/sec10-testdb.out)
+### 2026-12-05 17:08:56 UTC / 19:08:56 EET — paid-cancel re-run in BEFORE state (0144 stashed, restored after) — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- node scripts/paid-cancel-check.mjs
+exit code: 1 — IDENTICAL failure to the AFTER run: 13 PASS then 'error: order_total_locked_by_refund' at mk(IDS.A, 'refunded') (paid-cancel-check.mjs:63).
+Verdict: pre-existing failure, unrelated to 0144 (the 0110 refund-total lock fires during the order_items insert for an order created with payment_status='refunded'). The drafted authenticator setup touches only connection c; mk() uses the owner connection o. Full literal output:
+PASS  paid order: status -> new allowed
+PASS  paid order: status -> confirmed allowed
+PASS  paid order: status -> preparing allowed
+PASS  paid order: status -> shipped allowed
+PASS  paid order: status -> delivered allowed
+PASS  paid order: status -> cancelled allowed
+PASS  paid order: status -> returned allowed
+PASS  paid: non-cancel statuses write no cancel audit  - []
+PASS  paid -> cancelled: exactly one audit row  - 1
+PASS  audit: action, actor, from_status, payment state  - {"action":"order.paid_cancelled","actor_id":"11111111-1111-4111-8111-111111111111","details":{"note":"تم الاسترداد عبر Paymob","from_status":"confirmed","payment_status":"paid"}}
+PASS  audit: note snapshot captured  - {"note":"تم الاسترداد عبر Paymob","from_status":"confirmed","payment_status":"paid"}
+PASS  paid -> cancelled with no note: still audited, no note key  - {"from_status":"new","payment_status":"paid"}
+PASS  cancel with unchanged old note: note not copied  - {"from_status":"new","payment_status":"paid"}
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+/home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: order_total_locked_by_refund
+    at /home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async mk (file:///home/hatch/workspace/orderly-security-10/scripts/paid-cancel-check.mjs:13:3)
+    at async file:///home/hatch/workspace/orderly-security-10/scripts/paid-cancel-check.mjs:63:15 {
+  length: 302,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function orders_total_refund_lock() line 7 at RAISE\n' +
+    'SQL statement "update public.orders o set total = new_total where o.id = target"\n' +
+    'PL/pgSQL function recalculate_order_total() line 14 at SQL statement',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3979',
+  routine: 'exec_stmt_raise'
+}
+
+Node.js v24.22.1
+
+### 2026-12-05 17:11:04 UTC / 19:11:04 EET — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- npm run test:db (launched in background; log /tmp/sec10-testdb.out)
+outcome: CHAIN STOPPED at the 2nd suite. Only 2 suites ran: test:acl-audit 17/17 PASS, test:migration-order 9/13 FAIL. No later suite ran (npm && chain).
+exit code: not captured — the run was backgrounded and its shell had exited; the process is gone and the log ends at the migration-order summary (no npm error trailer in the file; recorded as a logging gap, not a result gap).
+failing suite detail (literal):
+FAIL  admin sign-in: the emailed code verifies  - audit_target_rejected
+FAIL  admin sign-in: admin_access reports the emailed second factor  - {"aal":"aal1","admin":true,"method":"none","jwt_aal":"aal1","totp_enforced":false,"totp_enrolled":false}
+FAIL  admin sign-in: an admin RPC works after the emailed code  - mfa_required
+FAIL  admin sign-in writes the admin.signed_in audit row  - []
+full test:db output (literal, 46 lines):
+
+> orderly@0.1.0 test:db
+> npm run test:acl-audit && npm run test:migration-order && npm run test:aal1-matrix && npm run test:help-audit && npm run test:help-lifecycle && npm run test:rls && npm run test:rls-two-merchants && npm run test:admin && npm run test:concurrency && npm run test:privacy && npm run test:signup && npm run test:orders && npm run test:round3 && npm run test:round4 && npm run test:round5 && npm run test:one-profile && npm run test:google-marker && npm run test:google-link-trigger && npm run test:replacements && npm run test:finality && npm run test:refund-records && npm run test:payoptions-sync && npm run test:gateway-enable-rpc && npm run test:payment-guard-intention && npm run test:seller-pending && npm run test:default-privileges && npm run test:ddl-role-guard && npm run test:digest-payment-problems && npm run test:admin-totp-signin
+
+
+> orderly@0.1.0 test:acl-audit
+> node scripts/acl-audit-check.mjs
+
+PASS  every SECURITY DEFINER function pins its search_path
+PASS  no trigger function is executable by anon
+PASS  anon can run no SECURITY DEFINER function
+PASS  every public table has row level security
+PASS  anon can write to no public table
+PASS  code, rate-limit, admin and audit tables are closed to anon and signed-in users
+PASS  the signed-in callable SECURITY DEFINER functions are exactly the reviewed list  - []
+PASS  every one of them reads the caller from auth.uid() or runs the admin check (free_plan_limit only reads a public number)
+PASS  anon and signed-in users can use or change no sequence they do not need
+PASS  anon cannot create objects in the public schema
+PASS  anon holds no column-level INSERT or UPDATE in public  - []
+PASS  no TRUNCATE, TRIGGER or REFERENCES for anon, signed-in users or PUBLIC on any public table  - []
+PASS  default privileges in public give anon and signed-in users no TRUNCATE, REFERENCES or TRIGGER on future tables  - []
+PASS  a function created after the migrations is not executable by anon or signed-in users (no PUBLIC default)  - {"a":false,"u":false}
+PASS  the customer fixture has a customers row and no seller row  - sellerRows=0
+PASS  a customer session reads zero merchant products, orders and leads (RLS)  - products=0 orders=0 leads=0
+PASS  a customer session cannot insert or update products, orders or leads (RLS denies)  - p=new row violates row-level security policy for table "products" o=new row violates row-level security policy for table "orders" l=permission denied for table leads updRows=0
+
+[acl-audit] 17/17 checks passed
+
+> orderly@0.1.0 test:migration-order
+> node scripts/migration-order-check.mjs
+
+PASS  the final migration leaves no invariant broken (144 files applied in order)  - []
+PASS  the sweep sees a mid-chain audit-allowlist regression and its repair (the 0063 failure mode)  - 0004_round2_hardening.sql: admin.bootstrap,audit.purged,seller.status_changed,settings.updated | 0063_security_review_fixes.sql: admin.signed_in,help_ticket.deleted | 0064_push_and_nonce_hardening.sql: admin.signed_in,help_ticket.deleted | 0065_admin_totp_switch.sql: admin.signed_in,help_ticket.deleted
+PASS  no other invariant was ever broken on the way  - []
+PASS  admin sign-in: the emailed code is issued
+FAIL  admin sign-in: the emailed code verifies  - audit_target_rejected
+FAIL  admin sign-in: admin_access reports the emailed second factor  - {"aal":"aal1","admin":true,"method":"none","jwt_aal":"aal1","totp_enforced":false,"totp_enrolled":false}
+FAIL  admin sign-in: an admin RPC works after the emailed code  - mfa_required
+FAIL  admin sign-in writes the admin.signed_in audit row  - []
+PASS  help: a visitor opens a ticket
+PASS  help: the admin deletes the ticket
+PASS  help: the delete writes the help_ticket.deleted audit row  - [{"target_type":"help_tickets","target_id":"bb30744f-b247-46e9-9521-422827b1036b","details":{"name":"أحمد","messages":1}}]
+PASS  help: the ticket is gone
+PASS  an action outside the allowlist is refused by the trigger  - audit_action_not_allowed
+
+[migration-order] 9/13 checks passed
+FAILURE ANALYSIS (recorded, not fixed):
+migration-order 9/13: all 4 failures are the admin email-code sign-in flow — 'the emailed code verifies - audit_target_rejected', 'admin_access reports the emailed second factor', 'an admin RPC works after the emailed code - mfa_required', 'admin sign-in writes the admin.signed_in audit row - []'.
+Root cause: 0144 gates target_id in admin_verify_email_code (0040) and admin_record_totp_signin (0142) to public.trusted_actor()::text, following the survey's 'keep actor == target' advice. On a non-gateway session (migration-order drives sign-in via actAs on the owner connection, session_user=postgres) trusted_actor() is null, so target_id is null, and audit_log_sanitize rejects the row (admin.signed_in target must match ^[0-9a-f-]{36}$). The insert raises, the whole verify RPC errors, verified_at is never set, and sign-in fails — the failure is functional, not just an unattributed row. In production (PostgREST, session_user=authenticator) trusted_actor() is the admin id and nothing changes; this only bites direct/non-gateway sessions and the harness checks that use them.
+Fix directions (for the pack author/reviewer — NOT applied here): (a) gate actor_id ONLY in the two sign-in functions and leave target_id = auth.uid()::text — the row is still written, actor null, sign-in works; this matches 0125's own rule stated in the 0144 header ('the audit row itself is still written, so nothing goes unlogged'), at the cost of actor=null with a claim-derived target_id on direct sessions; or (b) keep both gated and fix migration-order (and any direct-session sign-in caller) to run under an authenticator session, accepting that direct-session admin sign-in errors. Note: test:admin-totp-signin would hit the same target-gating failure once its 42501 grant failure is fixed.
+CI wiring found (.github/workflows/exchange-checks.yml): CI runs test:migration-order, test:acl-audit, test:aal1-matrix, test:admin-gate-reverse, test:rating-token, test:help-audit, test:settings-audit, test:help-lifecycle, test:refund-records, test:rls, test:rls-two-merchants, test:concurrency, test:google-marker, test:google-link-trigger, test:one-profile, test:round12, then full test:db, then test:data-audit. test:admin-totp-signin is NOT an individual CI step but IS the last suite in test:db. paid-cancel and round10 have no npm script and are in neither CI nor test:db. test:security-10-forgery (new script) is in neither; wiring it into test:db/CI is a decision for later (NOT done here).
+
+### 2026-12-05 17:11:04 UTC / 19:11:04 EET — COMMAND: git status --short
+ M package.json
+ M scripts/admin-totp-signin-check.mjs
+ M scripts/paid-cancel-check.mjs
+ M scripts/refund-records-check.mjs
+ M scripts/round10-check.mjs
+ M supabase/migrations/0130_schema_migrations.sql
+ M supabase/tests/settings_audit_live_probe.sql
+?? .tmp/
+?? docs/RUNS/security-10/
+?? scripts/security-10-forgery-check.mjs
+?? src/tests/trusted-actor-migration.test.ts
+?? supabase/migrations/0144_trusted_actor_all_audit_writers.sql
+
+### 2026-12-05 17:11:04 UTC / 19:11:04 EET — COMMAND: node scripts/oex check-secrets --all (first run)
+exit code: 1 — flagged 1 problem: private key in .tmp/node-compile-cache/v24.22.1-x64-964aae3f-1000/d5630dc8 (Node compile cache written under TMPDIR by the pgtest node runs; untracked scratch, not a deliverable file).
+action: removed .tmp/node-compile-cache only; re-ran.
+### 2026-12-05 17:11:04 UTC / 19:11:04 EET — COMMAND: node scripts/oex check-secrets --all (second run)
+exit code: 0
+output (literal):
+نضيف: مفيش أسرار في 8116 ملف.
+
+NOTE: .tmp/ is untracked scratch for the pgtest DB runs (embedded-postgres data dirs + TMPDIR). It must NOT be committed/published.
+
+==================================================================
+ROUND 2 — re-run after actor-only sign-in fix + auth.sessions SELECT grant
+Started: 2026-12-05 17:13:13 UTC / 2026-12-05 19:13:13 EET
+Tree: HEAD 37356ae + 0144 (final), fixes verified present before running
+==================================================================
+
+### STEP 1 — targeted vitest
+COMMAND: npx vitest run src/tests/trusted-actor-migration.test.ts src/tests/pull-migration-0120.test.ts src/tests/order-audit-migration.test.ts src/tests/migrations-register.test.ts
+DATE: 2026-12-05 17:13:13 UTC
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/hatch/workspace/orderly-security-10[39m
+
+ [32m✓[39m src/tests/migrations-register.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 67[2mms[22m[39m
+ [32m✓[39m src/tests/pull-migration-0120.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m src/tests/trusted-actor-migration.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 73[2mms[22m[39m
+ [32m✓[39m src/tests/order-audit-migration.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m29 passed[39m[22m[90m (29)[39m
+[2m   Start at [22m 17:13:21
+[2m   Duration [22m 1.43s[2m (transform 47%, tests 27%, import 18%, worker 8%)[22m
+
+EXIT CODE: 0
+
+### STEP 2 — full vitest
+COMMAND: npm test
+DATE: 2026-12-05 17:13:26 UTC
+
+> orderly@0.1.0 test
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/hatch/workspace/orderly-security-10[39m
+
+ [32m✓[39m src/tests/module-boundaries.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 4060[2mms[22m[39m
+   [32m✓[39m module boundaries [2m(2)[22m
+     [33m[2m✓[22m[39m accepts the current help-widget and demo-store dependency graphs[33m 2845[2mms[22m[39m
+     [33m[2m✓[22m[39m rejects static and dynamic cross-boundary imports resolved through @ aliases[33m 1211[2mms[22m[39m
+ [32m✓[39m src/tests/rate-limit.test.ts [2m([22m[2m18 tests[22m[2m)[22m[33m 3709[2mms[22m[39m
+   [32m✓[39m sensitive server actions fail closed when the limiter cannot answer [2m(2)[22m
+     [33m[2m✓[22m[39m signInAction does not touch Supabase Auth when the database limiter is unreachable[33m 3509[2mms[22m[39m
+ [32m✓[39m src/tests/mail-gate.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1449[2mms[22m[39m
+   [32m✓[39m shared daily mail budget [2m(6)[22m
+     [33m[2m✓[22m[39m a denied notice does not spend the shared budget[33m 1127[2mms[22m[39m
+[90mstdout[2m | src/tests/code-mail.test.ts[2m > [22m[2mcode mails keep their subject; other mails keep the time suffix[2m > [22m[2mthe reverse guard reads nested arguments and fails a deliberately wrong code-mail call
+[22m[39mguard caught the deliberately wrong call: bad.ts: sendMail(getRecipient(), mail.subject, mail.text, process.env, other.html, false, "code")
+
+ [32m✓[39m src/tests/gateway-validate.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 2188[2mms[22m[39m
+   [32m✓[39m the save and enable actions reject every non-paymob gateway [2m(1)[22m
+     [33m[2m✓[22m[39m saveGatewayAction and setGatewayEnabledAction refuse kashier and fawry before any work[33m 2043[2mms[22m[39m
+ [32m✓[39m src/tests/pricing-edge.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 569[2mms[22m[39m
+   [32m✓[39m invariants under many generated carts (deterministic generator) [2m(1)[22m
+     [33m[2m✓[22m[39m total is never negative, discount never exceeds subtotal, total = subtotal - discount + shipping[33m 354[2mms[22m[39m
+ [32m✓[39m src/tests/pull-sync.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 267[2mms[22m[39m
+ [31m❯[39m src/tests/code-mail.test.ts [2m([22m[2m31 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 8621[2mms[22m[39m
+   [32m✓[39m verification code mails put the code first [2m(3)[22m
+     [32m✓[39m signup: subject, preview line and text start with the code[32m 3[2mms[22m[39m
+     [32m✓[39m admin: subject, preview line and text start with the code[32m 0[2mms[22m[39m
+     [32m✓[39m reset: subject, preview line and text start with the code[32m 0[2mms[22m[39m
+   [32m✓[39m code mails carry no remote image and no link [2m(4)[22m
+     [32m✓[39m signup: no <a>, no <img>, no http(s) URL in html or text[32m 1[2mms[22m[39m
+     [32m✓[39m admin: no <a>, no <img>, no http(s) URL in html or text[32m 0[2mms[22m[39m
+     [32m✓[39m reset: no <a>, no <img>, no http(s) URL in html or text[32m 0[2mms[22m[39m
+     [32m✓[39m notice mails keep their logo (unchanged)[32m 1[2mms[22m[39m
+   [32m✓[39m Message-ID follows the sender domain [2m(11)[22m
+     [32m✓[39m uses the From domain[32m 3[2mms[22m[39m
+     [32m✓[39m falls back for a broken From[32m 0[2mms[22m[39m
+     [32m✓[39m rejects a domain with an empty label (consecutive dots)[32m 0[2mms[22m[39m
+     [32m✓[39m rejects a label that starts with a hyphen[32m 0[2mms[22m[39m
+     [32m✓[39m rejects a label that ends with a hyphen[32m 0[2mms[22m[39m
+     [32m✓[39m rejects more than one @[32m 0[2mms[22m[39m
+     [32m✓[39m rejects a missing domain[32m 0[2mms[22m[39m
+     [32m✓[39m rejects a domain longer than DNS allows[32m 0[2mms[22m[39m
+     [32m✓[39m accepts a valid domain with digits and hyphens[32m 0[2mms[22m[39m
+     [32m✓[39m a trailing-dot domain falls back on purpose, not by accident[32m 0[2mms[22m[39m
+     [32m✓[39m falls back for a public mailbox sender instead of claiming its domain[32m 0[2mms[22m[39m
+   [32m✓[39m one spam hint on every code page [2m(4)[22m
+     [32m✓[39m mentions Spam, Promotions and not-spam[32m 0[2mms[22m[39m
+     [32m✓[39m src/components/site/code-step.tsx uses it[32m 33[2mms[22m[39m
+     [32m✓[39m src/app/forgot-password/page.tsx uses it[32m 6[2mms[22m[39m
+     [32m✓[39m src/app/admin/mfa/page.tsx uses it[32m 6[2mms[22m[39m
+   [31m❯[39m code mails keep their subject; other mails keep the time suffix [2m(9)[22m
+     [32m✓[39m code: exact subject, no suffix[32m 0[2mms[22m[39m
+     [32m✓[39m notice: suffix with Cairo time[32m 131[2mms[22m[39m
+     [32m✓[39m a subject with a line break is flattened for both[32m 0[2mms[22m[39m
+     [32m✓[39m every file that builds a code mail sends it with kind code[32m 15[2mms[22m[39m
+[31m     [31m×[31m every sendMail that says kind code uses the codeMail html (reverse guard)[39m[33m 6913[2mms[22m[39m
+     [32m✓[39m the reverse guard reads nested arguments and fails a deliberately wrong code-mail call[32m 4[2mms[22m[39m
+     [32m✓[39m the guard reads the forms a text scanner misses[32m 2[2mms[22m[39m
+     [32m✓[39m noticeMail still calls layout with three arguments, so its logo path is untouched[32m 0[2mms[22m[39m
+     [33m[2m✓[22m[39m only these three files build code mails, scanning the whole tree[33m 1493[2mms[22m[39m
+ [32m✓[39m src/tests/source-guards.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 559[2mms[22m[39m
+ [32m✓[39m src/tests/admin-gate.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 868[2mms[22m[39m
+   [32m✓[39m admin MFA choke point (every admin mutation is gated) [2m(5)[22m
+     [33m[2m✓[22m[39m the latest definition of each admin RPC asserts aal2 in the database[33m 561[2mms[22m[39m
+ [32m✓[39m src/tests/admin-mfa-email-code.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 195[2mms[22m[39m
+ [32m✓[39m src/tests/csp.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 135[2mms[22m[39m
+ [32m✓[39m src/tests/utils.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 188[2mms[22m[39m
+ [32m✓[39m src/tests/shopify-pull.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 132[2mms[22m[39m
+ [32m✓[39m src/tests/round7.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 119[2mms[22m[39m
+ [32m✓[39m src/tests/google.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 53[2mms[22m[39m
+ [32m✓[39m src/tests/shopify-lines-currency.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 69[2mms[22m[39m
+ [32m✓[39m src/tests/session-cookie.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 97[2mms[22m[39m
+ [32m✓[39m src/tests/client-ip.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 48[2mms[22m[39m
+ [32m✓[39m src/tests/round3.test.ts [2m([22m[2m29 tests[22m[2m)[22m[32m 202[2mms[22m[39m
+ [32m✓[39m src/tests/demo-store.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 87[2mms[22m[39m
+ [32m✓[39m src/tests/platforms.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 72[2mms[22m[39m
+ [32m✓[39m src/tests/visitor-notify.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 88[2mms[22m[39m
+ [32m✓[39m src/tests/round6.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 90[2mms[22m[39m
+ [32m✓[39m src/tests/public-tracking.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 36[2mms[22m[39m
+ [32m✓[39m src/tests/background.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+ [32m✓[39m src/tests/round4.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 89[2mms[22m[39m
+ [32m✓[39m src/tests/commerce.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 114[2mms[22m[39m
+[90mstderr[2m | src/tests/marketplace-data.test.ts[2m > [22m[2mloadMarketplace[2m > [22m[2mreturns null for a half that errored, so the client fetches and can show the error
+[22m[39mmarketplace-stores: db down
+
+[90mstderr[2m | src/tests/marketplace-data.test.ts[2m > [22m[2mloadMarketplace[2m > [22m[2mreturns null for a half that threw instead of returning an error
+[22m[39mmarketplace-products: network down
+
+ [32m✓[39m src/tests/marketplace-data.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m src/tests/help.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 85[2mms[22m[39m
+ [32m✓[39m src/tests/security.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 31[2mms[22m[39m
+ [32m✓[39m src/tests/trusted-actor-migration.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m src/tests/audit-snapshot.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 62[2mms[22m[39m
+ [32m✓[39m src/tests/admin-mfa-totp-record.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 63[2mms[22m[39m
+ [32m✓[39m src/tests/with-timeout.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 74[2mms[22m[39m
+ [32m✓[39m src/tests/demo-pages.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m src/tests/migrations-register.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 70[2mms[22m[39m
+ [32m✓[39m src/tests/client-error.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m src/tests/footer-export.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/tests/pull-migration-0120.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 68[2mms[22m[39m
+ [32m✓[39m src/tests/bot-guard.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m src/tests/round5.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 190[2mms[22m[39m
+ [32m✓[39m src/tests/honest-claims.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m src/tests/version-route.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 89[2mms[22m[39m
+ [32m✓[39m src/tests/whatsapp-order-demo.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 78[2mms[22m[39m
+ [32m✓[39m src/tests/validation.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+ [32m✓[39m src/tests/brand-text.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/tests/latest-wins.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/tests/paymob-webhook.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 66[2mms[22m[39m
+ [32m✓[39m src/tests/same-origin.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m src/tests/pay-rules.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 73[2mms[22m[39m
+ [32m✓[39m src/tests/csp-report.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m src/tests/enum-drift.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m src/tests/auth-signin-audit.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/tests/feedback-sanitize.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/tests/version.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/tests/api-guard.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/tests/mail-budget.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m src/tests/server-log.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/tests/seal-forgery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/tests/safe-next.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/tests/digest-mail-budget.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/tests/security-txt.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/tests/order-audit-migration.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 70[2mms[22m[39m
+ [32m✓[39m src/tests/reset-ticket.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/tests/shopify-pull-card.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/tests/help-done.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m src/tests/dashboard-stats.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 61[2mms[22m[39m
+ [32m✓[39m src/tests/mail-caps.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/tests/marketplace-state.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/tests/help-widget-dismiss.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/tests/count-up-math.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/tests/code-mail.test.ts[2m > [22mcode mails keep their subject; other mails keep the time suffix[2m > [22mevery sendMail that says kind code uses the codeMail html (reverse guard)
+[31m[1mTestTimeoutError[22m: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+[36m [2m❯[22m src/tests/code-mail.test.ts:[2m229:3[22m[39m
+    [90m227|[39m     }
+    [90m228|[39m   })[33m;[39m
+    [90m229|[39m   it("every sendMail that says kind code uses the codeMail html (rever…
+    [90m   |[39m   [31m^[39m
+    [90m230|[39m     [35mconst[39m offenders[33m:[39m string[] [33m=[39m [][33m;[39m
+    [90m231|[39m     [35mlet[39m codeSends [33m=[39m [34m0[39m[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m70 passed[39m[22m[90m (71)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m571 passed[39m[22m[90m (572)[39m
+[2m   Start at [22m 17:13:27
+[2m   Duration [22m 34.60s[2m (tests 55%, import 34%, transform 8%, worker 2%)[22m
+
+[2m    Isolate [22m [33m71 workers spawned[39m[2m · ~761ms startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~17.25s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
+EXIT CODE: 1
+
+### STEP 3 — typecheck
+COMMAND: npx tsc --noEmit
+DATE: 2026-12-05 17:14:02 UTC
+EXIT CODE: 0
+
+### STEP 2b — re-run of the single failing file alone (same code-mail timeout flake as round 1)
+COMMAND: npx vitest run src/tests/code-mail.test.ts
+DATE: 2026-12-05 17:14:25 UTC
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/hatch/workspace/orderly-security-10[39m
+
+[90mstdout[2m | src/tests/code-mail.test.ts[2m > [22m[2mcode mails keep their subject; other mails keep the time suffix[2m > [22m[2mthe reverse guard reads nested arguments and fails a deliberately wrong code-mail call
+[22m[39mguard caught the deliberately wrong call: bad.ts: sendMail(getRecipient(), mail.subject, mail.text, process.env, other.html, false, "code")
+
+ [32m✓[39m src/tests/code-mail.test.ts [2m([22m[2m31 tests[22m[2m)[22m[33m 2497[2mms[22m[39m
+   [32m✓[39m code mails keep their subject; other mails keep the time suffix [2m(9)[22m
+     [33m[2m✓[22m[39m every sendMail that says kind code uses the codeMail html (reverse guard)[33m 2426[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m31 passed[39m[22m[90m (31)[39m
+[2m   Start at [22m 17:14:27
+[2m   Duration [22m 5.63s[2m (tests 80%, import 15%, transform 5%)[22m
+
+EXIT CODE: 0
+
+### STEP 4 — npm run test:settings-audit
+COMMAND: TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp runuser -u pgtest -- bash -c 'cd /home/hatch/workspace/orderly-security-10 && TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp npm run test:settings-audit'
+DATE: 2026-12-05 17:14:42 UTC
+
+> orderly@0.1.0 test:settings-audit
+> node scripts/settings-audit-check.mjs
+
+PASS  admin RPC writes exactly one audit row  - 1
+PASS  admin RPC row names the admin and the stored limit  - {"actor_id":"33333333-3333-4333-8333-333333333333","details":{"maintenanceMode":false,"freePlanMonthlyOrders":120}}
+PASS  direct edit writes exactly one row, actor null, logged = stored  - {"n":1,"last":{"actor_id":null,"details":{"maintenanceMode":false,"freePlanMonthlyOrders":75}}}
+PASS  a claim-set direct edit is audited once and records actor null (claim not trusted)  - {"n":1,"last":{"actor_id":null,"details":{"maintenanceMode":false,"freePlanMonthlyOrders":80}}}
+PASS  a forged sub claim cannot name an actor from a direct session  - {"n":2,"last":{"actor_id":null,"details":{"maintenanceMode":false,"freePlanMonthlyOrders":80}}}
+PASS  out-of-range limit 0 is rejected, no audit row, stored unchanged  - new row for relation "platform_settings" violates check constraint "platform_settings_limit_range" rows+0
+PASS  out-of-range limit 10001 is rejected, no audit row, stored unchanged  - new row for relation "platform_settings" violates check constraint "platform_settings_limit_range" rows+0
+PASS  out-of-range limit -5 is rejected, no audit row, stored unchanged  - new row for relation "platform_settings" violates check constraint "platform_settings_limit_range" rows+0
+PASS  a non-numeric limit is rejected  - new row for relation "platform_settings" violates check constraint "platform_settings_limit_range"
+PASS  deleting the settings row writes exactly one row with the effective limit (50)  - {"n":1,"last":{"actor_id":null,"details":{"maintenanceMode":false,"freePlanMonthlyOrders":50}}}
+PASS  re-insert writes one row, logged = stored  - {"n":1,"last":{"actor_id":null,"details":{"maintenanceMode":true,"freePlanMonthlyOrders":60}}}
+PASS  a different settings key writes no audit row  - 0
+
+[settings-audit] 12/12 checks passed
+EXIT CODE: 0
+
+### STEP 4 — npm run test:refund-records
+COMMAND: TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp runuser -u pgtest -- bash -c 'cd /home/hatch/workspace/orderly-security-10 && TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp npm run test:refund-records'
+DATE: 2026-12-05 17:14:54 UTC
+
+> orderly@0.1.0 test:refund-records
+> node scripts/refund-records-check.mjs
+
+PASS  paid->refunded: one pending full record  - [{"order_id":"ec404653-54d4-4730-b078-c3d554965285","a":"120.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}]
+PASS  record carries the acting merchant  - [{"order_id":"ec404653-54d4-4730-b078-c3d554965285","a":"120.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}]
+PASS  repeat refunded label: still one record
+PASS  amount <= order total
+PASS  unpaid->paid: no refund record
+PASS  back to pending refused  - invalid_refund_state
+PASS  unknown order refused with the same answer as someone else's order (forbidden)  - forbidden
+PASS  failed keeps the record with reason  - {"order_id":"3d40837a-1791-46f6-b760-748da826e829","a":"100.00","method":"full","state":"failed","reason":"gateway rejected","created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  failed is final  - refund_state_final
+PASS  state change audited  - [{"action":"order.refund_state","actor_id":"11111111-1111-4111-8111-111111111111","details":{"state":"failed"}}]
+PASS  pending -> completed  - {"order_id":"0c81c6db-e924-4928-87f9-f2ebe7271d25","a":"100.00","method":"full","state":"completed","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  completed is final  - refund_state_final
+PASS  other merchant: record invisible  - {"n":0}
+PASS  other merchant: transition refused  - forbidden
+PASS  other merchant: audit insert refused  - permission denied for table audit_log
+PASS  record untouched by other merchant  - {"order_id":"f11bb4de-a78b-41c7-99d7-1c53f1d23097","a":"100.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  order delete with refund record blocked  - order_final
+PASS  record survives the delete attempt
+PASS  refund record: no delete path  - permission denied for table order_refunds
+PASS  refund record: no direct insert path  - permission denied for table order_refunds
+PASS  owner writer: refunded transition creates a pending record  - [{"order_id":"e479eaf8-0cd3-4b29-91d6-5c27284df47a","a":"75.00","method":"full","state":"pending","reason":null,"created_by":null}]
+PASS  service role writer: refunded transition creates a pending record  - null [{"order_id":"b8ee7998-5bf9-4bf8-951d-4785157dc9a7","a":"80.00","method":"full","state":"pending","reason":null,"created_by":null}]
+PASS  partial -> refunded creates a record
+PASS  zero-total order: refunded transition rejected, status unchanged  - refund_amount_invalid / paid
+PASS  owner insert above order total rejected (refund_exceeds_total)  - refund_exceeds_total
+PASS  owner insert equal to the order total accepted
+PASS  amount cannot be edited after creation (refund_fields_immutable)  - refund_fields_immutable
+PASS  amount cannot be raised above the total after creation  - refund_exceeds_total
+PASS  method cannot be edited after creation  - refund_fields_immutable
+PASS  non-owner gets the identical error for: order without record, order with record, unknown order  - ["forbidden","forbidden","forbidden"]
+PASS  privileged writer cannot move a refunded order back (refund_cycle_final)  - refund_cycle_final
+PASS  second paid->refunded cycle rejected, final record untouched  - refund_cycle_final {"order_id":"948e2127-dfd6-4001-b9cb-3c603dcd6ae9","a":"120.00","method":"full","state":"completed","reason":null,"created_by":null}
+PASS  privileged update of an already refunded order keeps exactly one record
+PASS  order total cannot change after a refund record exists (order_total_locked_by_refund)  - order_total_locked_by_refund
+PASS  partial order with zero total: owner writer refunded transition rejected  - refund_amount_invalid
+PASS  racing total reduction and refund insert never leaves amount above total  - {"fin":{"total":"100.00","a":null},"insErr":"refund_exceeds_total"}
+PASS  single statement changing total while setting refunded is rejected, order unchanged  - {"e":"order_total_locked_by_refund","st":{"payment_status":"paid","total":"100.00"}}
+PASS  no refund record was created by the rejected statement
+PASS  record amount equals the order total at the refunded transition  - {"order_id":"99c9a212-69f3-4cc3-9e98-b7cc54b9480b","a":"100.00","method":"full","state":"pending","reason":null,"created_by":null}
+PASS  NULL state refused (invalid_refund_state)  - invalid_refund_state
+PASS  concurrent refunds: exactly one record  - 1
+PASS  refunded order without a record: total change refused  - 0 order_total_locked_by_refund
+PASS  race refund-then-total: the total update fails and the total is unchanged  - order_total_locked_by_refund total=80
+PASS  race total-then-refund: refund waits and records the committed total, never more  - ok {"order_id":"1ff5ed8f-e792-428b-8990-11361b678d2b","a":"95.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  after that, total is frozen  - order_total_locked_by_refund
+PASS  service_role: no INSERT/UPDATE/DELETE/TRUNCATE on order_refunds  - {"i":false,"u":false,"d":false,"t":false,"s":false}
+PASS  service_role direct INSERT is refused (permission denied)  - permission denied for table order_refunds
+PASS  service_role direct DELETE is refused (permission denied)  - permission denied for table order_refunds
+PASS  service_role marks an order refunded: the definer trigger still creates the record
+PASS  owner DELETE refused (refund_records_are_permanent)  - refund_records_are_permanent
+PASS  owner TRUNCATE refused (refund_records_are_permanent)  - refund_records_are_permanent
+PASS  the record survived both attempts  - 1
+
+[refund-records] 52/52 checks passed
+EXIT CODE: 0
+
+### STEP 4 — npm run test:admin-totp-signin
+COMMAND: TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp runuser -u pgtest -- bash -c 'cd /home/hatch/workspace/orderly-security-10 && TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp npm run test:admin-totp-signin'
+DATE: 2026-12-05 17:15:26 UTC
+
+> orderly@0.1.0 test:admin-totp-signin
+> node scripts/admin-totp-signin-check.mjs
+
+PASS  an aal1 session (failed code) is refused  - mfa_required
+PASS  an aal1 session writes no sign-in row  - rows=0
+PASS  an aal2 session writes one sign-in row  - result=ok rows=1
+PASS  the row is action admin.signed_in with method totp, target admin, target_id the admin user  - {"id":"2","action":"admin.signed_in","actor_id":"33333333-3333-4333-8333-333333333333","target_type":"admin","target_id":"33333333-3333-4333-8333-333333333333","details":{"method":"totp"}}
+PASS  the same session does not write a second row  - result=already rows=1
+PASS  another session writes its own row  - result=ok rows=2
+PASS  a non-admin is refused  - forbidden
+PASS  a non-admin writes no row  - rows=2
+PASS  a made-up method is rejected by the sanitizer  - audit_details_rejected
+PASS  the emailed-code method still inserts
+
+[admin-totp-signin] 10/10 checks passed
+EXIT CODE: 0
+
+### STEP 4 — node scripts/paid-cancel-check.mjs
+COMMAND: TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp runuser -u pgtest -- bash -c 'cd /home/hatch/workspace/orderly-security-10 && TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp node scripts/paid-cancel-check.mjs'
+DATE: 2026-12-05 17:15:53 UTC
+PASS  paid order: status -> new allowed
+PASS  paid order: status -> confirmed allowed
+PASS  paid order: status -> preparing allowed
+PASS  paid order: status -> shipped allowed
+PASS  paid order: status -> delivered allowed
+PASS  paid order: status -> cancelled allowed
+PASS  paid order: status -> returned allowed
+PASS  paid: non-cancel statuses write no cancel audit  - []
+PASS  paid -> cancelled: exactly one audit row  - 1
+PASS  audit: action, actor, from_status, payment state  - {"action":"order.paid_cancelled","actor_id":"11111111-1111-4111-8111-111111111111","details":{"note":"تم الاسترداد عبر Paymob","from_status":"confirmed","payment_status":"paid"}}
+PASS  audit: note snapshot captured  - {"note":"تم الاسترداد عبر Paymob","from_status":"confirmed","payment_status":"paid"}
+PASS  paid -> cancelled with no note: still audited, no note key  - {"from_status":"new","payment_status":"paid"}
+PASS  cancel with unchanged old note: note not copied  - {"from_status":"new","payment_status":"paid"}
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+/home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: order_total_locked_by_refund
+    at /home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async mk (file:///home/hatch/workspace/orderly-security-10/scripts/paid-cancel-check.mjs:13:3)
+    at async file:///home/hatch/workspace/orderly-security-10/scripts/paid-cancel-check.mjs:63:15 {
+  length: 302,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function orders_total_refund_lock() line 7 at RAISE\n' +
+    'SQL statement "update public.orders o set total = new_total where o.id = target"\n' +
+    'PL/pgSQL function recalculate_order_total() line 14 at SQL statement',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3979',
+  routine: 'exec_stmt_raise'
+}
+
+Node.js v24.22.1
+EXIT CODE: 1
+
+### STEP 4 — node scripts/round10-check.mjs
+COMMAND: TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp runuser -u pgtest -- bash -c 'cd /home/hatch/workspace/orderly-security-10 && TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp node scripts/round10-check.mjs'
+DATE: 2026-12-05 17:16:17 UTC
+PASS  admin starts unverified
+PASS  admin actions refused before the code  - mfa_required
+PASS  issue a code
+PASS  a second code right away is refused
+PASS  wrong code is refused
+PASS  still unverified after a wrong code
+PASS  correct code is accepted
+PASS  a verified code writes exactly one admin.signed_in audit row  - rows=1
+PASS  a wrong code writes no sign-in row  - rows=1
+PASS  session is verified, method email
+PASS  admin actions now allowed
+PASS  the code cannot be used twice
+PASS  another session of the same admin is not verified
+PASS  the first session's code does not work in another session
+PASS  five wrong tries lock the code, even for the right value
+PASS  an expired code is refused
+PASS  more than six codes an hour is refused
+PASS  a non-admin cannot ask for a code
+PASS  a non-admin cannot verify
+PASS  anon cannot call the code functions
+PASS  the browser role cannot read the code table
+PASS  an authenticator session (aal2) still passes
+
+[round10] 22/22 checks passed
+EXIT CODE: 0
+
+### STEP 5 — full test:db
+COMMAND: TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp runuser -u pgtest -- bash -c 'cd /home/hatch/workspace/orderly-security-10 && TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp npm run test:db'
+DATE: 2026-12-05 17:16:37 UTC
+
+> orderly@0.1.0 test:db
+> npm run test:acl-audit && npm run test:migration-order && npm run test:aal1-matrix && npm run test:help-audit && npm run test:help-lifecycle && npm run test:rls && npm run test:rls-two-merchants && npm run test:admin && npm run test:concurrency && npm run test:privacy && npm run test:signup && npm run test:orders && npm run test:round3 && npm run test:round4 && npm run test:round5 && npm run test:one-profile && npm run test:google-marker && npm run test:google-link-trigger && npm run test:replacements && npm run test:finality && npm run test:refund-records && npm run test:payoptions-sync && npm run test:gateway-enable-rpc && npm run test:payment-guard-intention && npm run test:seller-pending && npm run test:default-privileges && npm run test:ddl-role-guard && npm run test:digest-payment-problems && npm run test:admin-totp-signin
+
+
+> orderly@0.1.0 test:acl-audit
+> node scripts/acl-audit-check.mjs
+
+PASS  every SECURITY DEFINER function pins its search_path
+PASS  no trigger function is executable by anon
+PASS  anon can run no SECURITY DEFINER function
+PASS  every public table has row level security
+PASS  anon can write to no public table
+PASS  code, rate-limit, admin and audit tables are closed to anon and signed-in users
+PASS  the signed-in callable SECURITY DEFINER functions are exactly the reviewed list  - []
+PASS  every one of them reads the caller from auth.uid() or runs the admin check (free_plan_limit only reads a public number)
+PASS  anon and signed-in users can use or change no sequence they do not need
+PASS  anon cannot create objects in the public schema
+PASS  anon holds no column-level INSERT or UPDATE in public  - []
+PASS  no TRUNCATE, TRIGGER or REFERENCES for anon, signed-in users or PUBLIC on any public table  - []
+PASS  default privileges in public give anon and signed-in users no TRUNCATE, REFERENCES or TRIGGER on future tables  - []
+PASS  a function created after the migrations is not executable by anon or signed-in users (no PUBLIC default)  - {"a":false,"u":false}
+PASS  the customer fixture has a customers row and no seller row  - sellerRows=0
+PASS  a customer session reads zero merchant products, orders and leads (RLS)  - products=0 orders=0 leads=0
+PASS  a customer session cannot insert or update products, orders or leads (RLS denies)  - p=new row violates row-level security policy for table "products" o=new row violates row-level security policy for table "orders" l=permission denied for table leads updRows=0
+
+[acl-audit] 17/17 checks passed
+
+> orderly@0.1.0 test:migration-order
+> node scripts/migration-order-check.mjs
+
+PASS  the final migration leaves no invariant broken (144 files applied in order)  - []
+PASS  the sweep sees a mid-chain audit-allowlist regression and its repair (the 0063 failure mode)  - 0004_round2_hardening.sql: admin.bootstrap,audit.purged,seller.status_changed,settings.updated | 0063_security_review_fixes.sql: admin.signed_in,help_ticket.deleted | 0064_push_and_nonce_hardening.sql: admin.signed_in,help_ticket.deleted | 0065_admin_totp_switch.sql: admin.signed_in,help_ticket.deleted
+PASS  no other invariant was ever broken on the way  - []
+PASS  admin sign-in: the emailed code is issued
+PASS  admin sign-in: the emailed code verifies
+PASS  admin sign-in: admin_access reports the emailed second factor  - {"aal":"aal2","admin":true,"method":"email","jwt_aal":"aal1","totp_enforced":false,"totp_enrolled":false}
+PASS  admin sign-in: an admin RPC works after the emailed code
+PASS  admin sign-in writes the admin.signed_in audit row  - [{"action":"admin.signed_in","target_type":"admin","details":{"method":"email_code"}}]
+PASS  help: a visitor opens a ticket
+PASS  help: the admin deletes the ticket
+PASS  help: the delete writes the help_ticket.deleted audit row  - [{"target_type":"help_tickets","target_id":"1500243b-199c-44b5-8b2f-aeee8f000e6c","details":{"name":"أحمد","messages":1}}]
+PASS  help: the ticket is gone
+PASS  an action outside the allowlist is refused by the trigger  - audit_action_not_allowed
+
+[migration-order] 13/13 checks passed
+
+> orderly@0.1.0 test:aal1-matrix
+> node scripts/aal1-matrix-check.mjs
+
+PASS  every admin RPC except the sign-in probes runs the aal2 assertion
+PASS  the aal2-gated set is exactly the surface this suite walks  - gated=admin_audit_log,admin_create_replacement,admin_drop_push_subscription,admin_get_settings,admin_list_feedback,admin_list_sellers,admin_lookup_order,admin_payment_exceptions,admin_record_totp_signin,admin_review_payment_exception,admin_revoke_seller_plan,admin_save_push_subscription,admin_set_feedback_state,admin_set_seller_plan,admin_set_seller_status,admin_stats,admin_update_settings,help_admin_delete,help_admin_end,help_admin_mark_read,help_admin_note,help_admin_reply,help_admin_set_status,help_list_tickets walked=admin_audit_log,admin_create_replacement,admin_drop_push_subscription,admin_get_settings,admin_list_feedback,admin_list_sellers,admin_lookup_order,admin_payment_exceptions,admin_record_totp_signin,admin_review_payment_exception,admin_revoke_seller_plan,admin_save_push_subscription,admin_set_feedback_state,admin_set_seller_plan,admin_set_seller_status,admin_stats,admin_update_settings,help_admin_delete,help_admin_end,help_admin_mark_read,help_admin_note,help_admin_reply,help_admin_set_status,help_list_tickets
+PASS  the authenticator switch ships on
+PASS  a signed-in admin cannot flip the switch through the API  - permission denied for table admin_security
+PASS  switch off: an aal1 admin with a verified email code can use the admin surface
+PASS  with a verified authenticator the switch reports required
+PASS  switch on: an aal1 admin is refused with mfa_required on every admin RPC, emailed code or not
+PASS  the refused calls changed nothing
+PASS  the refused calls wrote no audit row
+PASS  switch on: an aal2 admin passes every admin RPC
+PASS  the aal2 call did change seller B
+PASS  switch on: an unenrolled admin is refused with totp_enrollment_required on every admin RPC, emailed code or not
+PASS  the unenrolled admin still reads their own sign-in state (enforced, not enrolled)  - {"aal":"aal2","admin":true,"method":"email","jwt_aal":"aal1","totp_enforced":true,"totp_enrolled":false}
+PASS  the sign-in probes stay open for the unenrolled admin
+PASS  after enrolling, the second admin works at aal2
+PASS  break-glass: clearing require_totp lets the aal1 admin back in
+PASS  two admins, one enrolled: the aggregate digest helper reads true
+PASS  two admins, none enrolled: the aggregate digest helper reads false
+PASS  a verified factor on a non-admin never flips the helper
+
+[aal1-matrix] 19/19 checks passed
+
+> orderly@0.1.0 test:help-audit
+> node scripts/help-audit-check.mjs
+
+PASS  an aal1 admin cannot reply  - totp_enrollment_required
+PASS  the refused reply wrote no audit row  - []
+PASS  an aal2 admin replies
+PASS  the reply writes help.admin_reply against the ticket  - {"action":"help.admin_reply","target_type":"help_ticket","target_id":"8003cd44-733c-4b74-93eb-cce570bb50d4","details":{"author":"admin"}}
+PASS  the reply entry carries the writer type and no free text  - {"author":"admin"}
+PASS  an assistant reply is recorded as assistant  -  {"author":"assistant"}
+PASS  the label reaches the message, not the audit row  - مساعد
+PASS  the note writes help.admin_note with its length only  -  {"length":13}
+PASS  the status change writes help.ticket_status with the new status  -  {"status":"answered"}
+PASS  the service-role staff reply still writes help.staff_reply  -  [{"action":"help.staff_reply","target_type":"help_ticket","target_id":"8003cd44-733c-4b74-93eb-cce570bb50d4","details":{"label":"فريق الدعم"}}]
+PASS  renaming the support person inserts one transfer line  - [{"body":"تم تحويلك إلى فريق الدعم"}]
+PASS  same name again: no second transfer line  -  [{"body":"تم تحويلك إلى فريق الدعم"}]
+PASS  the visitor thread includes the transfer line
+PASS  help_admin_end: thread deleted at once, closing word kept in the audit record  -  {"gone":true,"goneMsgs":true,"row":{"action":"help_ticket.deleted","target_type":"help_tickets","target_id":"8003cd44-733c-4b74-93eb-cce570bb50d4","details":{"name":"أحمد","final":"تم إنهاء المحادثة","messages":8}}}
+PASS  an ended ticket refuses staff replies  - allowed
+PASS  an ended ticket cannot be reopened  - allowed
+PASS  the delete writes help_ticket.deleted with name and message count  -  {"name":"أحمد","messages":1}
+PASS  every entry names the admin who acted  - ["help.admin_reply","help.admin_reply","help.admin_note","help.ticket_status","help.staff_reply","help.staff_reply","help_ticket.deleted","help_ticket.deleted"]
+PASS  no message body appears anywhere in the audit log  - 0
+
+[help-audit] 19/19 checks passed
+
+> orderly@0.1.0 test:help-lifecycle
+> node scripts/help-lifecycle-check.mjs
+
+PASS  a wrong claim cannot delete  - not_found
+PASS  the visitor's X deletes even an open conversation  - blocked
+PASS  the ticket and its messages are gone
+PASS  the visitor deletes their ended conversation
+PASS  the ended ticket and its messages are gone
+PASS  signed-in users cannot call the visitor delete  - permission denied for function help_visitor_delete
+PASS  the admin's end succeeds
+PASS  the ended conversation is permanently deleted at once
+PASS  the admin end is audited with the closing word and no thread left  - [{"action":"help_ticket.deleted","actor_id":null,"target_type":"help_tickets","target_id":"4d25d51b-2dcd-40db-b896-9aa4c7fd96bf","details":{"name":"كريم","final":"اتفضّل، قفلنا المحادثة","messages":2}}]
+PASS  ending an already-deleted ticket fails as not_found  - not_found
+PASS  a recently answered conversation is NOT auto-ended  - {"ended":0,"deleted":0}
+PASS  a conversation quiet for 24h after support's reply ends itself  - {"ended":1,"deleted":1}
+PASS  the auto-ended conversation is permanently deleted in the same run  - {"ended":1,"deleted":1}
+PASS  the sweep's delete is audited like an admin delete (no actor, strict shape)  - [{"action":"help_ticket.deleted","actor_id":null,"target_type":"help_tickets","target_id":"c40a111c-7fd3-405b-aa09-4bfa1bcffc93","details":{"name":"مريم","messages":3}}]
+PASS  the sweep never ends or deletes the same conversation twice  - {"ended":0,"deleted":0}
+PASS  a waiting conversation is never auto-ended or deleted  - {"ended":0,"deleted":0}
+PASS  closed conversations are deleted immediately, however recent  - {"ended":0,"deleted":2}
+PASS  signed-in users cannot run the sweep  - permission denied for function help_sweep
+
+[help-lifecycle] 18/18 checks passed
+
+> orderly@0.1.0 test:rls
+> node scripts/rls-check.mjs
+
+PASS  all four migrations apply on real PostgreSQL  - PostgreSQL 19.0, max_connections=100
+PASS  seller A reads only its own orders
+PASS  seller A cannot read seller B's order items
+PASS  seller A cannot update seller B's order
+PASS  seller A cannot delete seller B's order
+PASS  seller A cannot create an order for seller B  - new row violates row-level security policy for table "orders"
+PASS  seller A sees only its own seller row
+PASS  seller cannot change its own status  - permission denied for table sellers
+PASS  seller cannot rewrite public_id (column grant)  - permission denied for table orders
+PASS  seller can set its own contact opt-in
+PASS  authenticated cannot read admins  - permission denied for table admins
+PASS  authenticated cannot read audit_log  - permission denied for table audit_log
+PASS  authenticated cannot read rate_limits  - permission denied for table rate_limits
+PASS  a seller cannot make itself admin  - permission denied for table admins
+PASS  authenticated cannot write platform_settings  - permission denied for table platform_settings
+PASS  anon cannot read orders  - permission denied for table orders
+PASS  anon cannot read sellers  - permission denied for table sellers
+PASS  anon cannot read order_items  - permission denied for table order_items
+PASS  anon cannot read admins  - permission denied for table admins
+PASS  anon cannot read audit_log  - permission denied for table audit_log
+PASS  anon can no longer read the platform_settings base table (0075)  - permission denied for table platform_settings
+PASS  anon reads the whitelist view instead (public by design)  - [{"key":"platform","value":{"platformName":"Orderly","supportWelcome":null,"maintenanceMode":false,"supportWhatsapp":"","supportAgentName":null,"freePlanMonthlyOrders":50}}]
+PASS  service_role (real role switch) sees every order
+PASS  service_role cannot update audit_log  - permission denied for table audit_log
+PASS  service_role cannot delete audit_log  - permission denied for table audit_log
+PASS  every public token is 48 lowercase hex chars (192 bit)
+PASS  public_id is immutable even for the owner role  - public_id_is_immutable
+PASS  seller_id is immutable  - seller_id_is_immutable
+PASS  301 tokens created by the real insert trigger are all distinct and 48 hex
+PASS  order total follows its items
+PASS  suspended seller cannot create orders  - seller_suspended
+PASS  authenticated cannot execute consume_rate_limit  - permission denied for function consume_rate_limit
+PASS  authenticated cannot execute get_public_order  - permission denied for function get_public_order
+PASS  authenticated cannot execute claim_first_admin  - permission denied for function claim_first_admin
+PASS  authenticated cannot execute is_admin  - permission denied for function is_admin
+PASS  authenticated cannot execute audit_log_purge  - permission denied for function audit_log_purge
+PASS  anon cannot execute admin_stats  - permission denied for function admin_stats
+
+[rls] 37/37 checks passed
+
+> orderly@0.1.0 test:rls-two-merchants
+> node scripts/rls-two-merchants-check.mjs
+
+PASS  coupon_uses: merchant B has a row to protect  - 1
+PASS  coupon_uses: A reads none of B's rows  - n=0 permission denied for table coupon_uses
+PASS  coupon_uses: A updates none of B's rows  - changed=0 permission denied for table coupon_uses
+PASS  coupon_uses: A deletes none of B's rows  - deleted=0 permission denied for table coupon_uses
+PASS  coupon_uses: B's rows are all still there
+PASS  coupon_uses: no policy for signed-in users, and no privilege either  - false
+PASS  help_tickets: merchant B has a row to protect  - 1
+PASS  help_tickets: A reads none of B's rows  - n=0 permission denied for table help_tickets
+PASS  help_tickets: A updates none of B's rows  - changed=0 permission denied for table help_tickets
+PASS  help_tickets: A deletes none of B's rows  - deleted=0 permission denied for table help_tickets
+PASS  help_tickets: B's rows are all still there
+PASS  help_tickets: no policy for signed-in users, and no privilege either  - false
+PASS  leads: merchant B has a row to protect  - 1
+PASS  leads: A reads none of B's rows  - n=0 
+PASS  leads: A updates none of B's rows  - changed=0 permission denied for table leads
+PASS  leads: A deletes none of B's rows  - deleted=0 
+PASS  leads: B's rows are all still there
+PASS  order_payments: merchant B has a row to protect  - 1
+PASS  order_payments: A reads none of B's rows  - n=0 
+PASS  order_payments: A updates none of B's rows  - changed=0 permission denied for table order_payments
+PASS  order_payments: A deletes none of B's rows  - deleted=0 permission denied for table order_payments
+PASS  order_payments: B's rows are all still there
+PASS  orders: merchant B has a row to protect  - 1
+PASS  orders: A reads none of B's rows  - n=0 
+PASS  orders: A updates none of B's rows  - changed=0 permission denied for table orders
+PASS  orders: A deletes none of B's rows  - deleted=0 
+PASS  orders: B's rows are all still there
+PASS  payment_exception_notifications: A reads none of B's rows  - n=0 permission denied for table payment_exception_notifications
+PASS  payment_exception_notifications: A updates none of B's rows  - changed=0 permission denied for table payment_exception_notifications
+PASS  payment_exception_notifications: A deletes none of B's rows  - deleted=0 permission denied for table payment_exception_notifications
+PASS  payment_exception_notifications: no policy for signed-in users, and no privilege either  - false
+PASS  platform_connections: merchant B has a row to protect  - 1
+PASS  platform_connections: A reads none of B's rows  - n=0 permission denied for table platform_connections
+PASS  platform_connections: A updates none of B's rows  - changed=0 permission denied for table platform_connections
+PASS  platform_connections: A deletes none of B's rows  - deleted=0 permission denied for table platform_connections
+PASS  platform_connections: B's rows are all still there
+PASS  platform_connections: no policy for signed-in users, and no privilege either  - false
+PASS  platform_events: merchant B has a row to protect  - 1
+PASS  platform_events: A reads none of B's rows  - n=0 permission denied for table platform_events
+PASS  platform_events: A updates none of B's rows  - changed=0 permission denied for table platform_events
+PASS  platform_events: A deletes none of B's rows  - deleted=0 permission denied for table platform_events
+PASS  platform_events: B's rows are all still there
+PASS  platform_events: no policy for signed-in users, and no privilege either  - false
+PASS  platform_pull: merchant B has a row to protect  - 1
+PASS  platform_pull: A reads none of B's rows  - n=0 permission denied for table platform_pull
+PASS  platform_pull: A updates none of B's rows  - changed=0 permission denied for table platform_pull
+PASS  platform_pull: A deletes none of B's rows  - deleted=0 permission denied for table platform_pull
+PASS  platform_pull: B's rows are all still there
+PASS  platform_pull: no policy for signed-in users, and no privilege either  - false
+PASS  platform_requests: merchant B has a row to protect  - 1
+PASS  platform_requests: A reads none of B's rows  - n=0 
+PASS  platform_requests: A updates none of B's rows  - changed=0 permission denied for table platform_requests
+PASS  platform_requests: A deletes none of B's rows  - deleted=0 permission denied for table platform_requests
+PASS  platform_requests: B's rows are all still there
+PASS  products: merchant B has a row to protect  - 1
+PASS  products: A reads none of B's rows  - n=0 
+PASS  products: A updates none of B's rows  - changed=0 permission denied for table products
+PASS  products: A deletes none of B's rows  - deleted=0 
+PASS  products: B's rows are all still there
+PASS  seller_gateways: merchant B has a row to protect  - 1
+PASS  seller_gateways: A reads none of B's rows  - n=0 
+PASS  seller_gateways: A updates none of B's rows  - changed=0 permission denied for table seller_gateways
+PASS  seller_gateways: A deletes none of B's rows  - deleted=0 
+PASS  seller_gateways: B's rows are all still there
+PASS  seller_plans: merchant B has a row to protect  - 1
+PASS  seller_plans: A reads none of B's rows  - n=0 
+PASS  seller_plans: A updates none of B's rows  - changed=0 permission denied for table seller_plans
+PASS  seller_plans: A deletes none of B's rows  - deleted=0 permission denied for table seller_plans
+PASS  seller_plans: B's rows are all still there
+PASS  seller_sources: merchant B has a row to protect  - 1
+PASS  seller_sources: A reads none of B's rows  - n=0 
+PASS  seller_sources: A updates none of B's rows  - changed=0 permission denied for table seller_sources
+PASS  seller_sources: A deletes none of B's rows  - deleted=0 permission denied for table seller_sources
+PASS  seller_sources: B's rows are all still there
+PASS  store_configs: merchant B has a row to protect  - 1
+PASS  store_configs: A reads none of B's rows  - n=0 
+PASS  store_configs: A updates none of B's rows  - changed=0 permission denied for table store_configs
+PASS  store_configs: A deletes none of B's rows  - deleted=0 permission denied for table store_configs
+PASS  store_configs: B's rows are all still there
+PASS  every seller_id table was seeded for B or is explained  - unseeded: payment_exception_notifications: insert or update on table "payment_exception_notifications" 
+
+[rls-two-merchants] 80/80 checks passed
+
+> orderly@0.1.0 test:admin
+> node scripts/admin-mfa-check.mjs
+
+PASS  admin_stats as normal user (aal1)  - forbidden
+PASS  admin_stats as normal user with aal2  - forbidden
+PASS  admin_stats as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_stats as authenticated role without a user  - not_authenticated
+PASS  admin_stats as admin with MFA (aal2)  - allowed
+PASS  admin_list_sellers as normal user (aal1)  - forbidden
+PASS  admin_list_sellers as normal user with aal2  - forbidden
+PASS  admin_list_sellers as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_list_sellers as authenticated role without a user  - not_authenticated
+PASS  admin_list_sellers as admin with MFA (aal2)  - allowed
+PASS  admin_audit_log as normal user (aal1)  - forbidden
+PASS  admin_audit_log as normal user with aal2  - forbidden
+PASS  admin_audit_log as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_audit_log as authenticated role without a user  - not_authenticated
+PASS  admin_audit_log as admin with MFA (aal2)  - allowed
+PASS  admin_get_settings as normal user (aal1)  - forbidden
+PASS  admin_get_settings as normal user with aal2  - forbidden
+PASS  admin_get_settings as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_get_settings as authenticated role without a user  - not_authenticated
+PASS  admin_get_settings as admin with MFA (aal2)  - allowed
+PASS  admin_set_seller_status as normal user (aal1)  - forbidden
+PASS  admin_set_seller_status as normal user with aal2  - forbidden
+PASS  admin_set_seller_status as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_set_seller_status as authenticated role without a user  - not_authenticated
+PASS  admin_set_seller_status as admin with MFA (aal2)  - allowed
+PASS  admin_update_settings as normal user (aal1)  - forbidden
+PASS  admin_update_settings as normal user with aal2  - forbidden
+PASS  admin_update_settings as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_update_settings as authenticated role without a user  - not_authenticated
+PASS  admin_update_settings as admin with MFA (aal2)  - allowed
+PASS  admin_stats as anon is denied  - permission denied for function admin_stats
+PASS  admin_list_sellers as anon is denied  - permission denied for function admin_list_sellers
+PASS  admin_audit_log as anon is denied  - permission denied for function admin_audit_log
+PASS  admin_get_settings as anon is denied  - permission denied for function admin_get_settings
+PASS  admin_set_seller_status as anon is denied  - permission denied for function admin_set_seller_status
+PASS  admin_update_settings as anon is denied  - permission denied for function admin_update_settings
+PASS  only the aal2 admin call changed seller B (suspended)
+PASS  exactly 2 audit rows from the 2 allowed mutations  - seller.status_changed,settings.updated
+PASS  audit rows store no email and no free-form personal data
+PASS  settings keep only allowlisted keys  - platformName,supportWelcome,maintenanceMode,supportWhatsapp,supportAgentName,freePlanMonthlyOrders
+PASS  settings values are sanitized  - +201000000
+PASS  invalid settings are rejected  - invalid_settings
+PASS  invalid seller status is rejected  - invalid_status
+PASS  admin_access: normal user is not admin
+PASS  admin_access: admin at aal1 reports aal1
+PASS  admin_access: admin at aal2 reports aal2
+PASS  service_role cannot UPDATE audit_log  - permission denied for table audit_log
+PASS  service_role cannot TRUNCATE audit_log  - permission denied for table audit_log
+PASS  audit insert with a password key is rejected  - audit_details_rejected
+PASS  audit insert with nested key "access_token" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "phone" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "customer_address" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "email" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "service_role_key" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "Authorization" is rejected  - audit_details_rejected
+PASS  actor_email is forced to NULL on insert
+PASS  a non-owner role cannot use the maintenance flag even with DELETE granted  - audit_log_is_append_only
+PASS  even the owner cannot delete directly (only through audit_log_purge)  - audit_log_is_append_only
+PASS  even the owner cannot TRUNCATE directly  - audit_log_is_append_only
+PASS  purge refuses retention under 90 days  - retention_too_short
+PASS  owner purge removes only rows older than the retention  - removed=1
+PASS  the purge itself is recorded in the audit log  - audit.purged
+PASS  maintenance flag is switched off again after the purge
+PASS  bootstrap writes exactly one audit row (no email)
+PASS  a later claim is refused once an admin exists
+PASS  unique index alone blocks a second bootstrap row  - duplicate key value violates unique constraint "admins_single_bootstrap"
+PASS  claiming for an unknown user id is rejected  - unknown_user
+PASS  a signed-in user cannot call claim_first_admin  - permission denied for function claim_first_admin
+PASS  bootstrap race: 5 rounds x 12 concurrent connections produced exactly 5 winners  - winners=5
+PASS  bootstrap race: exactly one admin row per database  - rows=5
+
+[admin-mfa] 70/70 checks passed
+
+> orderly@0.1.0 test:concurrency
+> node scripts/concurrency-check.mjs
+
+PASS  limit 5: 20 concurrent inserts from 20 connections -> exactly 5 succeed (seller A)  - ok=5 rows=5
+PASS  limit 5: the other 15 fail with free_plan_limit_reached, no other error
+PASS  sellers do not block or consume each other's quota (seller B also gets exactly 5)
+PASS  negative control: WITHOUT the advisory lock the same test overshoots the limit (so the test can detect the race)  - ok=20 (limit 5)
+PASS  policy: 3 active orders fill a limit of 3  - free_plan_limit_reached
+PASS  policy: cancelled and returned orders free their slot
+PASS  policy: re-opening a cancelled order when the month is full is refused  - free_plan_limit_reached
+PASS  policy: re-opening is allowed while there is room
+PASS  race: 6 re-opens + 6 new inserts at once, limit 3 -> exactly 3 active orders  - ok=3 active=3
+PASS  race: all rejections are free_plan_limit_reached
+PASS  3 instances x 10 connections, 30 simultaneous calls, limit 12 -> exactly 12 allowed  - allowed=12
+PASS  blocked calls report retry_after_seconds >= 1
+PASS  a second burst in the same window is fully blocked
+PASS  separate operation key: same identity on another scope is not affected
+PASS  separate identity key: another identity on the same scope is not affected
+PASS  30 calls under a limit of 30 are all allowed (no off-by-one)
+PASS  the 31st call is blocked (no off-by-one)
+PASS  window expiry resets the counter
+PASS  one row per (scope, identity), not per call (5 distinct keys used)  - rows=5
+PASS  invalid scope or identity hash is rejected by the table checks  - new row for relation "rate_limits" violates check constraint "rate_limits_scope_check"
+PASS  raw (unhashed) identities are rejected by the table check  - new row for relation "rate_limits" violates check constraint "rate_limits_identity_hash_check"
+PASS  two concurrent callbacks: exactly one pays, the other is already_paid  - paid | already_paid
+PASS  the order is paid exactly once  - status=paid paidRows=1
+PASS  same-txn replay on the same order: exactly one paid, the other a clean duplicate  - duplicate | paid
+PASS  same-txn replay: the txn is recorded exactly once and the order paid once  - txnRows=1 paidRows=1
+PASS  same txn id raced against another order: loser returns 'duplicate', no unique_violation error  - paid | duplicate
+PASS  the raced txn id still lands on exactly one order  - tShared=1
+PASS  configured integration id pays
+PASS  null integration id is rejected as invalid
+PASS  empty integration id is rejected as invalid
+PASS  unconfigured integration id is rejected as invalid
+PASS  an integration id only the OTHER seller configured is rejected for this seller
+PASS  cross-seller: seller B with seller A's order reference finds no order
+PASS  no payment rows were recorded for the rejected cross-seller attempts  - rows=0
+PASS  disabled gateway is rejected as invalid
+PASS  unknown gateway is rejected as invalid  - invalid
+PASS  seller without a configured gateway is rejected as invalid  - invalid
+PASS  the rejected seller has no payment rows  - rows=0
+PASS  unknown seller id returns unknown_seller  - unknown_seller
+PASS  malformed reference prefix is rejected as invalid  - invalid
+PASS  negative amount is rejected as invalid  - invalid
+PASS  null amount is rejected as invalid  - invalid
+PASS  no payment rows were recorded for the invalid amounts  - rows=0
+PASS  second id in a space-padded configured list pays (normalization)  - paid
+PASS  an id outside the normalized list is still rejected  - invalid
+PASS  wrong amount returns amount_mismatch  - amount_mismatch
+PASS  the exception wrote a pending outbox row in the same transaction  - {"status":"pending","attempts":0}
+PASS  a failed email attempt stays pending and increments attempts  - {"status":"pending","attempts":1}
+PASS  a successful email marks the outbox row sent with a timestamp  - {"status":"sent","attempts":2,"stamped":true}
+PASS  a sent row no longer appears in the pending retry list  - pending=0
+PASS  a failed attempt schedules the next retry in the future (backoff)  - {"future":true}
+PASS  a row inside its backoff window is not retried early  - due=0
+PASS  the row is listed again once its backoff window passes  - due=1
+PASS  the 10th failed attempt flips the row to failed (dead letter)  - {"status":"failed","attempts":10,"next_attempt_at":null}
+PASS  a dead-lettered row leaves the retry pool  - due=0
+PASS  the first dead-letter claim returns the row for its one alert  - [{"outcome":"amount_mismatch","attempts":10}]
+PASS  the alert is claimed exactly once (alerted_at stamped)  - again=0
+PASS  marking the claimed dead-letter returns true (the UPDATE matched)  - true
+PASS  a confirmed email marks delivery and clears the retry lease  - {"alerted":true,"email_at":true,"lease_cleared":true}
+PASS  marking the same row again returns false (already alerted: nothing matched)  - false
+PASS  an admin suspension blocks while an order insert holds the seller lock  - insert finished, suspension still waiting
+PASS  the in-flight order completes, then the suspension lands  - orders=1
+PASS  an order insert blocks while the admin suspension holds the seller lock  - blocked on a lock, not completed
+PASS  the blocked insert then sees the suspension and fails with seller_suspended  - seller_suspended
+PASS  no order was created after suspension  - orders=1
+
+[concurrency] 65/65 checks passed
+
+> orderly@0.1.0 test:privacy
+> node scripts/tracking-privacy-check.mjs
+
+node:fs:483
+    return binding.readFileUtf8(path, stringToFlags(options.flag));
+                   ^
+
+Error: EACCES: permission denied, open '/home/hatch/workspace/orderly-security-10/src/lib/public-order-fields.json'
+    at readFileSync (node:fs:483:20)
+    at file:///home/hatch/workspace/orderly-security-10/scripts/tracking-privacy-check.mjs:7:27
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  errno: -13,
+  code: 'EACCES',
+  syscall: 'open',
+  path: '/home/hatch/workspace/orderly-security-10/src/lib/public-order-fields.json'
+}
+
+Node.js v24.22.1
+EXIT CODE: 1
+
+### STEP 5b — environment fix (NOT a code change): test:db stopped at test:privacy with EACCES on src/lib/public-order-fields.json
+CAUSE: the working tree was created with a restrictive umask — 484 files mode 660 (no other-read), 117 dirs mode 770 (no other-execute); pgtest is not in group root, so it cannot read them. CI (GitHub Actions runner user owns its checkout) does not hit this; it is local-test-env only.
+FIX: chmod -R a+rX on the working tree excluding .git, node_modules, .tmp (content unchanged; git tracks only the executable bit, which a+rX does not add to plain files — verified by git status after).
+DATE: 2026-12-05 17:23:03 UTC
+chmod: unrecognized option '--exclude=.git'
+Try 'chmod --help' for more information.
+ M package.json
+ M reports/concurrency.json
+ M scripts/admin-totp-signin-check.mjs
+ M scripts/paid-cancel-check.mjs
+ M scripts/refund-records-check.mjs
+ M scripts/round10-check.mjs
+ M supabase/migrations/0130_schema_migrations.sql
+ M supabase/tests/settings_audit_live_probe.sql
+?? .tmp/
+?? docs/RUNS/security-10/
+?? scripts/security-10-forgery-check.mjs
+?? src/tests/trusted-actor-migration.test.ts
+?? supabase/migrations/0144_trusted_actor_all_audit_writers.sql
+
+NOTE: chmod --exclude is not supported by GNU chmod — retrying with find -prune (same intended fix, no content change).
+NOTE 2: git status now shows M reports/concurrency.json — a test-run artifact: the concurrency check regenerates that report each run and the order of two concurrent outcomes flipped ('paid | duplicate' -> 'duplicate | paid'). Not part of the pack; will be restored with git checkout at the end.
+DATE: 2026-12-05 17:23:13 UTC
+PGTEST READ OK: src/lib/public-order-fields.json
+
+### STEP 5c — full test:db RE-RUN after the permission fix (first attempt stopped at test:privacy on EACCES, see STEP 5b)
+COMMAND: TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp runuser -u pgtest -- bash -c 'cd /home/hatch/workspace/orderly-security-10 && TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp npm run test:db'
+DATE: 2026-12-05 17:23:15 UTC
+
+> orderly@0.1.0 test:db
+> npm run test:acl-audit && npm run test:migration-order && npm run test:aal1-matrix && npm run test:help-audit && npm run test:help-lifecycle && npm run test:rls && npm run test:rls-two-merchants && npm run test:admin && npm run test:concurrency && npm run test:privacy && npm run test:signup && npm run test:orders && npm run test:round3 && npm run test:round4 && npm run test:round5 && npm run test:one-profile && npm run test:google-marker && npm run test:google-link-trigger && npm run test:replacements && npm run test:finality && npm run test:refund-records && npm run test:payoptions-sync && npm run test:gateway-enable-rpc && npm run test:payment-guard-intention && npm run test:seller-pending && npm run test:default-privileges && npm run test:ddl-role-guard && npm run test:digest-payment-problems && npm run test:admin-totp-signin
+
+
+> orderly@0.1.0 test:acl-audit
+> node scripts/acl-audit-check.mjs
+
+PASS  every SECURITY DEFINER function pins its search_path
+PASS  no trigger function is executable by anon
+PASS  anon can run no SECURITY DEFINER function
+PASS  every public table has row level security
+PASS  anon can write to no public table
+PASS  code, rate-limit, admin and audit tables are closed to anon and signed-in users
+PASS  the signed-in callable SECURITY DEFINER functions are exactly the reviewed list  - []
+PASS  every one of them reads the caller from auth.uid() or runs the admin check (free_plan_limit only reads a public number)
+PASS  anon and signed-in users can use or change no sequence they do not need
+PASS  anon cannot create objects in the public schema
+PASS  anon holds no column-level INSERT or UPDATE in public  - []
+PASS  no TRUNCATE, TRIGGER or REFERENCES for anon, signed-in users or PUBLIC on any public table  - []
+PASS  default privileges in public give anon and signed-in users no TRUNCATE, REFERENCES or TRIGGER on future tables  - []
+PASS  a function created after the migrations is not executable by anon or signed-in users (no PUBLIC default)  - {"a":false,"u":false}
+PASS  the customer fixture has a customers row and no seller row  - sellerRows=0
+PASS  a customer session reads zero merchant products, orders and leads (RLS)  - products=0 orders=0 leads=0
+PASS  a customer session cannot insert or update products, orders or leads (RLS denies)  - p=new row violates row-level security policy for table "products" o=new row violates row-level security policy for table "orders" l=permission denied for table leads updRows=0
+
+[acl-audit] 17/17 checks passed
+
+> orderly@0.1.0 test:migration-order
+> node scripts/migration-order-check.mjs
+
+PASS  the final migration leaves no invariant broken (144 files applied in order)  - []
+PASS  the sweep sees a mid-chain audit-allowlist regression and its repair (the 0063 failure mode)  - 0004_round2_hardening.sql: admin.bootstrap,audit.purged,seller.status_changed,settings.updated | 0063_security_review_fixes.sql: admin.signed_in,help_ticket.deleted | 0064_push_and_nonce_hardening.sql: admin.signed_in,help_ticket.deleted | 0065_admin_totp_switch.sql: admin.signed_in,help_ticket.deleted
+PASS  no other invariant was ever broken on the way  - []
+PASS  admin sign-in: the emailed code is issued
+PASS  admin sign-in: the emailed code verifies
+PASS  admin sign-in: admin_access reports the emailed second factor  - {"aal":"aal2","admin":true,"method":"email","jwt_aal":"aal1","totp_enforced":false,"totp_enrolled":false}
+PASS  admin sign-in: an admin RPC works after the emailed code
+PASS  admin sign-in writes the admin.signed_in audit row  - [{"action":"admin.signed_in","target_type":"admin","details":{"method":"email_code"}}]
+PASS  help: a visitor opens a ticket
+PASS  help: the admin deletes the ticket
+PASS  help: the delete writes the help_ticket.deleted audit row  - [{"target_type":"help_tickets","target_id":"9eacb998-26d7-46cc-851c-57b68ebc035d","details":{"name":"أحمد","messages":1}}]
+PASS  help: the ticket is gone
+PASS  an action outside the allowlist is refused by the trigger  - audit_action_not_allowed
+
+[migration-order] 13/13 checks passed
+
+> orderly@0.1.0 test:aal1-matrix
+> node scripts/aal1-matrix-check.mjs
+
+PASS  every admin RPC except the sign-in probes runs the aal2 assertion
+PASS  the aal2-gated set is exactly the surface this suite walks  - gated=admin_audit_log,admin_create_replacement,admin_drop_push_subscription,admin_get_settings,admin_list_feedback,admin_list_sellers,admin_lookup_order,admin_payment_exceptions,admin_record_totp_signin,admin_review_payment_exception,admin_revoke_seller_plan,admin_save_push_subscription,admin_set_feedback_state,admin_set_seller_plan,admin_set_seller_status,admin_stats,admin_update_settings,help_admin_delete,help_admin_end,help_admin_mark_read,help_admin_note,help_admin_reply,help_admin_set_status,help_list_tickets walked=admin_audit_log,admin_create_replacement,admin_drop_push_subscription,admin_get_settings,admin_list_feedback,admin_list_sellers,admin_lookup_order,admin_payment_exceptions,admin_record_totp_signin,admin_review_payment_exception,admin_revoke_seller_plan,admin_save_push_subscription,admin_set_feedback_state,admin_set_seller_plan,admin_set_seller_status,admin_stats,admin_update_settings,help_admin_delete,help_admin_end,help_admin_mark_read,help_admin_note,help_admin_reply,help_admin_set_status,help_list_tickets
+PASS  the authenticator switch ships on
+PASS  a signed-in admin cannot flip the switch through the API  - permission denied for table admin_security
+PASS  switch off: an aal1 admin with a verified email code can use the admin surface
+PASS  with a verified authenticator the switch reports required
+PASS  switch on: an aal1 admin is refused with mfa_required on every admin RPC, emailed code or not
+PASS  the refused calls changed nothing
+PASS  the refused calls wrote no audit row
+PASS  switch on: an aal2 admin passes every admin RPC
+PASS  the aal2 call did change seller B
+PASS  switch on: an unenrolled admin is refused with totp_enrollment_required on every admin RPC, emailed code or not
+PASS  the unenrolled admin still reads their own sign-in state (enforced, not enrolled)  - {"aal":"aal2","admin":true,"method":"email","jwt_aal":"aal1","totp_enforced":true,"totp_enrolled":false}
+PASS  the sign-in probes stay open for the unenrolled admin
+PASS  after enrolling, the second admin works at aal2
+PASS  break-glass: clearing require_totp lets the aal1 admin back in
+PASS  two admins, one enrolled: the aggregate digest helper reads true
+PASS  two admins, none enrolled: the aggregate digest helper reads false
+PASS  a verified factor on a non-admin never flips the helper
+
+[aal1-matrix] 19/19 checks passed
+
+> orderly@0.1.0 test:help-audit
+> node scripts/help-audit-check.mjs
+
+PASS  an aal1 admin cannot reply  - totp_enrollment_required
+PASS  the refused reply wrote no audit row  - []
+PASS  an aal2 admin replies
+PASS  the reply writes help.admin_reply against the ticket  - {"action":"help.admin_reply","target_type":"help_ticket","target_id":"5368c95e-2b09-47f7-931a-005a1d9532d2","details":{"author":"admin"}}
+PASS  the reply entry carries the writer type and no free text  - {"author":"admin"}
+PASS  an assistant reply is recorded as assistant  -  {"author":"assistant"}
+PASS  the label reaches the message, not the audit row  - مساعد
+PASS  the note writes help.admin_note with its length only  -  {"length":13}
+PASS  the status change writes help.ticket_status with the new status  -  {"status":"answered"}
+PASS  the service-role staff reply still writes help.staff_reply  -  [{"action":"help.staff_reply","target_type":"help_ticket","target_id":"5368c95e-2b09-47f7-931a-005a1d9532d2","details":{"label":"فريق الدعم"}}]
+PASS  renaming the support person inserts one transfer line  - [{"body":"تم تحويلك إلى فريق الدعم"}]
+PASS  same name again: no second transfer line  -  [{"body":"تم تحويلك إلى فريق الدعم"}]
+PASS  the visitor thread includes the transfer line
+PASS  help_admin_end: thread deleted at once, closing word kept in the audit record  -  {"gone":true,"goneMsgs":true,"row":{"action":"help_ticket.deleted","target_type":"help_tickets","target_id":"5368c95e-2b09-47f7-931a-005a1d9532d2","details":{"name":"أحمد","final":"تم إنهاء المحادثة","messages":8}}}
+PASS  an ended ticket refuses staff replies  - allowed
+PASS  an ended ticket cannot be reopened  - allowed
+PASS  the delete writes help_ticket.deleted with name and message count  -  {"name":"أحمد","messages":1}
+PASS  every entry names the admin who acted  - ["help.admin_reply","help.admin_reply","help.admin_note","help.ticket_status","help.staff_reply","help.staff_reply","help_ticket.deleted","help_ticket.deleted"]
+PASS  no message body appears anywhere in the audit log  - 0
+
+[help-audit] 19/19 checks passed
+
+> orderly@0.1.0 test:help-lifecycle
+> node scripts/help-lifecycle-check.mjs
+
+PASS  a wrong claim cannot delete  - not_found
+PASS  the visitor's X deletes even an open conversation  - blocked
+PASS  the ticket and its messages are gone
+PASS  the visitor deletes their ended conversation
+PASS  the ended ticket and its messages are gone
+PASS  signed-in users cannot call the visitor delete  - permission denied for function help_visitor_delete
+PASS  the admin's end succeeds
+PASS  the ended conversation is permanently deleted at once
+PASS  the admin end is audited with the closing word and no thread left  - [{"action":"help_ticket.deleted","actor_id":null,"target_type":"help_tickets","target_id":"5bf23461-d6fa-4c68-a412-b3f49764cd1a","details":{"name":"كريم","final":"اتفضّل، قفلنا المحادثة","messages":2}}]
+PASS  ending an already-deleted ticket fails as not_found  - not_found
+PASS  a recently answered conversation is NOT auto-ended  - {"ended":0,"deleted":0}
+PASS  a conversation quiet for 24h after support's reply ends itself  - {"ended":1,"deleted":1}
+PASS  the auto-ended conversation is permanently deleted in the same run  - {"ended":1,"deleted":1}
+PASS  the sweep's delete is audited like an admin delete (no actor, strict shape)  - [{"action":"help_ticket.deleted","actor_id":null,"target_type":"help_tickets","target_id":"4c216051-2f15-4a0c-847b-df5de63ad0c4","details":{"name":"مريم","messages":3}}]
+PASS  the sweep never ends or deletes the same conversation twice  - {"ended":0,"deleted":0}
+PASS  a waiting conversation is never auto-ended or deleted  - {"ended":0,"deleted":0}
+PASS  closed conversations are deleted immediately, however recent  - {"ended":0,"deleted":2}
+PASS  signed-in users cannot run the sweep  - permission denied for function help_sweep
+
+[help-lifecycle] 18/18 checks passed
+
+> orderly@0.1.0 test:rls
+> node scripts/rls-check.mjs
+
+PASS  all four migrations apply on real PostgreSQL  - PostgreSQL 19.0, max_connections=100
+PASS  seller A reads only its own orders
+PASS  seller A cannot read seller B's order items
+PASS  seller A cannot update seller B's order
+PASS  seller A cannot delete seller B's order
+PASS  seller A cannot create an order for seller B  - new row violates row-level security policy for table "orders"
+PASS  seller A sees only its own seller row
+PASS  seller cannot change its own status  - permission denied for table sellers
+PASS  seller cannot rewrite public_id (column grant)  - permission denied for table orders
+PASS  seller can set its own contact opt-in
+PASS  authenticated cannot read admins  - permission denied for table admins
+PASS  authenticated cannot read audit_log  - permission denied for table audit_log
+PASS  authenticated cannot read rate_limits  - permission denied for table rate_limits
+PASS  a seller cannot make itself admin  - permission denied for table admins
+PASS  authenticated cannot write platform_settings  - permission denied for table platform_settings
+PASS  anon cannot read orders  - permission denied for table orders
+PASS  anon cannot read sellers  - permission denied for table sellers
+PASS  anon cannot read order_items  - permission denied for table order_items
+PASS  anon cannot read admins  - permission denied for table admins
+PASS  anon cannot read audit_log  - permission denied for table audit_log
+PASS  anon can no longer read the platform_settings base table (0075)  - permission denied for table platform_settings
+PASS  anon reads the whitelist view instead (public by design)  - [{"key":"platform","value":{"platformName":"Orderly","supportWelcome":null,"maintenanceMode":false,"supportWhatsapp":"","supportAgentName":null,"freePlanMonthlyOrders":50}}]
+PASS  service_role (real role switch) sees every order
+PASS  service_role cannot update audit_log  - permission denied for table audit_log
+PASS  service_role cannot delete audit_log  - permission denied for table audit_log
+PASS  every public token is 48 lowercase hex chars (192 bit)
+PASS  public_id is immutable even for the owner role  - public_id_is_immutable
+PASS  seller_id is immutable  - seller_id_is_immutable
+PASS  301 tokens created by the real insert trigger are all distinct and 48 hex
+PASS  order total follows its items
+PASS  suspended seller cannot create orders  - seller_suspended
+PASS  authenticated cannot execute consume_rate_limit  - permission denied for function consume_rate_limit
+PASS  authenticated cannot execute get_public_order  - permission denied for function get_public_order
+PASS  authenticated cannot execute claim_first_admin  - permission denied for function claim_first_admin
+PASS  authenticated cannot execute is_admin  - permission denied for function is_admin
+PASS  authenticated cannot execute audit_log_purge  - permission denied for function audit_log_purge
+PASS  anon cannot execute admin_stats  - permission denied for function admin_stats
+
+[rls] 37/37 checks passed
+
+> orderly@0.1.0 test:rls-two-merchants
+> node scripts/rls-two-merchants-check.mjs
+
+PASS  coupon_uses: merchant B has a row to protect  - 1
+PASS  coupon_uses: A reads none of B's rows  - n=0 permission denied for table coupon_uses
+PASS  coupon_uses: A updates none of B's rows  - changed=0 permission denied for table coupon_uses
+PASS  coupon_uses: A deletes none of B's rows  - deleted=0 permission denied for table coupon_uses
+PASS  coupon_uses: B's rows are all still there
+PASS  coupon_uses: no policy for signed-in users, and no privilege either  - false
+PASS  help_tickets: merchant B has a row to protect  - 1
+PASS  help_tickets: A reads none of B's rows  - n=0 permission denied for table help_tickets
+PASS  help_tickets: A updates none of B's rows  - changed=0 permission denied for table help_tickets
+PASS  help_tickets: A deletes none of B's rows  - deleted=0 permission denied for table help_tickets
+PASS  help_tickets: B's rows are all still there
+PASS  help_tickets: no policy for signed-in users, and no privilege either  - false
+PASS  leads: merchant B has a row to protect  - 1
+PASS  leads: A reads none of B's rows  - n=0 
+PASS  leads: A updates none of B's rows  - changed=0 permission denied for table leads
+PASS  leads: A deletes none of B's rows  - deleted=0 
+PASS  leads: B's rows are all still there
+PASS  order_payments: merchant B has a row to protect  - 1
+PASS  order_payments: A reads none of B's rows  - n=0 
+PASS  order_payments: A updates none of B's rows  - changed=0 permission denied for table order_payments
+PASS  order_payments: A deletes none of B's rows  - deleted=0 permission denied for table order_payments
+PASS  order_payments: B's rows are all still there
+PASS  orders: merchant B has a row to protect  - 1
+PASS  orders: A reads none of B's rows  - n=0 
+PASS  orders: A updates none of B's rows  - changed=0 permission denied for table orders
+PASS  orders: A deletes none of B's rows  - deleted=0 
+PASS  orders: B's rows are all still there
+PASS  payment_exception_notifications: A reads none of B's rows  - n=0 permission denied for table payment_exception_notifications
+PASS  payment_exception_notifications: A updates none of B's rows  - changed=0 permission denied for table payment_exception_notifications
+PASS  payment_exception_notifications: A deletes none of B's rows  - deleted=0 permission denied for table payment_exception_notifications
+PASS  payment_exception_notifications: no policy for signed-in users, and no privilege either  - false
+PASS  platform_connections: merchant B has a row to protect  - 1
+PASS  platform_connections: A reads none of B's rows  - n=0 permission denied for table platform_connections
+PASS  platform_connections: A updates none of B's rows  - changed=0 permission denied for table platform_connections
+PASS  platform_connections: A deletes none of B's rows  - deleted=0 permission denied for table platform_connections
+PASS  platform_connections: B's rows are all still there
+PASS  platform_connections: no policy for signed-in users, and no privilege either  - false
+PASS  platform_events: merchant B has a row to protect  - 1
+PASS  platform_events: A reads none of B's rows  - n=0 permission denied for table platform_events
+PASS  platform_events: A updates none of B's rows  - changed=0 permission denied for table platform_events
+PASS  platform_events: A deletes none of B's rows  - deleted=0 permission denied for table platform_events
+PASS  platform_events: B's rows are all still there
+PASS  platform_events: no policy for signed-in users, and no privilege either  - false
+PASS  platform_pull: merchant B has a row to protect  - 1
+PASS  platform_pull: A reads none of B's rows  - n=0 permission denied for table platform_pull
+PASS  platform_pull: A updates none of B's rows  - changed=0 permission denied for table platform_pull
+PASS  platform_pull: A deletes none of B's rows  - deleted=0 permission denied for table platform_pull
+PASS  platform_pull: B's rows are all still there
+PASS  platform_pull: no policy for signed-in users, and no privilege either  - false
+PASS  platform_requests: merchant B has a row to protect  - 1
+PASS  platform_requests: A reads none of B's rows  - n=0 
+PASS  platform_requests: A updates none of B's rows  - changed=0 permission denied for table platform_requests
+PASS  platform_requests: A deletes none of B's rows  - deleted=0 permission denied for table platform_requests
+PASS  platform_requests: B's rows are all still there
+PASS  products: merchant B has a row to protect  - 1
+PASS  products: A reads none of B's rows  - n=0 
+PASS  products: A updates none of B's rows  - changed=0 permission denied for table products
+PASS  products: A deletes none of B's rows  - deleted=0 
+PASS  products: B's rows are all still there
+PASS  seller_gateways: merchant B has a row to protect  - 1
+PASS  seller_gateways: A reads none of B's rows  - n=0 
+PASS  seller_gateways: A updates none of B's rows  - changed=0 permission denied for table seller_gateways
+PASS  seller_gateways: A deletes none of B's rows  - deleted=0 
+PASS  seller_gateways: B's rows are all still there
+PASS  seller_plans: merchant B has a row to protect  - 1
+PASS  seller_plans: A reads none of B's rows  - n=0 
+PASS  seller_plans: A updates none of B's rows  - changed=0 permission denied for table seller_plans
+PASS  seller_plans: A deletes none of B's rows  - deleted=0 permission denied for table seller_plans
+PASS  seller_plans: B's rows are all still there
+PASS  seller_sources: merchant B has a row to protect  - 1
+PASS  seller_sources: A reads none of B's rows  - n=0 
+PASS  seller_sources: A updates none of B's rows  - changed=0 permission denied for table seller_sources
+PASS  seller_sources: A deletes none of B's rows  - deleted=0 permission denied for table seller_sources
+PASS  seller_sources: B's rows are all still there
+PASS  store_configs: merchant B has a row to protect  - 1
+PASS  store_configs: A reads none of B's rows  - n=0 
+PASS  store_configs: A updates none of B's rows  - changed=0 permission denied for table store_configs
+PASS  store_configs: A deletes none of B's rows  - deleted=0 permission denied for table store_configs
+PASS  store_configs: B's rows are all still there
+PASS  every seller_id table was seeded for B or is explained  - unseeded: payment_exception_notifications: insert or update on table "payment_exception_notifications" 
+
+[rls-two-merchants] 80/80 checks passed
+
+> orderly@0.1.0 test:admin
+> node scripts/admin-mfa-check.mjs
+
+PASS  admin_stats as normal user (aal1)  - forbidden
+PASS  admin_stats as normal user with aal2  - forbidden
+PASS  admin_stats as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_stats as authenticated role without a user  - not_authenticated
+PASS  admin_stats as admin with MFA (aal2)  - allowed
+PASS  admin_list_sellers as normal user (aal1)  - forbidden
+PASS  admin_list_sellers as normal user with aal2  - forbidden
+PASS  admin_list_sellers as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_list_sellers as authenticated role without a user  - not_authenticated
+PASS  admin_list_sellers as admin with MFA (aal2)  - allowed
+PASS  admin_audit_log as normal user (aal1)  - forbidden
+PASS  admin_audit_log as normal user with aal2  - forbidden
+PASS  admin_audit_log as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_audit_log as authenticated role without a user  - not_authenticated
+PASS  admin_audit_log as admin with MFA (aal2)  - allowed
+PASS  admin_get_settings as normal user (aal1)  - forbidden
+PASS  admin_get_settings as normal user with aal2  - forbidden
+PASS  admin_get_settings as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_get_settings as authenticated role without a user  - not_authenticated
+PASS  admin_get_settings as admin with MFA (aal2)  - allowed
+PASS  admin_set_seller_status as normal user (aal1)  - forbidden
+PASS  admin_set_seller_status as normal user with aal2  - forbidden
+PASS  admin_set_seller_status as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_set_seller_status as authenticated role without a user  - not_authenticated
+PASS  admin_set_seller_status as admin with MFA (aal2)  - allowed
+PASS  admin_update_settings as normal user (aal1)  - forbidden
+PASS  admin_update_settings as normal user with aal2  - forbidden
+PASS  admin_update_settings as admin without MFA (aal1)  - totp_enrollment_required
+PASS  admin_update_settings as authenticated role without a user  - not_authenticated
+PASS  admin_update_settings as admin with MFA (aal2)  - allowed
+PASS  admin_stats as anon is denied  - permission denied for function admin_stats
+PASS  admin_list_sellers as anon is denied  - permission denied for function admin_list_sellers
+PASS  admin_audit_log as anon is denied  - permission denied for function admin_audit_log
+PASS  admin_get_settings as anon is denied  - permission denied for function admin_get_settings
+PASS  admin_set_seller_status as anon is denied  - permission denied for function admin_set_seller_status
+PASS  admin_update_settings as anon is denied  - permission denied for function admin_update_settings
+PASS  only the aal2 admin call changed seller B (suspended)
+PASS  exactly 2 audit rows from the 2 allowed mutations  - seller.status_changed,settings.updated
+PASS  audit rows store no email and no free-form personal data
+PASS  settings keep only allowlisted keys  - platformName,supportWelcome,maintenanceMode,supportWhatsapp,supportAgentName,freePlanMonthlyOrders
+PASS  settings values are sanitized  - +201000000
+PASS  invalid settings are rejected  - invalid_settings
+PASS  invalid seller status is rejected  - invalid_status
+PASS  admin_access: normal user is not admin
+PASS  admin_access: admin at aal1 reports aal1
+PASS  admin_access: admin at aal2 reports aal2
+PASS  service_role cannot UPDATE audit_log  - permission denied for table audit_log
+PASS  service_role cannot TRUNCATE audit_log  - permission denied for table audit_log
+PASS  audit insert with a password key is rejected  - audit_details_rejected
+PASS  audit insert with nested key "access_token" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "phone" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "customer_address" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "email" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "service_role_key" is rejected  - audit_details_rejected
+PASS  audit insert with nested key "Authorization" is rejected  - audit_details_rejected
+PASS  actor_email is forced to NULL on insert
+PASS  a non-owner role cannot use the maintenance flag even with DELETE granted  - audit_log_is_append_only
+PASS  even the owner cannot delete directly (only through audit_log_purge)  - audit_log_is_append_only
+PASS  even the owner cannot TRUNCATE directly  - audit_log_is_append_only
+PASS  purge refuses retention under 90 days  - retention_too_short
+PASS  owner purge removes only rows older than the retention  - removed=1
+PASS  the purge itself is recorded in the audit log  - audit.purged
+PASS  maintenance flag is switched off again after the purge
+PASS  bootstrap writes exactly one audit row (no email)
+PASS  a later claim is refused once an admin exists
+PASS  unique index alone blocks a second bootstrap row  - duplicate key value violates unique constraint "admins_single_bootstrap"
+PASS  claiming for an unknown user id is rejected  - unknown_user
+PASS  a signed-in user cannot call claim_first_admin  - permission denied for function claim_first_admin
+PASS  bootstrap race: 5 rounds x 12 concurrent connections produced exactly 5 winners  - winners=5
+PASS  bootstrap race: exactly one admin row per database  - rows=5
+
+[admin-mfa] 70/70 checks passed
+
+> orderly@0.1.0 test:concurrency
+> node scripts/concurrency-check.mjs
+
+PASS  limit 5: 20 concurrent inserts from 20 connections -> exactly 5 succeed (seller A)  - ok=5 rows=5
+PASS  limit 5: the other 15 fail with free_plan_limit_reached, no other error
+PASS  sellers do not block or consume each other's quota (seller B also gets exactly 5)
+PASS  negative control: WITHOUT the advisory lock the same test overshoots the limit (so the test can detect the race)  - ok=20 (limit 5)
+PASS  policy: 3 active orders fill a limit of 3  - free_plan_limit_reached
+PASS  policy: cancelled and returned orders free their slot
+PASS  policy: re-opening a cancelled order when the month is full is refused  - free_plan_limit_reached
+PASS  policy: re-opening is allowed while there is room
+PASS  race: 6 re-opens + 6 new inserts at once, limit 3 -> exactly 3 active orders  - ok=3 active=3
+PASS  race: all rejections are free_plan_limit_reached
+PASS  3 instances x 10 connections, 30 simultaneous calls, limit 12 -> exactly 12 allowed  - allowed=12
+PASS  blocked calls report retry_after_seconds >= 1
+PASS  a second burst in the same window is fully blocked
+PASS  separate operation key: same identity on another scope is not affected
+PASS  separate identity key: another identity on the same scope is not affected
+PASS  30 calls under a limit of 30 are all allowed (no off-by-one)
+PASS  the 31st call is blocked (no off-by-one)
+PASS  window expiry resets the counter
+PASS  one row per (scope, identity), not per call (5 distinct keys used)  - rows=5
+PASS  invalid scope or identity hash is rejected by the table checks  - new row for relation "rate_limits" violates check constraint "rate_limits_scope_check"
+PASS  raw (unhashed) identities are rejected by the table check  - new row for relation "rate_limits" violates check constraint "rate_limits_identity_hash_check"
+PASS  two concurrent callbacks: exactly one pays, the other is already_paid  - already_paid | paid
+PASS  the order is paid exactly once  - status=paid paidRows=1
+PASS  same-txn replay on the same order: exactly one paid, the other a clean duplicate  - paid | duplicate
+PASS  same-txn replay: the txn is recorded exactly once and the order paid once  - txnRows=1 paidRows=1
+PASS  same txn id raced against another order: loser returns 'duplicate', no unique_violation error  - paid | duplicate
+PASS  the raced txn id still lands on exactly one order  - tShared=1
+PASS  configured integration id pays
+PASS  null integration id is rejected as invalid
+PASS  empty integration id is rejected as invalid
+PASS  unconfigured integration id is rejected as invalid
+PASS  an integration id only the OTHER seller configured is rejected for this seller
+PASS  cross-seller: seller B with seller A's order reference finds no order
+PASS  no payment rows were recorded for the rejected cross-seller attempts  - rows=0
+PASS  disabled gateway is rejected as invalid
+PASS  unknown gateway is rejected as invalid  - invalid
+PASS  seller without a configured gateway is rejected as invalid  - invalid
+PASS  the rejected seller has no payment rows  - rows=0
+PASS  unknown seller id returns unknown_seller  - unknown_seller
+PASS  malformed reference prefix is rejected as invalid  - invalid
+PASS  negative amount is rejected as invalid  - invalid
+PASS  null amount is rejected as invalid  - invalid
+PASS  no payment rows were recorded for the invalid amounts  - rows=0
+PASS  second id in a space-padded configured list pays (normalization)  - paid
+PASS  an id outside the normalized list is still rejected  - invalid
+PASS  wrong amount returns amount_mismatch  - amount_mismatch
+PASS  the exception wrote a pending outbox row in the same transaction  - {"status":"pending","attempts":0}
+PASS  a failed email attempt stays pending and increments attempts  - {"status":"pending","attempts":1}
+PASS  a successful email marks the outbox row sent with a timestamp  - {"status":"sent","attempts":2,"stamped":true}
+PASS  a sent row no longer appears in the pending retry list  - pending=0
+PASS  a failed attempt schedules the next retry in the future (backoff)  - {"future":true}
+PASS  a row inside its backoff window is not retried early  - due=0
+PASS  the row is listed again once its backoff window passes  - due=1
+PASS  the 10th failed attempt flips the row to failed (dead letter)  - {"status":"failed","attempts":10,"next_attempt_at":null}
+PASS  a dead-lettered row leaves the retry pool  - due=0
+PASS  the first dead-letter claim returns the row for its one alert  - [{"outcome":"amount_mismatch","attempts":10}]
+PASS  the alert is claimed exactly once (alerted_at stamped)  - again=0
+PASS  marking the claimed dead-letter returns true (the UPDATE matched)  - true
+PASS  a confirmed email marks delivery and clears the retry lease  - {"alerted":true,"email_at":true,"lease_cleared":true}
+PASS  marking the same row again returns false (already alerted: nothing matched)  - false
+PASS  an admin suspension blocks while an order insert holds the seller lock  - insert finished, suspension still waiting
+PASS  the in-flight order completes, then the suspension lands  - orders=1
+PASS  an order insert blocks while the admin suspension holds the seller lock  - blocked on a lock, not completed
+PASS  the blocked insert then sees the suspension and fails with seller_suspended  - seller_suspended
+PASS  no order was created after suspension  - orders=1
+
+[concurrency] 65/65 checks passed
+
+> orderly@0.1.0 test:privacy
+> node scripts/tracking-privacy-check.mjs
+
+PASS  top-level keys equal the allowlist exactly  - items,total,status,currency,publicId,createdAt,storeName,updatedAt,storePhone,customerName,reviewStatus,paymentStatus,deliveryStatus
+PASS  item keys equal the allowlist exactly (name, quantity)
+PASS  sentinel "notes" does not appear anywhere in the payload
+PASS  sentinel "address" does not appear anywhere in the payload
+PASS  sentinel "customerPhone" does not appear anywhere in the payload
+PASS  sentinel "sellerEmail" does not appear anywhere in the payload
+PASS  sentinel "itemPrice" does not appear anywhere in the payload
+PASS  sentinel "sellerPhone" does not appear anywhere in the payload
+PASS  payload has no "notes" key at any level
+PASS  payload has no "customerPhone" key at any level
+PASS  payload has no "customerAddress" key at any level
+PASS  payload has no "customer_address" key at any level
+PASS  payload has no "paymentMethod" key at any level
+PASS  payload has no "sellerId" key at any level
+PASS  payload has no "seller_id" key at any level
+PASS  payload has no "email" key at any level
+PASS  payload has no "price" key at any level
+PASS  payload has no "id" key at any level
+PASS  customer name is masked (first name + initial)  - منى ع.
+PASS  store contact is hidden by default (seller has not opted in)
+PASS  items keep names and quantities, in order
+PASS  total is the only money value (product decision, see SECURITY.md)
+PASS  after the seller opts in, the contact (phone fallback) is shown  - 01099988877
+PASS  opt-in still exposes nothing else
+PASS  unknown token returns null
+PASS  short / malformed tokens return null (no SQL error, no enumeration)
+PASS  uppercase variant of a real token does not match
+PASS  orders of a suspended seller are not public
+PASS  mask_customer_name("سارة") = "سارة"  - سارة
+PASS  mask_customer_name("  أحمد   محمد  ") = "أحمد م."  - أحمد م.
+PASS  mask_customer_name("") = ""
+PASS  mask_customer_name("John Ronald Reuel Tolkien") = "John R."  - John R.
+PASS  anon cannot call get_public_order directly  - permission denied for function get_public_order
+PASS  authenticated cannot call get_public_order directly  - permission denied for function get_public_order
+PASS  anon cannot select orders directly either  - permission denied for table orders
+
+[tracking-privacy] 35/35 checks passed
+
+> orderly@0.1.0 test:signup
+> node scripts/signup-trigger-check.mjs
+
+PASS  normal signup creates exactly one seller with trimmed / cleaned profile fields  - {"id":"bbbbbbbb-0000-4000-8000-000000000001","email":"ok@x.test","store_name":"متجر النور","owner_name":"أحمد","phone":"+201001234567","whatsapp":"+201001234567","currency":"EGP","status":"pending","created_at":"2026-12-05T17:29:32.270Z","updated_at":"2026-12-05T17:29:32.270Z","show_contact_on_tracking":false,"store_slug":null,"store_open":false}
+PASS  new seller is pending review, EGP, contact opt-in off
+PASS  metadata cannot set status, currency, contact opt-in or id
+PASS  metadata cannot create an admin or a seller for another id
+PASS  repeated signup with the same email is refused and creates no second seller  - email_taken
+PASS  non-string metadata falls back to defaults (no cast errors, no crash)  - {"id":"bbbbbbbb-0000-4000-8000-000000000004","email":"weird@x.test","store_name":"متجري","owner_name":"","phone":"","whatsapp":"","currency":"EGP","status":"pending","created_at":"2026-12-05T17:29:32.338Z","updated_at":"2026-12-05T17:29:32.338Z","show_contact_on_tracking":false,"store_slug":null,"store_open":false}
+PASS  long values are truncated to column limits
+PASS  control characters are stripped  - ["متجرx","ab"]
+PASS  a too-short store name falls back to the default
+PASS  null metadata still creates a seller
+PASS  profile creation failure aborts the signup: no auth user without a seller row  - simulated_profile_failure
+PASS  handle_new_user is SECURITY DEFINER with an empty search_path  - ["search_path=\"\""]
+PASS  every SECURITY DEFINER function in public has a fixed search_path
+PASS  anon cannot execute handle_new_user directly  - permission denied for function handle_new_user
+PASS  authenticated cannot execute handle_new_user directly  - permission denied for function handle_new_user
+PASS  service_role cannot execute handle_new_user directly  - permission denied for function handle_new_user
+PASS  a client cannot insert a seller row for another id  - permission denied for table sellers
+
+[signup-trigger] 17/17 checks passed
+
+> orderly@0.1.0 test:orders
+> node scripts/orders-check.mjs
+
+PASS  success: fields, items and total all change together  - {"total":"116.50","rows":2}
+PASS  failure on the 2nd item rolls back the customer fields AND keeps the old items (atomic)  - invalid_items
+PASS  invalid customer field (phone too short) rolls back too  - new row for relation "orders" violates check constraint "orders_customer_phone_check"
+PASS  items payload []... is rejected  - invalid_items
+PASS  items payload {}... is rejected  - invalid_items
+PASS  items payload null... is rejected  - invalid_items
+PASS  items payload [{"name":"x"... is rejected  - invalid_items
+PASS  another seller's order: order_not_found, nothing changed, items kept (RLS applies, SECURITY INVOKER)  - order_not_found
+PASS  unknown order id: order_not_found  - order_not_found
+PASS  anon cannot execute update_order_details  - permission denied for function update_order_details
+PASS  8 concurrent edits: final items all belong to ONE edit and the total matches them  - ok=8 winner=1 items=2
+PASS  maintenance mode blocks new orders  - maintenance_mode
+PASS  maintenance mode still allows editing existing orders
+PASS  maintenance mode still allows customers to track orders
+PASS  turning maintenance off allows new orders again
+
+[orders-atomic] 15/15 checks passed
+
+> orderly@0.1.0 test:round3
+> node scripts/round3-check.mjs
+
+PASS  create_order: order + 2 items + total (116.50) in one call
+PASS  public_id is 48 hex chars
+PASS  seller_id inside the payload is ignored (always auth.uid())
+PASS  rollback: item with quantity 0 as 2nd item -> no order, no items left  - invalid_items
+PASS  rollback: item with negative price -> no order, no items left  - invalid_items
+PASS  rollback: item with 3 decimals -> no order, no items left  - invalid_items
+PASS  rollback: item name too long -> no order, no items left  - invalid_items
+PASS  rollback: empty item list -> no order, no items left  - invalid_items
+PASS  rollback: price over the per-item limit -> no order, no items left  - invalid_items
+PASS  rollback: total over the order limit -> no order, no items left  - order_total_too_large
+PASS  rollback: quantity as string -> no order, no items left  - invalid_items
+PASS  rollback: failure injected on the 2nd row INSIDE the transaction leaves no order and no items  - injected_failure
+PASS  rollback: invalid channel (CHECK on orders) leaves nothing
+PASS  anon cannot execute create_order  - permission denied for function create_order
+PASS  authenticated role without a user id is refused  - not_authenticated
+PASS  free plan limit (2) enforced through create_order; 3rd leaves nothing  - free_plan_limit_reached
+PASS  maintenance mode enforced through create_order  - maintenance_mode
+PASS  suspended seller cannot create orders  - seller_suspended
+PASS  largest accepted line (9999 x 10000.00 = 99990000) is stored exactly
+PASS  0.1*3 + 0.2*3 is exactly 0.90 (numeric, not floating point)
+PASS  direct insert of price 10,000,000,000 is rejected (no numeric overflow error path)  - numeric field overflow
+PASS  direct insert: one line of 9999 x 1,000,000 is refused by the order total limit  - order_total_too_large
+PASS  direct inserts accumulate: the line pushing the total over 100,000,000 is refused  - ..........xx
+PASS  orders.total CHECK refuses a total above the limit  - new row for relation "orders" violates check constraint "orders_total_max"
+PASS  limit is far below numeric(12,2) capacity
+PASS  update_order_details refuses an over-limit total and keeps the old items  - order_total_too_large
+PASS  allowed: settings.updated with limit + maintenanceMode
+PASS  allowed: seller.status_changed
+PASS  actor_email is always nulled
+PASS  audit rejects: harmless key name carrying a phone number  - audit_details_rejected
+PASS  audit rejects: allowed key with an email as value  - audit_details_rejected
+PASS  audit rejects: allowed key with free text  - audit_details_rejected
+PASS  audit rejects: unknown key 'storeName'  - audit_details_rejected
+PASS  audit rejects: nested object  - audit_details_rejected
+PASS  audit rejects: limit as string  - audit_details_rejected
+PASS  audit rejects: limit out of range  - audit_details_rejected
+PASS  audit rejects: limit with decimals  - audit_details_rejected
+PASS  audit rejects: unknown action  - audit_action_not_allowed
+PASS  audit rejects: email as target id  - audit_target_rejected
+PASS  audit rejects: phone as target id  - audit_target_rejected
+PASS  audit rejects: details null  - audit_details_rejected
+PASS  audit rejects: details array  - audit_details_rejected
+PASS  audit rejects: classic blocked key (password)  - audit_details_rejected
+PASS  admin RPCs write allowlisted audit rows; support phone is not copied into the log  - [{"action":"seller.status_changed","details":{"status":"suspended"}},{"action":"settings.updated","details":{"maintenanceMode":false,"freePlanMonthlyOrders":33}}]
+PASS  audit_log_purge still works with the allowlist
+PASS  SQL accepts the boundary 1
+PASS  SQL accepts the boundary 10000
+PASS  SQL rejects 0  - invalid_settings
+PASS  SQL rejects -1  - invalid_settings
+PASS  SQL rejects 10001  - invalid_settings
+PASS  SQL rejects 100000  - invalid_settings
+PASS  SQL rejects 5.5  - invalid_settings
+PASS  SQL rejects "7"  - invalid_settings
+PASS  SQL rejects null  - invalid_settings
+PASS  platform_settings CHECK refuses an out-of-range limit even from the table owner  - new row for relation "platform_settings" violates check constraint "platform_settings_limit_range"
+PASS  SQL max equals src/lib/limits.json max
+PASS  SQL order cap equals limits.json maxOrderTotal
+
+[round3] 57/57 checks passed
+
+> orderly@0.1.0 test:round4
+> node scripts/round4-check.mjs
+
+PASS  empty details {} rejected for settings.updated  - audit_details_rejected
+PASS  empty details {} rejected for seller.status_changed  - audit_details_rejected
+PASS  empty details {} rejected for admin.bootstrap  - audit_details_rejected
+PASS  empty details {} rejected for audit.purged  - audit_details_rejected
+PASS  literal '{}'::jsonb rejected  - audit_details_rejected
+PASS  valid details still accepted: settings.updated
+PASS  valid details still accepted: seller.status_changed
+PASS  valid details still accepted: admin.bootstrap
+PASS  valid details still accepted: audit.purged
+PASS  audit_log_purge still writes a valid (non-empty) entry
+
+[round4] 10/10 checks passed
+
+> orderly@0.1.0 test:round5
+> node scripts/round5-check.mjs
+
+PASS  customer signup creates a customers row and NO seller row
+PASS  seller signup is unchanged (seller row, no customer row)
+PASS  a non-string account_type falls back to the seller path
+PASS  invalid slug rejected  - invalid_store_slug
+PASS  slug "admin" rejected  - invalid_store_slug
+PASS  slug "a" rejected  - invalid_store_slug
+PASS  slug "-abc" rejected  - invalid_store_slug
+PASS  slug "abc-" rejected  - invalid_store_slug
+PASS  slug "a--b" rejected  - invalid_store_slug
+PASS  slug "xxxxxxxxxxxx" rejected  - invalid_store_slug
+PASS  valid slug accepted
+PASS  slug already used by another seller is refused  - store_slug_taken
+PASS  seller cannot write store columns directly (column grants)  - permission denied for table sellers
+PASS  a customer cannot open a store  - seller_not_found
+PASS  seller adds product
+PASS  negative price rejected
+PASS  price above 1,000,000 rejected
+PASS  empty name rejected
+PASS  seller cannot insert a product for another seller
+PASS  seller B does not see seller A products
+PASS  anon cannot read products table
+PASS  public store returns name, currency and active products only
+PASS  store keys are an allowlist
+PASS  inactive products are hidden
+PASS  unknown slug returns null
+PASS  malformed slug returns null (no SQL error)
+PASS  anon cannot call get_public_store directly
+PASS  anon cannot call submit_store_order directly
+PASS  a signed-in customer cannot call submit_store_order directly
+PASS  closed store returns null, same as unknown
+PASS  store order: pending, storefront, price from product list (2x150 + 300.50 = 600.50)
+PASS  pending store order does not use the free plan quota
+PASS  item names and prices were copied from the products
+PASS  submit rejects: client-supplied price is ignored (extra key)  - ACCEPTED
+PASS  submit rejects: product of another seller  - invalid_items
+PASS  submit rejects: unknown product id  - invalid_items
+PASS  submit rejects: quantity 0  - invalid_items
+PASS  submit rejects: quantity 21  - invalid_items
+PASS  submit rejects: fractional quantity  - invalid_items
+PASS  submit rejects: duplicate product line  - invalid_items
+PASS  submit rejects: empty lines  - invalid_items
+PASS  submit rejects: product id not a uuid  - invalid_items
+PASS  submit rejects: short name  - invalid_customer
+PASS  submit rejects: phone with letters  - invalid_customer
+PASS  submit rejects: notes too long  - invalid_customer
+PASS  submit rejects: unknown store  - store_not_found
+PASS  3rd pending order from the same phone is allowed
+PASS  4th pending order from the same phone is refused  - too_many_pending_for_phone
+PASS  same phone written differently is still the same phone  - too_many_pending_for_phone
+PASS  store with 50 pending orders refuses more (store_busy)  - store_busy
+PASS  daily cap per phone counts rejected orders too  - phone_daily_limit
+PASS  suspended seller store looks closed
+PASS  maintenance mode stops new store orders
+PASS  seller sees pending store orders
+PASS  seller cannot confirm a pending order by editing the status  - order_pending_review
+PASS  seller cannot write review_status directly  - permission denied for table orders
+PASS  customer link cannot be edited  - permission denied for table orders
+PASS  another seller cannot review the order  - order_not_found
+PASS  a customer cannot review the order  - order_not_found
+PASS  invalid decision rejected  - invalid_decision
+PASS  seller accepts: confirmed + accepted
+PASS  accepted order now uses quota
+PASS  an already reviewed order cannot be reviewed again  - order_not_found
+PASS  seller rejects: cancelled + rejected
+PASS  a rejected order cannot be re-opened by editing the status  - order_pending_review
+PASS  accepted order stays editable by the seller
+PASS  accepting beyond the free plan limit is refused  - free_plan_limit_reached
+PASS  the order stays pending after the refused accept
+PASS  seller cannot insert a store-source order directly (column grants)  - permission denied for table orders
+PASS  create_order still makes accepted manual orders
+PASS  customer sees exactly their own order
+PASS  customer order fields are an allowlist (no phone, address, notes, seller id)  - createdAt,currency,deliveryStatus,items,paymentStatus,publicId,reviewStatus,status,storeName,total
+PASS  customer order has no personal data of the seller or buyer
+PASS  another customer sees nothing of it
+PASS  customer cannot read orders table
+PASS  a seller gets an empty customer_orders list
+PASS  anon cannot call customer_orders
+PASS  customer can read own profile only
+PASS  customer cannot edit their email column  - permission denied for table customers
+PASS  customer sees no seller rows
+PASS  tracking returns reviewStatus and still no phone, address or notes
+
+[round5] 81/81 checks passed
+
+> orderly@0.1.0 test:one-profile
+> node scripts/one-profile-check.mjs
+
+PASS  a merchant login cannot also become a buyer  - one_profile_per_login
+PASS  a buyer login cannot also become a merchant  - one_profile_per_login
+PASS  a fresh login can still get its one profile
+PASS  concurrent seller and buyer insert for one login: second is refused  - one_profile_per_login
+PASS  exactly one profile exists after the race
+
+[one-profile] 5/5 checks passed
+
+> orderly@0.1.0 test:google-marker
+> node scripts/google-marker-check.mjs
+
+PASS  no marker at first
+PASS  marker is set and remembered
+PASS  setting twice keeps one row
+PASS  a fresh marker is not listed as stuck yet
+PASS  an old marker is listed for the daily job
+PASS  a claim returns a fencing token
+PASS  a second claim while the lease is live gets nothing
+PASS  a wrong token cannot finish
+PASS  a refused finish leaves the marker and the claim intact
+PASS  the unfenced clear cannot remove a claimed marker
+PASS  an expired lease can be re-claimed and yields a new token
+PASS  the stale holder's finish is refused
+PASS  the marker survives the stale finish
+PASS  the current holder's finish succeeds
+PASS  and the marker is gone
+PASS  clearing removes it
+PASS  anon cannot call the functions or read the table  - permission denied for function google_rotation_pending | permission denied for table google_rotation_marker | permission denied for function claim_google_rotation | permission denied for function finish_google_rotation
+PASS  authenticated cannot call the functions or read the table  - permission denied for function google_rotation_pending | permission denied for table google_rotation_marker | permission denied for function claim_google_rotation | permission denied for function finish_google_rotation
+PASS  deleting the user removes the marker
+
+[google-marker] 19/19 checks passed
+
+> orderly@0.1.0 test:google-link-trigger
+> node scripts/google-link-trigger-check.mjs
+
+PASS  google linked to an older account sets the marker
+PASS  a brand new google sign-up is not marked
+PASS  a non-google identity is not marked
+PASS  marker can still be cleared after rotation
+PASS  a failing trigger blocks the identity insert (fail closed since 0049)
+
+[google-link-trigger] 5/5 checks passed
+
+> orderly@0.1.0 test:replacements
+> node scripts/replacements-check.mjs
+
+PASS  lookup: 8-char prefix finds the order  - {"items":[{"name":"بند أ","quantity":2},{"name":"بند ب","quantity":1}],"total":160,"status":"new","publicId":"a561723298
+PASS  lookup: store, customer, total, items, flags  - {"items":[{"name":"بند أ","quantity":2},{"name":"بند ب","quantity":1}],"total":160,"status":"new","publicId":"a561723298cb1516ef7ef51b0851ed1d46752e08d2fe386a","storeName":"متجر أ","replacedBy":null,"customerName":"عميل تجربة","isReplacement":false}
+PASS  lookup: non-hex code rejected  - invalid_code
+PASS  lookup: unknown code says order_not_found  - order_not_found
+PASS  create: returns a fresh tracking code  - c69b0ec2f9b7e1ef145b7958ca198ed551defe890526788a
+PASS  create: total 0, paid, replacement source, accepted  - 0.00 paid replacement accepted
+PASS  create: tied to the original, reason stored  - 98759400-6c33-4a91-9f26-2507566eea6e damaged
+PASS  create: items copied  - [{"name":"بند أ","quantity":2,"price":"0.00"},{"name":"بند ب","quantity":1,"price":"0.00"}]
+PASS  create: customer and store copied
+PASS  audit: replacement row with reason + original prefix  - {"action":"order.replacement_created","target_type":"order","details":{"reason":"damaged","original":"a5617232"}}
+PASS  lookup: original now shows its replacement  - "c69b0ec2f9b7e1ef145b7958ca198ed551defe890526788a"
+PASS  one replacement per original  - already_replaced
+PASS  no replacement of a replacement  - already_replacement
+PASS  unreviewed original refused  - order_not_accepted
+PASS  unknown reason refused  - invalid_reason
+PASS  quota: normal order over the limit is refused  - free_plan_limit_reached
+PASS  quota: replacement created despite a full month  - {"publicId":"c3ff0b6914321aac262a9cf3616eb9a21e82f00a2feae3ed"}
+PASS  quota: replacement not counted in usage  - 1 -> 1
+PASS  a plain signed-in user is refused  - not_authenticated
+PASS  anon is refused  - permission denied for function admin_lookup_order
+
+[replacements] 20/20 checks passed
+
+> orderly@0.1.0 test:finality
+> node scripts/finality-check.mjs
+
+PASS  paid: item UPDATE refused  - order_final
+PASS  paid: item DELETE refused  - order_final
+PASS  paid: item INSERT refused  - order_final
+PASS  paid: update_order_details (delete+insert of items) refused  - order_final
+PASS  paid: items unchanged after refusals  - 1
+PASS  refunded: item UPDATE refused  - order_final
+PASS  refunded: item DELETE refused  - order_final
+PASS  refunded: item INSERT refused  - order_final
+PASS  refunded: update_order_details (delete+insert of items) refused  - order_final
+PASS  refunded: items unchanged after refusals  - 1
+PASS  unpaid: item UPDATE allowed
+PASS  paid: delivery_status still changeable
+PASS  paid order DELETE refused  - order_final
+PASS  refunded order DELETE refused  - order_final
+PASS  unpaid order with a money-moved payment row: DELETE refused  - order_final
+PASS  payment evidence survives the refused delete  - 1
+PASS  unpaid order counted in this month's quota: delete refused by the quota guard (0020)  - order_counted_this_month
+PASS  uncounted unpaid order still deletable by its merchant
+PASS  unpaid -> partial: allowed
+PASS  unpaid -> paid: allowed
+PASS  partial -> paid: allowed
+PASS  partial -> refunded: allowed
+PASS  partial -> unpaid: allowed
+PASS  paid -> refunded: allowed
+PASS  unpaid -> unpaid: allowed
+PASS  paid -> paid: allowed
+PASS  refunded -> refunded: allowed
+PASS  unpaid -> refunded: refused  - invalid_payment_transition
+PASS  paid -> unpaid: refused  - invalid_payment_transition
+PASS  paid -> partial: refused  - invalid_payment_transition
+PASS  refunded -> paid: refused  - invalid_payment_transition
+PASS  refunded -> partial: refused  - invalid_payment_transition
+PASS  refunded -> unpaid: refused  - invalid_payment_transition
+PASS  gateway-held money: cash flip to paid still refused (0073)  - gateway_paid_only
+PASS  owner/service path can still set any state
+PASS  other merchant's unpaid order: delete touches nothing (RLS)
+PASS  admin session works before revoke
+PASS  revoke_user_sessions deletes the session row  - 1
+PASS  same token after revoke: not_authenticated (old session dead)  - not_authenticated
+PASS  paid order: header edit with unchanged lines is allowed
+PASS  unpaid order: mark paid and change lines in one save is allowed
+PASS  same order, now paid: changing lines is refused  - order_final
+PASS  EGP seller, EGP callback: paid  - {"r":"paid","status":"paid"}
+PASS  EGP seller, USD callback: currency_mismatch, order stays unpaid  - {"r":"currency_mismatch","status":"unpaid"}
+PASS  SAR seller, EGP callback: currency_mismatch  - {"r":"currency_mismatch","status":"unpaid"}
+PASS  mismatches are kept as open review rows  - 2
+PASS  rotation failure writes one allowlisted audit row, fixed token only  - [{"action":"google.rotation_failed","target_type":"user","details":{"reason":"rotation_failed"}}]
+PASS  delete+rotate failure writes a cleanup_failed audit row
+PASS  audit entry point refuses any other reason  - invalid_request
+PASS  seller_is_active: unknown user is false, not NULL  - {"v":false,"isnull":false}
+PASS  seller_is_active: no uid in the token is false, not NULL  - {"v":false,"isnull":false}
+PASS  seller_is_active: suspended seller is false  - {"v":false}
+PASS  restrictive policy blocks a suspended seller's write  - new row violates row-level security policy for table "products"
+PASS  free text in that audit action is rejected  - audit_details_rejected
+PASS  gateway callback on a refunded order: held (already_paid), stays refunded  - {"out":"already_paid","st":"refunded"}
+PASS  paid: reject refused  - paid_order_cannot_reject: a paid order cannot be rejected, refund it with the payment provider first
+PASS  paid: order untouched after refused reject  - {"status":"new","review_status":"pending"}
+PASS  refunded: reject refused  - paid_order_cannot_reject: a paid order cannot be rejected, refund it with the payment provider first
+PASS  refunded: order untouched after refused reject  - {"status":"new","review_status":"pending"}
+PASS  unpaid: reject still works
+PASS  prepare_gateway_checkout refuses a refunded order  - already_paid
+PASS  record_gateway_intention leaves a refunded order alone  - false
+PASS  authenticated: public.record_gateway_payment($1, not executable  - permission denied for function record_gateway_payment
+PASS  authenticated: public.get_gateway_for_webhook($1 not executable  - permission denied for function get_gateway_for_webhook
+PASS  authenticated: public.revoke_user_sessions($1) not executable  - permission denied for function revoke_user_sessions
+PASS  authenticated: public.daily_digest() not executable  - permission denied for function daily_digest
+PASS  anon: public.record_gateway_payment($1, not executable  - permission denied for function record_gateway_payment
+PASS  anon: public.get_gateway_for_webhook($1 not executable  - permission denied for function get_gateway_for_webhook
+PASS  anon: public.revoke_user_sessions($1) not executable  - permission denied for function revoke_user_sessions
+PASS  anon: public.daily_digest() not executable  - permission denied for function daily_digest
+PASS  direct INSERT of a paid order refused  - invalid_payment_transition
+PASS  direct INSERT of a refunded order refused  - invalid_payment_transition
+PASS  direct INSERT with a spoofed total is stored as 0  - 0
+PASS  create_order unpaid: status kept, total from lines  - {"payment_status":"unpaid","total":"10.00"}
+PASS  create_order partial: status kept, total from lines  - {"payment_status":"partial","total":"10.00"}
+PASS  create_order paid: status kept, total from lines  - {"payment_status":"paid","total":"10.00"}
+PASS  create_order refunded refused  - invalid_payment_transition
+PASS  success without a Paymob order id: order_mismatch
+PASS  success on an order with no recorded intention: order_mismatch
+PASS  success for another intention: order_mismatch
+PASS  success for the recorded intention: paid
+PASS  currency_mismatch: recorded, listed and reviewable  - {"out":"currency_mismatch","e":null,"st":"refund_requested","listed":true}
+PASS  NULL success: invalid, order unpaid, no row written  - {"r1":"invalid","st1":"unpaid","rows1":0}
+PASS  NULL currency on a success: currency_mismatch, order unpaid  - {"r2":"currency_mismatch","st2":"unpaid"}
+PASS  empty currency on a success: currency_mismatch  - currency_mismatch
+
+[finality] 85/85 checks passed
+
+> orderly@0.1.0 test:refund-records
+> node scripts/refund-records-check.mjs
+
+PASS  paid->refunded: one pending full record  - [{"order_id":"9b43303a-ad02-4367-aa0f-5965cd27baf2","a":"120.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}]
+PASS  record carries the acting merchant  - [{"order_id":"9b43303a-ad02-4367-aa0f-5965cd27baf2","a":"120.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}]
+PASS  repeat refunded label: still one record
+PASS  amount <= order total
+PASS  unpaid->paid: no refund record
+PASS  back to pending refused  - invalid_refund_state
+PASS  unknown order refused with the same answer as someone else's order (forbidden)  - forbidden
+PASS  failed keeps the record with reason  - {"order_id":"fd182fe8-df3a-43f3-a513-6d1160f63487","a":"100.00","method":"full","state":"failed","reason":"gateway rejected","created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  failed is final  - refund_state_final
+PASS  state change audited  - [{"action":"order.refund_state","actor_id":"11111111-1111-4111-8111-111111111111","details":{"state":"failed"}}]
+PASS  pending -> completed  - {"order_id":"07c0dde7-4f21-4cb9-96d0-6af346a30400","a":"100.00","method":"full","state":"completed","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  completed is final  - refund_state_final
+PASS  other merchant: record invisible  - {"n":0}
+PASS  other merchant: transition refused  - forbidden
+PASS  other merchant: audit insert refused  - permission denied for table audit_log
+PASS  record untouched by other merchant  - {"order_id":"6bb8d0cf-e783-43a2-a2ec-7d1e1ef5f1d7","a":"100.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  order delete with refund record blocked  - order_final
+PASS  record survives the delete attempt
+PASS  refund record: no delete path  - permission denied for table order_refunds
+PASS  refund record: no direct insert path  - permission denied for table order_refunds
+PASS  owner writer: refunded transition creates a pending record  - [{"order_id":"fb404087-d39d-4341-8305-13de2b2a0137","a":"75.00","method":"full","state":"pending","reason":null,"created_by":null}]
+PASS  service role writer: refunded transition creates a pending record  - null [{"order_id":"823e36a7-e8e5-4e5f-8eba-58eed3970bde","a":"80.00","method":"full","state":"pending","reason":null,"created_by":null}]
+PASS  partial -> refunded creates a record
+PASS  zero-total order: refunded transition rejected, status unchanged  - refund_amount_invalid / paid
+PASS  owner insert above order total rejected (refund_exceeds_total)  - refund_exceeds_total
+PASS  owner insert equal to the order total accepted
+PASS  amount cannot be edited after creation (refund_fields_immutable)  - refund_fields_immutable
+PASS  amount cannot be raised above the total after creation  - refund_exceeds_total
+PASS  method cannot be edited after creation  - refund_fields_immutable
+PASS  non-owner gets the identical error for: order without record, order with record, unknown order  - ["forbidden","forbidden","forbidden"]
+PASS  privileged writer cannot move a refunded order back (refund_cycle_final)  - refund_cycle_final
+PASS  second paid->refunded cycle rejected, final record untouched  - refund_cycle_final {"order_id":"8ae0f347-445a-4305-9874-f6452bbd404d","a":"120.00","method":"full","state":"completed","reason":null,"created_by":null}
+PASS  privileged update of an already refunded order keeps exactly one record
+PASS  order total cannot change after a refund record exists (order_total_locked_by_refund)  - order_total_locked_by_refund
+PASS  partial order with zero total: owner writer refunded transition rejected  - refund_amount_invalid
+PASS  racing total reduction and refund insert never leaves amount above total  - {"fin":{"total":"100.00","a":null},"insErr":"refund_exceeds_total"}
+PASS  single statement changing total while setting refunded is rejected, order unchanged  - {"e":"order_total_locked_by_refund","st":{"payment_status":"paid","total":"100.00"}}
+PASS  no refund record was created by the rejected statement
+PASS  record amount equals the order total at the refunded transition  - {"order_id":"41a00976-7dbf-4447-8c6b-ad75694f1d64","a":"100.00","method":"full","state":"pending","reason":null,"created_by":null}
+PASS  NULL state refused (invalid_refund_state)  - invalid_refund_state
+PASS  concurrent refunds: exactly one record  - 1
+PASS  refunded order without a record: total change refused  - 0 order_total_locked_by_refund
+PASS  race refund-then-total: the total update fails and the total is unchanged  - order_total_locked_by_refund total=80
+PASS  race total-then-refund: refund waits and records the committed total, never more  - ok {"order_id":"3e39d8d7-5ae9-47fd-b5f1-1ffb71b33312","a":"95.00","method":"full","state":"pending","reason":null,"created_by":"11111111-1111-4111-8111-111111111111"}
+PASS  after that, total is frozen  - order_total_locked_by_refund
+PASS  service_role: no INSERT/UPDATE/DELETE/TRUNCATE on order_refunds  - {"i":false,"u":false,"d":false,"t":false,"s":false}
+PASS  service_role direct INSERT is refused (permission denied)  - permission denied for table order_refunds
+PASS  service_role direct DELETE is refused (permission denied)  - permission denied for table order_refunds
+PASS  service_role marks an order refunded: the definer trigger still creates the record
+PASS  owner DELETE refused (refund_records_are_permanent)  - refund_records_are_permanent
+PASS  owner TRUNCATE refused (refund_records_are_permanent)  - refund_records_are_permanent
+PASS  the record survived both attempts  - 1
+
+[refund-records] 52/52 checks passed
+
+> orderly@0.1.0 test:payoptions-sync
+> node scripts/gateway-payoptions-sync-check.mjs
+
+PASS  a disabled gateway stays off the storefront
+PASS  a plain SQL re-enable adds the gateway to payOptions
+PASS  a plain SQL disable removes it
+PASS  re-sealing still auto-disables the gateway
+PASS  re-sealing removes it from payOptions in the same statement
+PASS  re-enable after a re-seal restores the storefront option (the original desync)
+PASS  re-enabling twice never duplicates the option
+PASS  inserting an already-enabled gateway adds its option
+PASS  a seller with no store_configs row does not error the gateway insert
+
+[gateway-payoptions-sync] 9/9 checks passed
+
+> orderly@0.1.0 test:gateway-enable-rpc
+> node scripts/gateway-enable-rpc-check.mjs
+
+PASS  direct API UPDATE of enabled is rejected
+PASS  the row is untouched after the rejected update
+PASS  set_gateway_enabled(true) is refused for the seller (enable_requires_server_check)  - enable_requires_server_check
+PASS  the row is still off
+PASS  a seller cannot call the verified enable function
+PASS  a seller cannot read sealed through gateway_sealed_for
+PASS  verified enable works with the matching hash
+PASS  enable adds the gateway to payOptions
+PASS  seller RPC disable works
+PASS  disable removes the option again
+PASS  a hash from a different value is refused (sealed_changed)  - sealed_changed
+PASS  a missing hash is refused  - sealed_changed
+PASS  the junk-sealed gateway stays off
+PASS  a suspended seller is refused
+PASS  an unknown gateway row is reported
+PASS  anonymous execute is denied (all three functions)
+PASS  re-sealing an enabled gateway auto-disables it
+PASS  a concurrent re-seal waits for the verified enable's row lock  - waiting=1 done=false (lock-wait observed after polling 30ms)
+PASS  after the interleaving, enabled=true never sits on an unverified sealed value  - {"enabled":false,"sameHash":false}
+PASS  the late re-seal disabled the gateway (touch trigger), so it must be verified again
+PASS  negative control setup: the old body verified the hash of the value it read
+PASS  negative control: with the old (unlocked) read the re-seal does not wait  - done=true waiting=0 (polled 54ms)
+PASS  negative control: the old interleaving leaves enabled=true on an unverified sealed value  - {"enabled":true,"hashMatchesVerified":false}
+
+[gateway-enable-rpc] 23/23 checks passed
+
+> orderly@0.1.0 test:payment-guard-intention
+> node scripts/payment-guard-intention-check.mjs
+
+PASS  manual order (no gateway intention): seller can still mark paid
+PASS  gateway intention, no payment row yet: flip to paid refused  - gateway_paid_only
+PASS  payment row present: flip to paid still refused  - gateway_paid_only
+PASS  update_order_details works for an ordinary edit (control)
+PASS  the update_order_details RPC cannot bypass it (gateway-bound order)  - gateway_paid_only
+PASS  the same RPC may mark a manual order paid
+PASS  a seller cannot write payment rows
+
+[payment-guard-intention] 7/7 checks passed
+
+> orderly@0.1.0 test:seller-pending
+> node scripts/seller-pending-check.mjs
+
+PASS  email signup creates a pending seller (metadata cannot pick the status)
+PASS  Google signup also creates a pending seller  - ok
+PASS  pending seller can add products
+PASS  pending seller can save store settings
+PASS  pending seller can save gateway keys (disabled)
+PASS  pending seller can read their own products
+PASS  pending seller cannot insert an enabled gateway  - new row violates row-level security policy for table "seller_gateways"
+PASS  pending seller cannot enable a gateway through the seller RPC  - forbidden
+PASS  pending seller gateway RPC refuses (forbidden), nothing to disable
+PASS  pending seller cannot create orders, with a dedicated seller_pending error  - seller_pending
+PASS  a pending store is not public (get_public_store returns nothing)  - null
+PASS  a pending store is not listed
+PASS  list_open_products does not return a pending seller's product  - []
+PASS  capture_lead records nothing for a pending store (valid input, so only the status gate blocks it)  - leads=0
+PASS  get_quote_data returns nothing for a pending store
+PASS  submit_store_order refuses a pending store (store_not_found)  - store_not_found
+PASS  save_platform_connection stores nothing for a pending seller  - bad_input
+PASS  save_platform_pull stores nothing for a pending seller  - bad_input
+PASS  get_platform_connection returns nothing for a pending seller
+PASS  get_platform_pull returns nothing for a pending seller
+PASS  a seller cannot activate themselves  - not_authenticated
+PASS  a seller cannot flip their own status by direct update  - permission denied for table sellers
+PASS  an aal2 admin can activate a pending seller
+PASS  the activation is audit-logged
+PASS  an invalid status is refused  - invalid_status
+PASS  after activation the store is public
+PASS  control: the same save_platform_connection call succeeds once the seller is active (so bad_input above was the status gate)
+PASS  control: after activation the same product listing and quote data do return the store  - [{"name":"منتج","price":10,"currency":"EGP","storeName":"متج
+PASS  control: get_platform_connection and get_platform_pull return the rows once active
+PASS  the same valid capture_lead call inserts a lead once the store is active  - leads=1
+PASS  capture_lead survives malformed lines (SQL NULL) without recording  - leads=1
+PASS  capture_lead survives malformed lines (null) without recording  - leads=1
+PASS  capture_lead survives malformed lines ({}) without recording  - leads=1
+PASS  capture_lead survives malformed lines ({"a":1}) without recording  - leads=1
+PASS  capture_lead survives malformed lines ("str") without recording  - leads=1
+PASS  capture_lead survives malformed lines (5) without recording  - leads=1
+PASS  capture_lead survives malformed lines ([]) without recording  - leads=1
+PASS  capture_lead survives malformed lines ([1]) without recording  - leads=1
+PASS  capture_lead survives malformed lines ([{"product_id":5}]) without recording  - leads=1
+PASS  a 200-unit lead is stored with its true count  - {"items_count":200}
+PASS  201-unit and 400-unit leads are rejected whole (no record, no truncation)  - leads=2
+PASS  save_platform_connection rejects a NULL platform (bad_input)  - bad_input
+PASS  save_platform_connection rejects a NULL token (bad_input)  - bad_input
+PASS  save_platform_connection rejects a too-short token (bad_input)  - bad_input
+PASS  save_platform_pull rejects a NULL platform (bad_input)  - bad_input
+PASS  save_platform_pull rejects a NULL sealed blob (bad_input)  - bad_input
+PASS  save_platform_pull rejects foreign domain (bad_input)  - bad_input
+PASS  save_platform_pull rejects IP address (bad_input)  - bad_input
+PASS  save_platform_pull rejects localhost (bad_input)  - bad_input
+PASS  save_platform_pull rejects cloud metadata IP (bad_input)  - bad_input
+PASS  save_platform_pull rejects look-alike suffix (bad_input)  - bad_input
+PASS  save_platform_pull rejects trailing-hyphen label (bad_input)  - bad_input
+PASS  save_platform_pull rejects leading-hyphen label (bad_input)  - bad_input
+PASS  save_platform_pull rejects host with port (bad_input)  - bad_input
+PASS  save_platform_pull rejects full URL (bad_input)  - bad_input
+PASS  save_platform_pull rejects empty host (bad_input)  - bad_input
+PASS  save_platform_pull rejects NULL host (bad_input)  - bad_input
+PASS  the RPC does not silently lowercase: an uppercase host is rejected (bad_input)  - bad_input
+PASS  a canonical host is accepted and stored exactly as sent  -  host=store-123.myshopify.com
+PASS  search for '100%' matches the literal percent, not everything  - 100% off deal
+PASS  a lone '%' is a literal character, not a wildcard  - 100% off deal
+PASS  a lone '_' is a literal character, not a wildcard  - under_score item
+PASS  a backslash is a literal character  - back\slash item
+PASS  a term mixing % and _ is literal (matches only the combination fixture)  - 50%_mix deal
+PASS  wildcard-shaped '%_' matches only the row containing literal %_ , nothing else  - 50%_mix deal
+PASS  blank and NULL searches behave as no filter (all active products listed)  - blank=5 null=5
+PASS  a mixed special-character term is literal
+PASS  ordinary Arabic and English terms still match
+PASS  the deployed list_open_products contains the exact escape clause bytes twice (name + store_name)  - occurrences=2
+PASS  tracking works while the seller is active (buyer name masked)  - {"items":[],"total":100,"status":"new","currency":"EGP","publicId":"87807d33bfb5
+PASS  the constraint refuses unknown statuses
+PASS  a suspended seller still sees nothing
+PASS  a suspended seller still cannot write
+PASS  the same valid capture_lead call inserts nothing once suspended  - leads=2
+PASS  get_public_order returns nothing for a suspended seller's order
+PASS  get_platform_connection returns nothing once suspended
+PASS  get_platform_pull returns nothing once suspended
+
+[seller-pending] 77/77 checks passed
+
+> orderly@0.1.0 test:default-privileges
+> node scripts/default-privileges-check.mjs
+
+PASS  new table: anon has no SELECT
+PASS  new table: authenticated has no SELECT
+PASS  new table: authenticated has no INSERT
+PASS  new sequence: anon has no USAGE
+PASS  new sequence: authenticated has no USAGE
+PASS  new function: anon has no EXECUTE
+PASS  new function: authenticated has no EXECUTE
+PASS  new function: PUBLIC has no EXECUTE
+PASS  explicit GRANT on a new function still works
+PASS  existing function keeps its service_role EXECUTE (set_gateway_enabled_verified)
+PASS  existing function keeps its authenticated EXECUTE (set_gateway_enabled)
+PASS  existing function still has no anon EXECUTE (set_gateway_enabled)
+PASS  existing table keeps authenticated SELECT (sellers)
+
+[default-privileges] 13/13 checks passed
+
+> orderly@0.1.0 test:ddl-role-guard
+> node scripts/ddl-role-guard.mjs && node scripts/ddl-role-guard-negative-control.mjs
+
+DDL role (live current_user): postgres (session_user: postgres)
+  owner postgres: 160 function(s) in public
+  owner postgres: 3 sequence(s) in public
+  owner postgres: 36 table(s) in public
+  owner postgres: 1 view(s) in public
+  default ACL postgres f [global (all schemas)]: {postgres=X/postgres}
+  can CREATE in public: postgres
+PASS  migration executor is postgres (identity read from the same connection that applied the migrations)  - current_user=postgres; session_user=postgres
+PASS  the guarded connection is the migration executor's: it sees the applied migration history  - schema_migrations rows=144
+PASS  postgres default privileges in public still give anon/authenticated/PUBLIC nothing  - []
+PASS  no role with wide default privileges owns objects in public or can CREATE objects there
+PASS  the guard actually inspected a real database (objects and default ACLs were read)  - owner rows=4
+
+[ddl-role-guard] 5/5 checks passed
+PASS  baseline: guard passes on the untouched test database
+PASS  baseline: DDL role is postgres  - current_user=postgres; session_user=postgres
+PASS  dormant fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  dormant fixture: the role really owns no objects  - objects=0
+PASS  no false positive: a role with wide defaults that owns no objects and cannot CREATE does not fail the guard
+PASS  tight fixture: the object is really owned by the extra role  - owner=orderly_ddl_tight
+PASS  no false positive: a role that owns an object but holds no wide defaults does not fail the guard
+PASS  schema-defaults fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  no false positive: wide GLOBAL schema defaults alone do not fail the guard
+PASS  schema-defaults fixture: the guard really saw the schema-default row and excluded it on purpose  - [{"creator":"orderly_ddl_schema_wide","objtype":"n","acl":"{anon=U/orderly_ddl_schema_wide,authenticated=C/orderly_ddl_schema_wide,orderly_ddl_schema_wide=UC/orderly_ddl_schema_wide}","scope":"global (all schemas)"}]
+PASS  identity: the guard FAILS when the DDL role itself is not postgres, even a tight one  - current_user=orderly_ddl_tight; violations=DDL role is orderly_ddl_tight (session_user postgres), not postgres -- a DDL-role change is a security change and needs review before it is accepted: see docs/DEFAULT-PRIVILEGES.md
+PASS  identity: session_user still proves the login role was postgres while current_user was the tight role  - current_user=orderly_ddl_tight; session_user=postgres
+PASS  create-capable fixture: the role really can CREATE in public  - CREATE=true
+PASS  create-capable fixture: the role really owns no objects (nothing was created with it)  - objects=0
+PASS  negative control: a CREATE-capable role with wide defaults FAILS even with 0 objects  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  membership fixture: the member really can CREATE via its group  - CREATE=true
+PASS  membership fixture: the member really owns no objects  - objects=0
+PASS  negative control: CREATE inherited through role membership FAILS just like a direct grant  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  membership fixture: the group itself (CREATE, no wide defaults) is only a note, not a violation  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  fixture: the hstore extension does not pre-exist (this test must be its creator)  - pre-existing=false
+PASS  planted fixture: the table is really owned by the probe role  - owner=orderly_ddl_probe
+PASS  planted fixture: the new table is really readable by anon (the leak is real)  - anon SELECT=true
+PASS  planted fixture: the new function is really executable by PUBLIC (the leak is real)  - PUBLIC EXECUTE=true
+PASS  planted fixture: the view is really owned by the probe role  - owner=orderly_ddl_probe
+PASS  planted fixture: the new view is really readable by anon (the leak is real)  - anon SELECT=true
+PASS  planted fixture: the new sequence really grants USAGE/SELECT to authenticated (the leak is real)  - USAGE=true; SELECT=true
+PASS  planted fixture: every planted type is really owned by the probe role (verified per type, not assumed)  - ddl_probe_composite(c)=orderly_ddl_probe, ddl_probe_domain(d)=orderly_ddl_probe, ddl_probe_enum(e)=orderly_ddl_probe, ddl_probe_multirange(m)=orderly_ddl_probe, ddl_probe_range(r)=orderly_ddl_probe, hstore(b)=orderly_ddl_probe
+PASS  planted fixture: the composite type is a standalone composite (pg_class relkind 'c'), not a table row type  - relkind=c
+PASS  planted fixture: the materialized view is really owned by the probe role  - relkind=m; owner=orderly_ddl_probe
+PASS  planted fixture: the probe role really uses its base type (row inserted)  - rows=1
+PASS  planted fixture: the partitioned table (p) and foreign table (f) really exist  - part=p; ftable=f
+PASS  negative control: the guard FAILS on the planted unsafe state  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_probe holds wide default privileges in public: sequence SELECT/USAGE to authenticated (public); function EXECUTE to PUBLIC (public); table/view INSERT/SELECT to anon (public), and owns 14 object(s) in public and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  negative control: the failure names the exposed role and its ownership  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_probe holds wide default privileges in public: sequence SELECT/USAGE to authenticated (public); function EXECUTE to PUBLIC (public); table/view INSERT/SELECT to anon (public), and owns 14 object(s) in public and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  negative control: the guard's owners map lists every probe-owned object kind  - probe kinds=base type, composite type, domain, enum type, foreign table, function, materialized view, multirange type, partitioned table, range type, sequence, table, view
+PASS  cleanup: revokes, DROP OWNED and role drops reported no errors
+PASS  cleanup: the session is back to postgres (RESET ROLE worked)  - current_user=postgres
+PASS  cleanup: the guard passes again after the planted state is removed
+PASS  cleanup: no test role is left behind  - roles left=0
+PASS  cleanup: no test object is left behind  - objects left=0
+PASS  cleanup: no test type is left behind  - types left=0
+PASS  cleanup: no default-ACL row for a test role is left behind  - ACL rows left=0
+PASS  cleanup: no test foreign server is left behind  - servers left=0
+PASS  cleanup: no test extension is left behind  - extensions left=0
+PASS  cleanup: no test postgres_fdw extension is left behind  - extensions left=0
+
+[ddl-role-guard-negative-control] 44/44 checks passed
+[ddl-role-guard-negative-control] harness stopped
+
+> orderly@0.1.0 test:digest-payment-problems
+> node scripts/digest-payment-problems-check.mjs
+
+PASS  kept amount_mismatch is not a payment problem  - payment_problems=0
+PASS  open amount_mismatch + failed attempt are both counted  - payment_problems=2
+PASS  refund_requested still counts  - payment_problems=3
+PASS  refunded review row is not a payment problem  - payment_problems=3
+PASS  a row older than 24 hours is still outside the window  - payment_problems=3
+PASS  payments_paid still counts the paid row  - payments_paid=1
+PASS  the other digest keys are still present  - orders,new_sellers,mail_counted,orders_value,total_orders,new_customers,payments_paid,total_sellers,payment_problems
+
+[digest-payment-problems] 7/7 checks passed
+
+> orderly@0.1.0 test:admin-totp-signin
+> node scripts/admin-totp-signin-check.mjs
+
+PASS  an aal1 session (failed code) is refused  - mfa_required
+PASS  an aal1 session writes no sign-in row  - rows=0
+PASS  an aal2 session writes one sign-in row  - result=ok rows=1
+PASS  the row is action admin.signed_in with method totp, target admin, target_id the admin user  - {"id":"2","action":"admin.signed_in","actor_id":"33333333-3333-4333-8333-333333333333","target_type":"admin","target_id":"33333333-3333-4333-8333-333333333333","details":{"method":"totp"}}
+PASS  the same session does not write a second row  - result=already rows=1
+PASS  another session writes its own row  - result=ok rows=2
+PASS  a non-admin is refused  - forbidden
+PASS  a non-admin writes no row  - rows=2
+PASS  a made-up method is rejected by the sanitizer  - audit_details_rejected
+PASS  the emailed-code method still inserts
+
+[admin-totp-signin] 10/10 checks passed
+EXIT CODE: 0
+
+### STEP 7 — secrets check
+COMMAND: node scripts/oex check-secrets --all
+DATE: 2026-12-05 17:38:25 UTC
+✗ private key في .tmp/node-compile-cache/v24.22.1-x64-964aae3f-1000/d5630dc8
+✗ DB URL with password في docs/RUNS/security-10/04-NOT-RUNNABLE.md
+فيه 2 مشكلة. متكملش.
+EXIT CODE: 1
+
+STEP 7 first run: exit 1 — 2 findings. (1) .tmp/node-compile-cache false positive (authorized fix: remove only that cache dir, re-run, record both runs). (2) DB URL with password in docs/RUNS/security-10/04-NOT-RUNNABLE.md — NEW defect proven by this run; per task instructions this is REPORTED, not edited by this run (the file is the pack author's prose; the fix is rewording, see report).
+ACTION: removing .tmp/node-compile-cache only:
+removed .tmp/node-compile-cache
+
+### STEP 7b — secrets check re-run after removing the .tmp cache dir
+COMMAND: node scripts/oex check-secrets --all
+DATE: 2026-12-05 17:39:20 UTC
+✗ DB URL with password في docs/RUNS/security-10/04-NOT-RUNNABLE.md
+فيه 1 مشكلة. متكملش.
+EXIT CODE: 1

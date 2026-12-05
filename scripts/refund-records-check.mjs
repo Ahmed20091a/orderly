@@ -18,6 +18,19 @@ const refunds = (id) => o.query("select order_id, amount::numeric a, method, sta
 const M = { role: "authenticated", sub: IDS.A };
 await actAs(c, M);
 
+// gateway-login session (authenticator, as PostgREST does), the settings-audit-check
+// pattern: the 0144 trusted_actor() gate only attributes an actor when session_user
+// is authenticator, so the actor assertion in section 3 needs this session. The
+// merchant's own actAs calls keep working: actAs only resets the role and the
+// claims, never the session user. service_role is granted too because this script
+// sets role service_role on c (section 7); PostgREST's authenticator is a member
+// of all three API roles, so this mirrors production rather than widening it.
+await o.query("do $$ begin if not exists (select 1 from pg_roles where rolname = 'authenticator') then create role authenticator login; end if; end $$");
+await o.query("grant authenticated to authenticator");
+await o.query("grant service_role to authenticator");
+await c.query("set session authorization authenticator");
+await c.query("set role authenticated");
+
 // 1. paid -> refunded creates exactly one pending full record with actor + amount from the order
 {
   const id = await mk(IDS.A, "paid", 120);

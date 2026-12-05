@@ -44,3 +44,21 @@ end $$;
 rollback;
 select 'limit_after_rollback', value ->> 'freePlanMonthlyOrders' from platform_settings where key = 'platform';
 select 'audit_function_has_single_writer', (select count(*) from pg_proc where proname='admin_update_settings' and prosrc ilike '%audit_log%') = 0 as admin_rpc_no_own_insert;
+
+-- 5 (0144, NOT RUN inside this probe): trusted_actor() on the admin path.
+-- This probe runs as one direct session, so it can only show the null side of the
+-- gate (steps 1-2 above: a direct edit, even with a forged claim, records actor
+-- null). The other side -- an admin write through PostgREST attributing the real
+-- admin -- needs the authenticator session, which this file does not create, so
+-- these two selects are written out here and NOT executed by the probe. Run them
+-- by hand after 0144 lands:
+--   (a) inside a session with session_user = 'authenticator' carrying the admin's
+--       claims (the admin_update_settings call through PostgREST):
+--       select public.trusted_actor();  -- must equal the admin id (auth.uid())
+--   (b) inside a direct session (this probe's session: session_user is not
+--       authenticator, even with the admin's claim set):
+--       select public.trusted_actor();  -- must be null
+-- The live admin half (a) is an owner-only run: it needs the admin account with
+-- TOTP (assert_admin_aal2), then the new settings.updated row is read back through
+-- admin_audit_log. Until that run exists, 0144's admin side is unproven on
+-- production; this probe still proves the direct side (forged claims stay null).

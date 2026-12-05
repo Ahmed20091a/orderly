@@ -17,6 +17,16 @@ const audits = (id) => o.query("select action, actor_id, details from public.aud
 const M = { role: "authenticated", sub: IDS.A };
 await actAs(c, M);
 
+// gateway-login session (authenticator, as PostgREST does), the settings-audit-check
+// pattern: the 0144 trusted_actor() gate only attributes an actor when session_user
+// is authenticator, so the actor assertions below need this session. The merchant's
+// own actAs calls keep working: actAs only resets the role and the claims, never
+// the session user.
+await o.query("do $$ begin if not exists (select 1 from pg_roles where rolname = 'authenticator') then create role authenticator login; end if; end $$");
+await o.query("grant authenticated to authenticator");
+await c.query("set session authorization authenticator");
+await c.query("set role authenticated");
+
 // 1. the label itself: every status, including cancelled, is settable on a paid order (0084 keeps this)
 for (const st of ["new", "confirmed", "preparing", "shipped", "delivered", "cancelled", "returned"]) {
   const id = await mk(IDS.A, "paid");

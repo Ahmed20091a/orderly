@@ -153,5 +153,6 @@ insert into public.schema_migrations (version, name) values
   ('0140', 'digest_payment_problems_reviewed'),
   ('0141', 'digest_payment_problems_refunded'),
   ('0142', 'admin_totp_signin_audit'),
-  ('0143', 'session_bundle')
+  ('0143', 'session_bundle'),
+  ('0144', 'trusted_actor_all_audit_writers')
 on conflict (version) do nothing;

@@ -1,0 +1,125 @@
+# security-10 — before/after forgery probe (local embedded test DB only)
+# Script: scripts/security-10-forgery-check.mjs (npm run test:security-10-forgery)
+#   — NOT added to the test:db chain; CI wiring decision pending (see report).
+# Method: a direct SQL session (owner connection, session_user=postgres) forges
+#   request.jwt.claim.sub = merchant A and writes orders; the audit rows' actor_id
+#   is read back from public.audit_log. Gateway control G runs under a
+#   'set session authorization authenticator' session, as PostgREST does.
+# FORGED merchant id: 11111111-1111-4111-8111-111111111111 (seed IDS.A).
+# Expected BEFORE (0144 stashed): B1/B2/B3 actor = forged id. G actor = merchant id.
+# Expected AFTER (0144 applied): B1 no order.edited row (actor null -> guard skips),
+#   B2/B3 actor null. G actor = merchant id.
+# Times are UTC + EET (Africa/Cairo). No production contact.
+
+### 2026-12-05 17:07:03 UTC / 19:07:03 EET — AFTER RUN, attempt 1 (0144 applied) — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- npm run test:security-10-forgery
+exit code: 1 (script crashed after B1)
+output (literal):
+
+> orderly@0.1.0 test:security-10-forgery
+> node scripts/security-10-forgery-check.mjs
+
+[security-10-forgery] mode: AFTER (0144 applied)
+[security-10-forgery] server: PostgreSQL 19.0, max_connections=100
+B1 session_user=postgres current_user=postgres auth.uid()=11111111-1111-4111-8111-111111111111 rows=[]
+PASS  B1 AFTER: forged direct edit writes NO order.edited row (actor would be null, guard skips)  - []
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+/home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: invalid input syntax for type json
+    at /home/hatch/workspace/orderly-security-10/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async mk (file:///home/hatch/workspace/orderly-security-10/scripts/security-10-forgery-check.mjs:36:3)
+    at async file:///home/hatch/workspace/orderly-security-10/scripts/security-10-forgery-check.mjs:71:14 {
+  length: 367,
+  severity: 'ERROR',
+  code: '22P02',
+  detail: 'The input string ended unexpectedly.',
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'JSON data, line 1: \n' +
+    'PL/pgSQL function orders_paid_cancel_audit() line 3 at IF\n' +
+    'SQL statement "update public.orders o set total = new_total where o.id = target"\n' +
+    'PL/pgSQL function recalculate_order_total() line 14 at SQL statement',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'jsonfuncs.c',
+  line: '664',
+  routine: 'json_errsave_error'
+}
+
+Node.js v24.22.1
+FAILURE ANALYSIS: B1 PASSED (no order.edited row, as expected AFTER). Then B2's mk() crashed with 22P02 'invalid input syntax for type json' in orders_paid_cancel_audit() line 3 (unguarded current_setting('request.jwt.claims', true)::jsonb) during recalculate_order_total(). Root cause: after B1's forged transaction committed, request.jwt.claims stayed as '' on the owner connection (verified with /tmp/sec10-claims-probe.mjs: before tx null, inside tx JSON, after commit ''). The unguarded cast exists in 0001:90, 0084:20, 0107:8, 0108:30 and 0144's verbatim copies (:103, :128) — pre-existing latent bug, not introduced by 0144. Probe fix (this file only): reset claims to '{}' at session level after each forged transaction. Re-running below.
+
+### 2026-12-05 17:07:32 UTC / 19:07:32 EET — AFTER RUN, attempt 2 (0144 applied, probe hygiene fix) — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- npm run test:security-10-forgery
+exit code: 0
+output (literal):
+
+> orderly@0.1.0 test:security-10-forgery
+> node scripts/security-10-forgery-check.mjs
+
+[security-10-forgery] mode: AFTER (0144 applied)
+[security-10-forgery] server: PostgreSQL 19.0, max_connections=100
+B1 session_user=postgres current_user=postgres auth.uid()=11111111-1111-4111-8111-111111111111 rows=[]
+PASS  B1 AFTER: forged direct edit writes NO order.edited row (actor would be null, guard skips)  - []
+B2 session_user=postgres current_user=postgres auth.uid()=11111111-1111-4111-8111-111111111111 rows=[{"action":"order.deleted","actor_id":null,"details":{"total":10,"seller":"11111111-1111-4111-8111-111111111111","status":"new"}}]
+PASS  B2 AFTER: forged direct delete writes order.deleted with actor null  - [{"action":"order.deleted","actor_id":null,"details":{"total":10,"seller":"11111111-1111-4111-8111-111111111111","status":"new"}}]
+B3 session_user=postgres current_user=postgres auth.uid()=11111111-1111-4111-8111-111111111111 rows=[{"action":"order.payment_transition","actor_id":null,"details":{"to_payment":"paid","from_payment":"unpaid"}}]
+PASS  B3 AFTER: forged direct payment transition writes order.payment_transition with actor null  - [{"action":"order.payment_transition","actor_id":null,"details":{"to_payment":"paid","from_payment":"unpaid"}}]
+G session_user=authenticator current_user=authenticated auth.uid()=11111111-1111-4111-8111-111111111111 rows=[{"action":"order.edited","actor_id":"11111111-1111-4111-8111-111111111111","details":{"fields":["customer_name"],"seller":"11111111-1111-4111-8111-111111111111"}}]
+PASS  G gateway: merchant edit via authenticator writes order.edited naming the merchant  - [{"action":"order.edited","actor_id":"11111111-1111-4111-8111-111111111111","details":{"fields":["customer_name"],"seller":"11111111-1111-4111-8111-111111111111"}}]
+
+[security-10-forgery] 4/4 checks passed
+
+### 2026-12-05 17:08:10 UTC / 19:08:10 EET — BEFORE RUN (0144 stashed to /tmp/sec10-0144-stash.sql, restored immediately after) — COMMAND: TMPDIR=<copy>/.tmp runuser -u pgtest -- npm run test:security-10-forgery
+exit code: 0
+output (literal):
+
+> orderly@0.1.0 test:security-10-forgery
+> node scripts/security-10-forgery-check.mjs
+
+[security-10-forgery] mode: BEFORE (0144 not present)
+[security-10-forgery] server: PostgreSQL 19.0, max_connections=100
+B1 session_user=postgres current_user=postgres auth.uid()=11111111-1111-4111-8111-111111111111 rows=[{"action":"order.edited","actor_id":"11111111-1111-4111-8111-111111111111","details":{"fields":["customer_name"],"seller":"11111111-1111-4111-8111-111111111111"}}]
+PASS  B1 BEFORE: forged direct edit writes order.edited naming the forged merchant  - [{"action":"order.edited","actor_id":"11111111-1111-4111-8111-111111111111","details":{"fields":["customer_name"],"seller":"11111111-1111-4111-8111-111111111111"}}]
+B2 session_user=postgres current_user=postgres auth.uid()=11111111-1111-4111-8111-111111111111 rows=[{"action":"order.deleted","actor_id":"11111111-1111-4111-8111-111111111111","details":{"total":10,"seller":"11111111-1111-4111-8111-111111111111","status":"new"}}]
+PASS  B2 BEFORE: forged direct delete writes order.deleted naming the forged merchant  - [{"action":"order.deleted","actor_id":"11111111-1111-4111-8111-111111111111","details":{"total":10,"seller":"11111111-1111-4111-8111-111111111111","status":"new"}}]
+B3 session_user=postgres current_user=postgres auth.uid()=11111111-1111-4111-8111-111111111111 rows=[{"action":"order.payment_transition","actor_id":"11111111-1111-4111-8111-111111111111","details":{"to_payment":"paid","from_payment":"unpaid"}}]
+PASS  B3 BEFORE: forged direct payment transition writes order.payment_transition naming the forged merchant  - [{"action":"order.payment_transition","actor_id":"11111111-1111-4111-8111-111111111111","details":{"to_payment":"paid","from_payment":"unpaid"}}]
+G session_user=authenticator current_user=authenticated auth.uid()=11111111-1111-4111-8111-111111111111 rows=[{"action":"order.edited","actor_id":"11111111-1111-4111-8111-111111111111","details":{"fields":["customer_name"],"seller":"11111111-1111-4111-8111-111111111111"}}]
+PASS  G gateway: merchant edit via authenticator writes order.edited naming the merchant  - [{"action":"order.edited","actor_id":"11111111-1111-4111-8111-111111111111","details":{"fields":["customer_name"],"seller":"11111111-1111-4111-8111-111111111111"}}]
+
+[security-10-forgery] 4/4 checks passed
+
+RESTORE CHECK: file moved back; git status shows the pre-stash file set (see step 5).
+
+
+==================================================================
+AFTER RE-RUN (final 0144, actor-only sign-in fix)
+COMMAND: TMPDIR=/home/hatch/workspace/orderly-security-10/.tmp runuser -u pgtest -- npm run test:security-10-forgery
+DATE: 2026-12-05 17:38:02 UTC / 2026-12-05 19:38:02 EET
+NOTE: BEFORE run stands from round 1 (not redone). This re-run proves the final 0144 (actor-only gating in the two admin sign-in functions + auth.sessions SELECT grant) still gives the same AFTER verdicts.
+
+
+> orderly@0.1.0 test:security-10-forgery
+> node scripts/security-10-forgery-check.mjs
+
+[security-10-forgery] mode: AFTER (0144 applied)
+[security-10-forgery] server: PostgreSQL 19.0, max_connections=100
+B1 session_user=postgres current_user=postgres auth.uid()=11111111-1111-4111-8111-111111111111 rows=[]
+PASS  B1 AFTER: forged direct edit writes NO order.edited row (actor would be null, guard skips)  - []
+B2 session_user=postgres current_user=postgres auth.uid()=11111111-1111-4111-8111-111111111111 rows=[{"action":"order.deleted","actor_id":null,"details":{"total":10,"seller":"11111111-1111-4111-8111-111111111111","status":"new"}}]
+PASS  B2 AFTER: forged direct delete writes order.deleted with actor null  - [{"action":"order.deleted","actor_id":null,"details":{"total":10,"seller":"11111111-1111-4111-8111-111111111111","status":"new"}}]
+B3 session_user=postgres current_user=postgres auth.uid()=11111111-1111-4111-8111-111111111111 rows=[{"action":"order.payment_transition","actor_id":null,"details":{"to_payment":"paid","from_payment":"unpaid"}}]
+PASS  B3 AFTER: forged direct payment transition writes order.payment_transition with actor null  - [{"action":"order.payment_transition","actor_id":null,"details":{"to_payment":"paid","from_payment":"unpaid"}}]
+G session_user=authenticator current_user=authenticated auth.uid()=11111111-1111-4111-8111-111111111111 rows=[{"action":"order.edited","actor_id":"11111111-1111-4111-8111-111111111111","details":{"fields":["customer_name"],"seller":"11111111-1111-4111-8111-111111111111"}}]
+PASS  G gateway: merchant edit via authenticator writes order.edited naming the merchant  - [{"action":"order.edited","actor_id":"11111111-1111-4111-8111-111111111111","details":{"fields":["customer_name"],"seller":"11111111-1111-4111-8111-111111111111"}}]
+
+[security-10-forgery] 4/4 checks passed
+EXIT CODE: 0

@@ -1,0 +1,68 @@
+# security-10 — Part (a) live probe: demo merchant on production
+# Site: https://orderly-eg.vercel.app
+# Supabase project ref: wtbsaufjnfgscoczeksm (from the site's own public JS bundle)
+# Method: GoTrue /auth/v1/signup + /auth/v1/token, anon (public) key only — the same
+#   endpoint the speed measurement used for its throwaway merchant.
+# Test identity: memesnew286+sec10-20261205@gmail.com (plus-address on Ahmed's own
+#   Gmail, so a confirmation mail — if one is sent — lands in an inbox Muse can read
+#   for this task; the address is deleted with the account afterwards).
+# REDACTIONS (exact): the anon key header is shown as [ANON KEY REDACTED]; the password
+#   as [PASSWORD REDACTED]; every JWT as [JWT REDACTED len=N {sub, role, aal, email
+#   decoded from its payload}]. The user id (sub) is recorded because the whole test
+#   is whether audit rows name that id. No secret value appears in this log.
+# Times are UTC + EET (Africa/Cairo).
+
+### 2026-12-05 16:36:55 UTC / 18:36:55 EET — live build (version endpoint)
+REQUEST: GET https://orderly-eg.vercel.app/api/version
+REQUEST headers: {}
+RESPONSE status: 200
+RESPONSE body: {
+  "commit": "7917cf411a20e1581c16b4c5062f71a12f52c117",
+  "short": "7917cf4",
+  "source": "vercel-git",
+  "builtAt": null,
+  "environment": "production",
+  "deployment": "orderly-b8t6ngd8j-ahmed-eid4.vercel.app",
+  "checkedAt": "2026-12-05T16:36:57.193Z"
+}
+
+### 2026-12-05 16:36:56 UTC / 18:36:56 EET — STEP 1 — signup via GoTrue /auth/v1/signup (same endpoint as speed measurement)
+REQUEST: POST https://wtbsaufjnfgscoczeksm.supabase.co/auth/v1/signup
+REQUEST headers: {"apikey": "[ANON KEY REDACTED]", "Content-Type": "application/json"}
+REQUEST body: {"email": "memesnew286+sec10-20261205@gmail.com", "password": "[PASSWORD REDACTED]", "data": {"store_name": "متجر اختبار امان 10", "owner_name": "اختبار", "phone": "01000000000"}}
+RESPONSE status: 500
+RESPONSE body: {
+  "code": "23505",
+  "message": "email_taken"
+}
+
+RECORDED: user_id=None session_returned=False email_confirmed_at=None
+
+NOTE 2026-12-05 18:36 EET — the first address failed with 500 email_taken (code 23505).
+The address was a novel plus-address, so the 23505 means GoTrue canonicalised it to its
+base mailbox (Gmail plus-tag/dot stripping) and that base mailbox is already registered
+in this project. No user was created by the failed call (the insert violated the unique
+constraint). Retrying with a plus-address on a different Gmail of Ahmed's that may not
+be registered: aassddffgghhjjkkll004096+sec10-20261205@gmail.com. If that is taken too,
+the finding stands: every Gmail Muse can read for a confirmation is already registered,
+and a fresh merchant needs a fresh inbox (see README).
+
+### 2026-12-05 16:37:24 UTC / 18:37:24 EET — STEP 1 — signup via GoTrue /auth/v1/signup (same endpoint as speed measurement)
+REQUEST: POST https://wtbsaufjnfgscoczeksm.supabase.co/auth/v1/signup
+REQUEST headers: {"apikey": "[ANON KEY REDACTED]", "Content-Type": "application/json"}
+REQUEST body: {"email": "aassddffgghhjjkkll004096+sec10-20261205@gmail.com", "password": "[PASSWORD REDACTED]", "data": {"store_name": "متجر اختبار امان 10", "owner_name": "اختبار", "phone": "01000000000"}}
+RESPONSE status: 500
+RESPONSE body: {
+  "code": "23505",
+  "message": "email_taken"
+}
+
+RECORDED: user_id=None session_returned=False email_confirmed_at=None
+
+NOTE 2026-12-05 18:50 EET — Supabase dashboard check NOT RUN: the browser task asked
+for sign-in consent to the Supabase dashboard (saved supabase.com login) and the user
+declined it. The dashboard check (users list, Confirm-email setting, deletion path)
+stopped there. No dashboard page was opened, nothing was changed. Awaiting the user's
+decision on how to proceed (see chat). Do NOT retry the dashboard sign-in without an
+explicit say-so from Ahmed.
+

@@ -1,0 +1,131 @@
+# Security item 10 — evidence pack
+
+**Item:** Security 10, «اختبار هوية الفاعل الحي على البروكشن (ChatGPT شرط 1)»
+**Status:** OPEN.
+**Score recorded here:** 45/100, agreed by Instinct + ChatGPT (2026-12-05). Breakdown: 20 — no raw DB evidence on actor identity in real operations; 20 — forgery-resistance test not executed on production; 10 — the two actor-less rows unresolved; 5 — no complete published test pack. No score is given in this pack: the next score comes from Instinct + ChatGPT after this pack publishes. Nothing in this pack claims the item is closed.
+**Work clone:** `~/workspace/orderly-security-10`, from origin/main at HEAD `37356ae`. Main has since moved on (latest seen: `57e5a3bb`); the publish re-fetches the register fresh.
+**Production build at probe time:** commit `7917cf4` (deployment `orderly-b8t6ngd8j-ahmed-eid4.vercel.app`, checked 2026-12-05 18:34–18:36 EET).
+
+## Files in this folder
+
+| File | Contents |
+|---|---|
+| `01-merchant-live-probe.log` | Live production probe: build identity, two GoTrue signup attempts (both `500 email_taken`, no user created). |
+| `02-forgery-before-after.log` | Before/after forgery probe on the local embedded DB: forged direct session vs gateway control, literal outputs. Includes the AFTER re-run against the final 0144 (actor-only sign-in fix). |
+| `03-local-checks.log` | Local verification: `npm ci`, typecheck, targeted + full vitest, affected DB checks, full `test:db` (round 1 and round 2), `check-secrets --all`. |
+| `04-NOT-RUNNABLE.md` | What is not runnable on production, why, and the exact steps for Ahmed. |
+| `README.md` | This file. |
+
+## The fix: migration 0144 (file only, NOT applied to production)
+
+`supabase/migrations/0144_trusted_actor_all_audit_writers.sql` adds one shared helper and gates every audit writer with it:
+
+```sql
+select case when session_user = 'authenticator' then auth.uid() else null end
+```
+
+`session_user` cannot be changed by a plain session (`SET SESSION AUTHORIZATION` needs superuser), unlike the `request.jwt.claim.*` settings a direct session can set itself. A forged claim now yields an unattributed row (actor null) instead of a row naming someone else; the audit row itself is still written, so nothing goes unlogged — except `order.edited`, where the existing 0116 guard skips the row when the actor is null (exactly as a claim-less direct edit already did).
+
+- Migration **0125 is untouched**. 0144 only re-creates function bodies; no schema change, no change to `audit_log_sanitize`, no RLS change, no grant change except the revoke/grant lines restated from each function's defining migration. Rollback: re-apply the previous bodies (defining migrations are named per function in the file).
+- `public.trusted_actor()` is owner-only (no grants at all). It must stay grantless, or the acl-audit `REVIEWED` list fails. It is only ever read inside `SECURITY DEFINER` audit writers.
+- `supabase/migrations/0130_schema_migrations.sql` gains the `0144` row (the repo's own convention: 0131–0143 all did this; `migrations-register.test.ts` requires it).
+- **0144 is a file in this pack only. It has NOT been applied to production, and it must not be applied without Ahmed's explicit approval.** Number note: 0144 is the next number in this tree (latest 0143), but a payments-6 migration also holds 0144 in another uncommitted work copy — whoever lands second renumbers (this file, its schema_migrations row, and the 0130 backfill row).
+
+## Inventory — every audit writer, by name
+
+**Gated by 0144 (16 writers):** the settings trigger plus 15 functions.
+
+| # | Writer | From | Action(s) |
+|---|---|---|---|
+| 1 | `platform_settings_direct_audit` (trigger) | 0125 | `settings.updated` |
+| 2 | `audit_order_change` | 0116 | `order.deleted`, `order.edited` |
+| 3 | `orders_paid_cancel_audit` | 0084 | `order.paid_cancelled` |
+| 4 | `orders_payment_transition_audit` | 0107 | `order.payment_transition` |
+| 5 | `admin_verify_email_code` | 0040 | `admin.signed_in` (email_code) |
+| 6 | `admin_record_totp_signin` | 0142 | `admin.signed_in` (totp) |
+| 7 | `admin_set_seller_status` | 0135 | `seller.status_changed` |
+| 8 | `admin_set_seller_plan` | 0105 | `seller_plan.activated` |
+| 9 | `admin_revoke_seller_plan` | 0105 | `seller_plan.revoked` |
+| 10 | `admin_review_payment_exception` | 0081 | `payment.exception_reviewed` |
+| 11 | `help_admin_reply` | 0085 | `help.admin_reply` |
+| 12 | `help_admin_note` | 0069 | `help.admin_note` |
+| 13 | `help_admin_set_status` | 0069 | `help.ticket_status` |
+| 14 | `help_admin_delete` | 0060 | `help_ticket.deleted` |
+| 15 | `help_admin_end` | 0106 | `help_ticket.deleted` |
+| 16 | `seller_mark_refund_state` | 0110 | `order.refund_state` |
+
+**Left alone — no-actor writers (7), must not be touched:** `audit_auth_signin` (0119), `audit_google_rotation_failed` (0077), `audit_log_purge` (0004), `claim_first_admin` (0004), `admin_create_replacement` (0087), `help_staff_reply` (0085), `help_sweep` (0104). These write audit rows with no actor by design (failed sign-ins, rotation failures, purge, first-admin claim, staff replies, sweeps); gating them would invent attribution where none exists.
+
+**Actor-only in the two sign-in writers (5, 6):** the gate applies to `actor_id` only. `target_id` stays `auth.uid()::text` — it names the SUBJECT of the event (the admin signing in). The first draft gated the target too; the local `test:db` run caught it (see "Bugs found by the runs" below).
+
+## The four practices — pattern/source → exact implementation here
+
+Ahmed's addition (2026-12-05): apply the strongest known practices for actor identity, audit attribution, least privilege and session separation as done in mature systems, implemented with Orderly's own tools (TypeScript, Next.js server actions, Supabase Postgres + RLS). No new dependency, no pasted foreign pattern.
+
+1. **Actor identity — attribute from the gateway-established authenticated session, never from caller-supplied values.** Cf. the 0125 comment and `docs/INCIDENT-LOG.md`: the actor recorded must be the identity the trusted authentication layer established for the session, never a value the caller can set. Implemented here: `public.trusted_actor()` in `supabase/migrations/0144_trusted_actor_all_audit_writers.sql:54` — `auth.uid()` is read only when `session_user = 'authenticator'` (the PostgREST login role, whose claims come from a verified JWT); any other session gets null, even if it set `request.jwt.claim.sub` itself.
+2. **Audit attribution — one writer, append-only log, fail-closed.** Cf. NIST AU-2/AU-9 (audit events, protection of audit information). Implemented here: the 0124 trigger is the single writer for `settings.updated`; `audit_log_sanitize` nulls `actor_email` on every row and rejects malformed rows (a null admin target fails it); `prevent_audit_mutation` makes the log append-only (DELETE only when `orderly.audit_maintenance='on'` and the caller is the table owner); the 0116 guard in `audit_order_change` skips `order.edited` when the actor is null rather than writing an unattributed edit row. 0144 changes none of these mechanisms — it only changes which value lands in the actor position.
+3. **Least privilege — deny by default, owner-only helper.** Cf. NIST AC-6. Implemented here: `audit_log` has no policy for anon/authenticated (service_role only: INSERT+SELECT); direct table writes to `platform_settings` are revoked for anon/authenticated and the only app write path is the `admin_update_settings` RPC gated by `assert_admin_aal2()` (admin + TOTP AAL2); `trusted_actor()` carries no grants to anon, authenticated or service_role, so no API role can call it to launder an identity.
+4. **Session separation — the gateway login is the only session that can attribute.** The PostgREST login role (`authenticator`) is distinct from direct SQL sessions, owner sessions and migration sessions. Implemented here: the gate reads `session_user`, which a plain session cannot change (`SET SESSION AUTHORIZATION` needs superuser). Owner, psql, migration and `SET ROLE` sessions stay unattributed, exactly as 0125 already did for `settings.updated`.
+
+**Attribution fix only, NOT authorization.** 0144 does NOT stop a direct session from calling an admin RPC or writing an audit row: `assert_admin_aal2()` / `is_admin()` still read claim-derived values, so a direct session with forged claims can still CALL admin RPCs, and a table-owner session can still insert `audit_log` rows directly. Fixing authorization is a separate item (board row, see below); this pack claims nothing about it.
+
+## Evidence
+
+### 01 — merchant live probe (production, read-only except two failed signups)
+
+`01-merchant-live-probe.log`. Live build `7917cf4`. Two GoTrue signup attempts, both `500 email_taken` (code 23505): `memesnew286+sec10-20261205@gmail.com` (18:36:56 EET) and `aassddffgghhjjkkll004096+sec10-20261205@gmail.com` (18:37:24 EET). GoTrue canonicalises Gmail plus-addresses to the base mailbox and both bases are already registered (reviewers resolved: a signup on Dec 5 11:53 UTC, unconfirmed, never signed in; and `aassddffgghhjjkkll004096@gmail.com`, confirmed Dec 4). **No user was created by either call.** The demo-merchant part of the item is therefore NOT RUNNABLE (see `04-NOT-RUNNABLE.md`).
+
+### 02 — before/after forgery probe (local embedded DB, PG 19)
+
+`02-forgery-before-after.log`. Forged merchant id `11111111-1111-4111-8111-111111111111`; direct session `session_user=postgres` with `auth.uid()` set to the forged id; gateway control `session_user=authenticator`. New probe: `scripts/security-10-forgery-check.mjs` (npm script `test:security-10-forgery`; script line only, not wired into `test:db` or CI).
+
+| Case | BEFORE (0144 stashed) | AFTER (0144 applied) |
+|---|---|---|
+| B1 forged direct edit | `order.edited` actor **= forged id** | **no `order.edited` row** (actor null → 0116 guard skips) |
+| B2 forged direct delete | `order.deleted` actor **= forged id** | `order.deleted` actor **null** |
+| B3 forged direct payment transition | `order.payment_transition` actor **= forged id** | `order.payment_transition` actor **null** |
+| G gateway control (merchant edits own order) | `order.edited` actor **= merchant id** | `order.edited` actor **= merchant id** |
+
+Both runs exit 0, 4/4. The BEFORE run is the literal proof the forgery works on current code. The AFTER run is re-run against the final 0144 (actor-only sign-in fix) and appended to the same log.
+
+### 03 — local checks
+
+`03-local-checks.log`. Round 1 (2026-12-05 19:07–19:11 EET): `npm ci` exit 0; `npx tsc --noEmit` exit 0; targeted vitest (trusted-actor-migration, pull-migration-0120, order-audit-migration, migrations-register) exit 0, 4 files / 29 tests (new test 9/9); full `npm test` exit 1, 571/572 — the one failure is a `code-mail.test.ts` timeout flake (5000 ms, no assertion failed), 31/31 alone; settings-audit 12/12; refund-records 52/52; `test:db` stopped at `test:migration-order` 9/13 FAIL (the target-gating bug, fixed below).
+
+Round 2 (2026-12-05 19:13–19:40 EET, after the two fixes below): targeted vitest exit 0, 4 files / 29 tests; full `npm test` exit 1, 571/572 — the same code-mail timeout flake, 31/31 alone, unrelated to 0144; typecheck exit 0; settings-audit exit 0 (12/12); refund-records exit 0 (52/52); admin-totp-signin exit 0 (10/10 — round-1 failure fixed by the SELECT grant); round10 exit 0 (round-1 failure fixed); paid-cancel exit 1 (the pre-existing seed crash, unchanged — see below); **full `test:db` exit 0 — all 30 suites green**, including `migration-order` 13/13 (round 1: 9/13 FAIL), `finality` 85/85, `admin-mfa` 70/70. The first round-2 `test:db` attempt stopped at `test:privacy` on `EACCES` (the work tree was mode 660/770 and pgtest could not read it — local-environment only, CI checkouts are owner-readable); fixed with `chmod -R a+rX` on the tree excluding `.git` / `node_modules` / `.tmp` (content unchanged), verified pgtest could read, re-ran from the start. The forgery probe AFTER re-run against the final 0144 (appended to `02`) is exit 0, 4/4. Final `check-secrets --all` exit 0, clean on 9590 files.
+
+## Bugs found by the runs — fixed in the pack (not in production)
+
+1. **Target gating broke admin sign-in (0144 first draft).** The draft gated `target_id` too in `admin_verify_email_code` and `admin_record_totp_signin`. On a non-gateway session `trusted_actor()` is null, so `target_id` was null and `audit_log_sanitize` rejected the row (an admin target must match the uuid pattern); the insert raised, the whole verify RPC errored and sign-in itself failed — `test:db` stopped at `test:migration-order` 9/13 FAIL (`audit_target_rejected` + 3 cascading failures). Fix: gate the ACTOR only; `target_id` stays `auth.uid()::text` (actor = attribution, target = subject). In production (PostgREST, `session_user=authenticator`) nothing changes. The vitest test was updated to assert actor-only gating.
+2. **`actAs` needs SELECT on `auth.sessions`, not just INSERT.** `scripts/admin-totp-signin-check.mjs` and `scripts/round10-check.mjs` failed with `42501 permission denied for table sessions`: `actAs` inserts with `ON CONFLICT (id) DO NOTHING`, and PostgreSQL requires SELECT for `ON CONFLICT`. Fix: `grant select on auth.sessions to authenticator` added to both scripts. 0144 / `trusted_actor()` not implicated.
+
+## Known pre-existing failures — NOT fixed inside item 10 (board candidates)
+
+Proven identical before and after 0144, so they are not regressions. Per Ahmed's scope rule (2026-12-05 19:08 EET) they are not fixed inside this item; they go to the problems board as new rows at publish time.
+
+1. **`paid-cancel-check.mjs`: `order_total_locked_by_refund` seed failure.** `mk(IDS.A, 'refunded')` crashes because the order is created with `payment_status='refunded'`, which fires the 0110 refund lock. The script's 13 passing checks include the paid→cancelled actor assertion naming merchant A via the authenticator session. Not in CI, not in `test:db`.
+2. **Latent `22P02` crash: unguarded `current_setting('request.jwt.claims', true)::jsonb` cast** in `0001:90`, `0084:20`, `0107:8`, `0108:30` and 0144's verbatim copies. After a local `set_config` + commit, `request.jwt.claims` stays as `''` on the connection, and the next order update on that connection crashes with `invalid input syntax for type json`. The forgery probe works around it in the probe file only (resets claims to `'{}'` after each forged transaction). 0144 faithfully reproduces the pre-existing lines; fixing the cast is a separate item.
+
+## The `order.deleted` constraint — documented, not "fixed"
+
+Reviewers' read-only production evidence: `order.deleted` rows **241** (2026-12-05 12:15 UTC, merchant `664a1137`'s own store, total 0, status new) and **162/163/164** (Dec 2) all have empty `actor_id`. That is correct by design and is NOT fixed by 0144: a service_role session is not a user session, and cascade deletions have no user actor. Inventing an actor for those rows would be fabrication. The actor matrix 0144 establishes:
+
+| Path | Actor |
+|---|---|
+| Gateway merchant delete (own order, via PostgREST) | merchant id (unchanged) |
+| Direct session + forged claim, delete | null after gate (was forged id before) |
+| service_role / cascade delete | null (unchanged, correct by design) |
+
+## Cleanup
+
+No production account was created by Muse: the two signup attempts in `01` both failed with `email_taken` and created nothing, so there is nothing to delete. The Dec 5 11:53 UTC unconfirmed signup the reviewers found is pre-existing, not Muse's. Nothing was created, edited or deleted in the Supabase dashboard (the dashboard sign-in was declined by Ahmed at 18:50 EET; his approval arrived at 18:51 EET but the dashboard was no longer needed — the facts had arrived via the reviewers — and the task was stopped).
+
+## Known downstream effects
+
+- Function-audit docs count `157 → 158` functions once 0144 is applied (`trusted_actor()` is new). Register item 11's "157" text goes stale — **item 11 is NOT edited here**.
+- `.tmp/` in the work clone is untracked scratch for the pgtest DB runs (embedded-postgres data dirs + `TMPDIR`) and must NOT be committed or published. `check-secrets --all`: round 1 clean on 8116 files; round 2 — the `.tmp/node-compile-cache` false positive recurred and was cleared (scratch only, not a deliverable), and the run then flagged the literal credential-URL form in the first draft of `04-NOT-RUNNABLE.md` (placeholder password, but the scanner flags the form) — the URL form was removed and the file now describes the connection without scheme/password; final run exit 0, clean on 9590 files.
+- The check scripts were updated to run actor assertions under a gateway (`authenticator`) session, following the `scripts/settings-audit-check.mjs` pattern. Insertions only; no assertion was weakened. `paid-cancel` and `round10` have no npm script and are in neither CI nor `test:db`; `test:security-10-forgery` is in neither either — wiring it in is a decision for later, not done here.
+
+## What is not runnable
+
+See `04-NOT-RUNNABLE.md`: (a) the demo-merchant part (Confirm email ON, no genuinely fresh reachable inbox); (b) the production before/after (needs a production DB session only Ahmed has); the admin half of the settings probe (needs the admin account with TOTP). **Forgery was NOT tried on production** — the only production evidence is code reading (`pg_get_functiondef` by the reviewers) plus their read-only `audit_log` counts. This pack says so explicitly.

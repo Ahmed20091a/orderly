@@ -15,6 +15,23 @@ const o = db.owner;
 await seed(o);
 const c = await connect(db.url);
 
+// gateway-login session (authenticator, as PostgREST does), the settings-audit-check
+// pattern: the 0144 trusted_actor() gate only attributes an actor when session_user
+// is authenticator, so the actor assertion in section 2 needs this session. actAs
+// keeps working after the switch: it only resets the role and the claims, never
+// the session user. The two extra grants are needed because actAs inserts the
+// auth.sessions row for each new session after the switch, running as
+// authenticator (in production GoTrue inserts session rows as authenticator).
+// The select grant is needed too: actAs inserts with ON CONFLICT (id) DO
+// NOTHING, and PostgreSQL requires SELECT on the table for ON CONFLICT.
+await o.query("do $$ begin if not exists (select 1 from pg_roles where rolname = 'authenticator') then create role authenticator login; end if; end $$");
+await o.query("grant authenticated to authenticator");
+await o.query("grant usage on schema auth to authenticator");
+await o.query("grant insert on auth.sessions to authenticator");
+await o.query("grant select on auth.sessions to authenticator");
+await c.query("set session authorization authenticator");
+await c.query("set role authenticated");
+
 const S_ADMIN = "bbbbbbbb-1111-4111-8111-bbbbbbbbbbb1";
 const S_ADMIN2 = "bbbbbbbb-1111-4111-8111-bbbbbbbbbbb2";
 

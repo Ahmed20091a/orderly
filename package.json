@@ -40,6 +40,7 @@
     "audit:functions": "node scripts/function-audit.mjs",
     "test:help-audit": "node scripts/help-audit-check.mjs",
     "test:settings-audit": "node scripts/settings-audit-check.mjs",
+    "test:security-10-forgery": "node scripts/security-10-forgery-check.mjs",
     "test:rls-two-merchants": "node scripts/rls-two-merchants-check.mjs",
     "test:replacements": "node scripts/replacements-check.mjs",
     "test:admin-gate-reverse": "node scripts/admin-gate-reverse-check.mjs",
