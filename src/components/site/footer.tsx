@@ -69,6 +69,11 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/demo">
+                جرّب متجر تجريبي
+              </Link>
+            </li>
+            <li>
               <Link className="inline-flex min-h-11 items-center hover:text-ink" href="/join">
                 إنشاء حساب
               </Link>

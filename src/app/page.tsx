@@ -12,6 +12,7 @@ import {
   CalendarDays,
   BadgeCheck,
   Boxes,
+  Eye,
   Store,
   ClipboardList,
   LogIn,
@@ -145,6 +146,24 @@ export default function LandingPage() {
                   </Link>
                 )}
               </div>
+              <Link
+                href="/demo"
+                className="group mt-5 flex w-full max-w-xl items-center gap-3 rounded-2xl border border-dashed border-brand-300 bg-white p-3 text-right shadow-soft transition hover:border-brand-500 hover:shadow-lift"
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700">
+                  <Eye className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2 text-[13.5px] font-extrabold text-ink">
+                    شوف الموقع شغال — متجر تجريبي جاهز
+                    <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">جديد</span>
+                  </span>
+                  <span className="mt-0.5 block text-[12px] leading-6 text-ink-mute">
+                    متجر وهمي فيه ٥ طلبات بحالات مختلفة، افتحه من غير تسجيل ولا حساب.
+                  </span>
+                </span>
+                <ArrowLeft className="h-4 w-4 shrink-0 text-brand-700 transition-transform group-hover:-translate-x-1" />
+              </Link>
               <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] font-medium text-ink-mute">
                 {["بدون كارت بنكي", "بدون موقع خاص", "واجهة عربية RTL"].map((item) => (
                   <li key={item} className="flex items-center gap-1.5">
