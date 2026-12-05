@@ -1,10 +1,10 @@
 name: db-backup
 # Hourly and daily encrypted pg_dump. The free Supabase plan has no PITR and no managed backups,
 # so this workflow is the whole recovery position. The hourly schedule aims for a recovery
-# point under an hour, but GitHub drops or delays scheduled runs (observed: about one run a
-# day), so the real recovery point is about a day; the drill's 60-minute snapshot-age gate
-# proves the age of the snapshot it actually drills, not the schedule. The daily run keeps
-# a 30-day copy, and restore-drill proves the newest one opens.
+# point under an hour; GitHub delays scheduled runs at the top of the hour by roughly an
+# hour, so the recovery point is in the 1-2 hour range; the drill's 60-minute snapshot-age
+# gate proves the age of the snapshot it actually drills, not the schedule. The daily run
+# keeps a 30-day copy, and restore-drill proves the newest one opens.
 # BACKUP_DB_URL must use a direct/session-mode PostgreSQL connection on port 5432.
 # The production connection is read-only. No connection string or secret is printed.
 on:
@@ -195,9 +195,11 @@ jobs:
 
           test -s prod-schema.sql
 
-          # Normalize the pg_dump version header: the production and local
-          # server minor versions differ, and the header is not a definition.
-          sed -i '/^-- Dumped from database version/d; /^-- Dumped by pg_dump version/d' prod-schema.sql
+          # Normalize the pg_dump header: the version lines differ between the
+          # production and local server minors, and the \restrict / \unrestrict
+          # safety tokens are randomly generated per dump, so neither is a
+          # definition. Strip all four; the DDL comparison is unchanged.
+          sed -i '/^-- Dumped from database version/d; /^-- Dumped by pg_dump version/d; /^\\restrict/d; /^\\unrestrict/d' prod-schema.sql
 
           # Read-only production extension inventory. Bundled into the
           # encrypted artifact and compared against the restored database.
@@ -307,8 +309,8 @@ jobs:
             -n auth \
             -f restored-schema.sql
 
-          # Same version-header normalization as the production dump.
-          sed -i '/^-- Dumped from database version/d; /^-- Dumped by pg_dump version/d' restored-schema.sql
+          # Same header normalization as the production dump.
+          sed -i '/^-- Dumped from database version/d; /^-- Dumped by pg_dump version/d; /^\\restrict/d; /^\\unrestrict/d' restored-schema.sql
 
           diff -u prod-schema.sql restored-schema.sql
 

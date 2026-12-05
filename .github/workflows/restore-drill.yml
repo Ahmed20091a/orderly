@@ -234,8 +234,8 @@ jobs:
             -n auth \
             -f restored-schema.sql
 
-          # Same version-header normalization as the production dump.
-          sed -i '/^-- Dumped from database version/d; /^-- Dumped by pg_dump version/d' restored-schema.sql
+          # Same header normalization as the production dump.
+          sed -i '/^-- Dumped from database version/d; /^-- Dumped by pg_dump version/d; /^\\restrict/d; /^\\unrestrict/d' restored-schema.sql
 
           diff -u prod-schema.sql restored-schema.sql
 
