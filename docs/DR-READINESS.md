@@ -32,10 +32,11 @@ As of 2026-12-05 06:35Z (08:35 EET). All times in this section are UTC, with EET
   lines "Newest real backup artifact was created 2026-12-05T05:23:59Z (56 minutes ago)" and
   "GUARD DECISION: run the backup". Drill 47489523499 passed on that artifact with a
   13-minute snapshot age.
-  Update 2026-12-05 05:10Z: scheduled run 47478876976 (04:29:00Z, 6 minutes after its slot)
-  succeeded and made artifact 15915048407 (7-day retention). A manual drill, run 47479942323,
-  passed on it with an 11-minute snapshot age. That is one observed scheduled backup under
-  the deployed text, not continuous hourly execution.
+  Update 2026-12-05 05:10Z, pre-guard hourly evidence: scheduled run 47478876976 (04:29:00Z,
+  6 minutes after its slot) ran on commit 348ef99, which was the hourly cron with no guard and
+  a different retention expression. It succeeded and made artifact 15915048407 (7-day
+  retention), and manual drill 47479942323 passed on it with an 11-minute snapshot age. It is
+  evidence for the hourly schedule, not for the deployed 15-minute guard text or its retention.
 - Daily backup execution: OBSERVED. Run 47471670377, event `schedule`, started
   2026-12-05T03:09:43Z, finished 03:11:24Z, success. The daily slot landed about 52 minutes
   late. Its artifact `orderly-prod-backup` 15911981926 was created 03:11:20Z, 221,650 bytes,
@@ -231,8 +232,9 @@ redundancy:
   other one-sided extension fails the run.
 - `restore-drill` runs weekly (`cron: "30 4 * * 0"`) and can also be started manually. It
   walks scheduled `db-backup` runs newest first and uses the newest one with an available,
-  non-expired artifact. A completed, successful scheduled run with no artifact is a
-  guard-skipped run and is passed over. Any other state fails the drill: if a scheduled run
+  non-expired artifact. A completed, successful scheduled run with no unexpired artifact is
+  passed over: it is either guard-skipped or its artifact has expired. Any other state fails
+  the drill: if a scheduled run
   failed, is queued or is in progress, the drill stops with "Latest scheduled backup run did
   not complete successfully" and does not fall back to an older run. A manual artifact cannot
   mask a failed or missing scheduled run. The 120-minute gate is measured from

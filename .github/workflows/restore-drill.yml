@@ -1,12 +1,15 @@
 name: restore-drill
 # Weekly, plus manual. Proves the real encrypted backup opens with RESTORE_AGE_KEY and restores
 # into an isolated PostgreSQL 17 container. It never connects to production.
-# It selects the latest scheduled db-backup run. That run must be completed successfully and
-# have an available, non-expired artifact. If the latest scheduled run failed, is queued or
-# is in progress, the drill fails: it does not fall back to an older successful run or a
-# manual artifact. The snapshot must be under 120 minutes old, measured from snapshot_epoch
-# in backup-metadata.txt. That matches the 1-2 hour recovery point: hourly runs land up to
-# about an hour late.
+# It walks the scheduled db-backup runs newest first and uses the newest one that has an
+# unexpired orderly-prod-backup artifact. A completed, successful scheduled run with no
+# unexpired artifact is passed over: the 15-minute schedule has a guard that skips a run when a
+# real backup is under 50 minutes old, and a skipped run uploads nothing. Any other state fails
+# the drill: if a scheduled run failed, is queued or is in progress it stops and does not fall
+# back to an older run, and a manual artifact is never used. The snapshot must be under 120
+# minutes old, measured from snapshot_epoch in backup-metadata.txt. The */15 schedule with the
+# guard aims at a real backup about once an hour, and GitHub delays or drops many slots, so no
+# recovery-point number is promised.
 on:
   workflow_dispatch:
   schedule:
@@ -92,7 +95,7 @@ jobs:
               echo "Using backup artifact $ARTIFACT_ID from scheduled run $RUN_ID"
               break
             fi
-            echo "Scheduled run $RUN_ID succeeded without a backup artifact (guard-skipped); checking the previous scheduled run"
+            echo "Scheduled run $RUN_ID succeeded with no unexpired backup artifact (guard-skipped or artifact expired); checking the previous scheduled run"
           done < scheduled-runs.jsonl
 
           test -n "$ARTIFACT" || {

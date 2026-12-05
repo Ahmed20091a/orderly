@@ -18,8 +18,9 @@ The db-backup workflow schedules:
 The restore-drill workflow runs weekly and can also be started
 manually. It walks the scheduled `db-backup` runs newest first and uses
 the newest one with an available, non-expired artifact. A completed,
-successful scheduled run with no artifact is a guard-skipped run, and it
-is passed over. Any other state fails the drill: if the newest scheduled
+successful scheduled run with no unexpired artifact is passed over: it is
+either guard-skipped or its artifact has expired. Any other state fails
+the drill: if the newest scheduled
 run failed, is queued or is in progress, the drill stops and does not
 fall back to an older successful run or a manually created artifact. It
 requires the snapshot to be under 120 minutes old, measured from
