@@ -1,0 +1,35 @@
+# FIX-03 — settle the actor-less rows (production, read-only)
+#
+# Source: Instinct + ChatGPT, 2026-12-05. Recorded here LITERALLY as
+# reported. NOT re-run by Muse; Muse has no production DB access and did
+# not perform these steps. The queries were run read-only on the production
+# database by the reviewers (supabase/tests/security-10-fix03-prod-queries.sql).
+#
+# Times below are UTC (Z) as reported, with the exact precision given.
+
+### id 215 — auth.signin
+
+# id 215 auth.signin 2026-12-03T15:38:29.929968Z actor_id NULL, details
+# contain outcome=failed and identity_hash — null by design.
+
+### id 241 — order.deleted
+
+# id 241 order.deleted 2026-12-05T12:15:57.724085Z actor_id NULL
+# details {total:0, seller:664a1137-dae7-4b37-ba98-c60b85dde6bf, status:new}
+
+### ids 162/163/164 — order.deleted
+
+# ids 162/163/164 order.deleted all at the same moment
+# 2026-12-02T21:02:07.418188Z actor_id NULL
+# details {total:60.00, seller:891f7391-…, status:confirmed}
+# — one group/cascade delete.
+#
+# (The seller id for 162/163/164 was reported truncated as 891f7391-…;
+# it is recorded here exactly as reported, not completed.)
+
+### Conclusion (as instructed — must be written in the pack)
+
+# 0144 does NOT fix these rows, because a deletion from service_role or
+# cascade has no authenticated session, so trusted_actor() returns null
+# too. These rows stay a constraint by design + a register row, not
+# item-10 work. (Security row 30.)

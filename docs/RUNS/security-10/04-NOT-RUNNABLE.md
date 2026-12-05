@@ -2,28 +2,24 @@
 
 Everything in this file is stated as not runnable for a specific, checkable reason, with the exact steps for Ahmed (the owner) to run it himself. Nothing here is claimed as done.
 
-## (a) The demo-merchant part — not runnable: Confirm email is ON and there is no genuinely fresh reachable inbox
+## (a) The demo-merchant part — DONE on production by the reviewers (see `06-fix01-fix02-prod-evidence.log`)
 
-**Why.** The reviewers' read-only dashboard check (2026-12-05) found **Confirm email ON** for the project. A demo merchant therefore cannot sign in until the confirmation email is opened and the link clicked, which needs a genuinely fresh, reachable inbox. Muse tried two Gmail plus-addresses and both failed:
+**What happened.** The reviewers ran the full demo-merchant path on production with a genuinely new email (`omarhamdy20473@gmail.com`, confirmed 18:07Z): created order `b8973027-983c-48e6-870e-806fa765e840` from the store panel, changed payment_status unpaid → paid from the UI, and read back audit rows 249 (`order.edited`) and 250 (`order.payment_transition`), both with `actor_id` = the merchant's own id. Account, store and order were deleted afterwards (0/0/0); rows 249/250 stay in `audit_log` as evidence. This section's old "not runnable" steps are removed — there is nothing left for Ahmed to do here.
+
+**Caveat (kept).** The demo seller row was activated with direct SQL: a new seller is created `pending`, and the DB refuses order creation (error `seller_pending`) until an admin activates the seller with AAL2 — not available to the reviewers. Every other step was from the app UI itself.
+
+**Why Muse could not do it.** The reviewers' read-only dashboard check (2026-12-05) found **Confirm email ON** for the project, and Muse had no genuinely fresh, reachable inbox. Muse tried two Gmail plus-addresses and both failed:
 
 - `memesnew286+sec10-20261205@gmail.com` — GoTrue signup, 2026-12-05 18:36:56 EET → `500 email_taken` (code 23505).
 - `aassddffgghhjjkkll004096+sec10-20261205@gmail.com` — GoTrue signup, 2026-12-05 18:37:24 EET → `500 email_taken` (code 23505).
 
 GoTrue canonicalises Gmail plus-addresses to the base mailbox, and both base mailboxes are already registered in the project (reviewers resolved: a signup on Dec 5 11:53 UTC, unconfirmed, never signed in; and `aassddffgghhjjkkll004096@gmail.com`, confirmed Dec 4). **No user was created by either call, so there is nothing to delete.** A third plus-address of an existing mailbox would fail the same way; a genuinely new mailbox is required.
 
-**Exact steps for Ahmed (owner-only):**
-
-1. Pick a genuinely new email address that is not registered in the project and whose inbox you can open (not a Gmail plus-tag of an existing mailbox).
-2. On the live site (`https://orderly-eg.vercel.app`), sign up as a merchant with that email.
-3. Open the confirmation email in that inbox and click the confirmation link (Confirm email is ON — without this step the account cannot sign in).
-4. Sign in as the new merchant and edit one of the merchant's own orders (for example change `customer_name`).
-5. Read the audit back: as admin (AAL2, TOTP), call `admin_audit_log` and find the new `order.edited` row. Its `actor_id` must equal the demo merchant's id.
-6. Match the result with the admin panel: open the audit view in the admin panel and confirm the same row shows the same `actor_id`; take a screenshot of the panel showing the row.
-7. Delete the demo merchant afterwards in the Supabase dashboard (Auth → Users → the demo account). Audit rows are append-only and are never deleted; the test's audit rows stay in the log as the record of the test.
+**Admin panel: NOT opened.** The admin panel was not opened for the panel match, and it is not waiting on anyone: it needs AAL2/TOTP (Ahmed's), which is not available to the reviewers or to Muse. The pack's evidence for FIX-01 is the raw audit rows 249/250 (see `06`) plus two merchant-app screenshots (order page; payment status "paid") — the screenshots are pending receipt from the reviewers and are not yet in the pack.
 
 ## (b) The production before/after — not runnable: it needs a production DB session only Ahmed has
 
-**Why.** Proving the gate on real production means running the probe against the live database twice — once on the current production code (BEFORE: a forged direct session must record the forged id) and once after 0144 is applied (AFTER: the same attempt must record null). Both halves need a direct production DB session, which only Ahmed holds. Muse has no production DB access, and the Supabase dashboard sign-in for this item was stopped (the dashboard facts arrived via the reviewers instead). **Forgery was NOT tried on production.** The only production evidence in this pack is code reading (`pg_get_functiondef` by the reviewers) plus their read-only `audit_log` counts (180 rows, 77 with `actor_id`, 103 without). This pack says so explicitly; it does not claim otherwise anywhere.
+**Why.** Proving the gate on real production means running the probe against the live database twice — once on the current production code (BEFORE: a forged direct session must record the forged id) and once after 0144 is applied (AFTER: the same attempt must record null). Both halves need a direct production DB session, which only Ahmed holds. Muse has no production DB access, and the Supabase dashboard sign-in for this item was stopped (the dashboard facts arrived via the reviewers instead). **The BEFORE half was executed on production by the reviewers (see `06-fix01-fix02-prod-evidence.log`):** direct session `session_user=postgres`, forged claim `11111111-1111-4111-8111-111111111111`, order `dded5981-87eb-47ac-aa3b-6d07c98311c5` ("Clean Buyer"), `order.edited` written with actor = the forged id, all in one rolled-back transaction. **The AFTER half is NOT executed** — it waits on Ahmed's explicit approval to apply 0144 to production. The production evidence in this pack is now the reviewers' literal logs (`06`, `07`) plus their read-only `audit_log` counts (180 rows, 77 with `actor_id`, 103 without), not only code reading. This pack says so explicitly; it does not claim otherwise anywhere.
 
 **Exact command (settings probe, direct side).** Run from a machine with `psql`, with the connection string in an environment variable — never a literal credential URL in a file, a log, or shell history:
 
@@ -49,12 +45,12 @@ The live admin half (a) is an owner-only run: it needs the admin account with TO
 
 0144 is a file in this pack only. It has not been applied to production. Any application to production needs Ahmed's explicit approval first, and the migration must be tested on a branch first (the local verification in `03-local-checks.log` is that test). The production before/after in (b) above can only be measured once 0144 is applied, which is itself a decision for Ahmed.
 
-## (d) FIX-03 — settle the actor-less rows (prepared, NOT RUNNABLE until Ahmed runs the queries)
+## (d) FIX-03 — settle the actor-less rows (DONE on production by the reviewers, read-only)
 
-The read-only queries are ready in `supabase/tests/security-10-fix03-prod-queries.sql`. Run by Ahmed only, on the production database, after reviewing the file:
+The read-only queries in `supabase/tests/security-10-fix03-prod-queries.sql` were run by the reviewers on the production database. The literal results are in `07-fix03-prod-evidence.log`:
 
-```sh
-psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security-10-fix03-prod-queries.sql
-```
+- id 215 `auth.signin` 2026-12-03T15:38:29.929968Z, `actor_id` NULL — details contain `outcome=failed` and `identity_hash`, null by design.
+- id 241 `order.deleted` 2026-12-05T12:15:57.724085Z, `actor_id` NULL — details `{total:0, seller:664a1137-dae7-4b37-ba98-c60b85dde6bf, status:new}`.
+- ids 162/163/164 `order.deleted`, all 2026-12-02T21:02:07.418188Z, `actor_id` NULL — details `{total:60.00, seller:891f7391-…, status:confirmed}` — one group/cascade delete.
 
-Rows to settle (from the reviewers' read-only production check, 2026-12-05): `order.deleted` order id 241 (2026-12-05 12:15 UTC, merchant 664a1137's own store, total 0, status new) and 162/163/164 (2026-12-02) — expected one audit row each, `actor_id` NULL; `auth.signin` 2026-12-03 17:38 — expected the sign-in audit row at that time, `actor_id` NULL (failed sign-in, null by design — to be confirmed by the row itself). Record the result for EACH row (id, time, `actor_id`) in the pack; if any row differs (actor non-null, or missing), record that literally instead of forcing a match. Until Ahmed runs these queries, FIX-03 is NOT RUNNABLE for exactly that reason: it needs a direct production session, which only Ahmed holds.
+Conclusion: 0144 does NOT fix these rows, because a deletion from service_role or cascade has no authenticated session, so `trusted_actor()` returns null too. These rows stay a constraint by design + a register row (security row 30), not item-10 work. Nothing is left for Ahmed to run here.

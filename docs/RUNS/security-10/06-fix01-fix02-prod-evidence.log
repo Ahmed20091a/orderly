@@ -41,14 +41,17 @@
 # After SET request.jwt.claims sub=11111111-1111-4111-8111-111111111111,
 # modified a real order and wrote an order.edited row with actor_id = the
 # same forged id.
+# Order: dded5981-87eb-47ac-aa3b-6d07c98311c5, customer "Clean Buyer",
+# seller e45e6402-bf5e-4680-b66d-ca46bc6391d9.
+# Literal method: a DO block modifies the order, reads the last audit row,
+# then raises an exception to roll back the whole transaction.
+# Message text: FIX02BEFORE3 session_user=postgres auth_uid=11111111-1111-4111-8111-111111111111 audit_actor=11111111-1111-4111-8111-111111111111
 # All inside ONE transaction that was rolled back: the order is still
 # "Clean Buyer", zero rows in audit_log with the forged actor, and the
 # highest id in the log is 251.
 #
-# (No order id was reported for the modified order; the order is identified
-# here only as reported: still "Clean Buyer". The forged-actor row was
-# observed inside the transaction and rolled back with it, so no row with
-# the forged actor persists.)
+# (The forged-actor row was observed inside the transaction and rolled back
+# with it, so no row with the forged actor persists.)
 
 ### FIX-02 AFTER 0144 — NOT EXECUTED
 

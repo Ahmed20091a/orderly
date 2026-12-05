@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 20:21 EET (الأمان 10: الدرجة 57/100 + FIX-01 وFIX-02-قبل على الإنتاج + صف 29 جديد — البند 10 مفتوح زي ما هو)",
+ "updated": "2026-12-05 20:29 EET (الأمان 10: FIX-03 على الإنتاج + تصحيح FIX-04 و04 + صف 30 جديد — البند 10 مفتوح زي ما هو)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -177,7 +177,7 @@
     [
      "open",
      "اختبار هوية الفاعل الحي على البروكشن (ChatGPT شرط 1)",
-     "مفتوح — المراجعة المتفق عليها (Instinct + ChatGPT) 57/100 (كانت 45): الحزمة نقلت البند من كلام نظري لاختبار محلي ناجح، وخصم «مفيش حزمة اختبار منشورة» اتلغى؛ اللي لسه ناقص إثبات الحماية على قاعدة الإنتاج. FIX-01 اتعمل على الإنتاج من المراجعين (تاجر omarhamdy20473@gmail.com، الصفان 249/250 بمعرّفه، والتفاصيل حرفيًا في docs/RUNS/security-10/06-fix01-fix02-prod-evidence.log). FIX-02 قبل 0144 اتعمل على الإنتاج (جلسة postgres بادعاء مزوّر كتبت order.edited بالفاعل المزوّر، معاملة اترجعت)؛ وبعد 0144 لم يُنفذ — مستني موافقة أحمد الصريحة لتطبيق 0144، والأمر الجاهز في supabase/tests/security-10-forgery-prod.sql (متحقق منه محليًا في المرحلتين). FIX-03 مجهز ولم يُنفذ (استعلامات جاهزة في supabase/tests/security-10-fix03-prod-queries.sql، يحتاج جلسة إنتاج أحمد). FIX-04 جارٍ (الحزمة دي + روابط CI للكوميت c605afb1؛ لقطة لوحة الأدمن لسه مستنية FIX-01). 0144 ملف فقط، لم يُطبق على الإنتاج."
+     "مفتوح — المراجعة المتفق عليها (Instinct + ChatGPT) 57/100 (كانت 45): الحزمة نقلت البند من كلام نظري لاختبار محلي ناجح، وخصم «مفيش حزمة اختبار منشورة» اتلغى؛ اللي لسه ناقص إثبات الحماية على قاعدة الإنتاج. FIX-01 اتعمل على الإنتاج من المراجعين (تاجر omarhamdy20473@gmail.com، الصفان 249/250 بمعرّفه، والتفاصيل حرفيًا في docs/RUNS/security-10/06-fix01-fix02-prod-evidence.log)؛ لوحة الأدمن لم تُفتح — محتاجة AAL2/TOTP بتاعة أحمد ومش متاحة، والدليل صفوف التدقيق الخام 249/250 + لقطتين من تطبيق التاجر (صفحة الطلب وحالة الدفع 'مدفوع') لسه مستنيين وصولهم. FIX-02 قبل 0144 اتعمل على الإنتاج (جلسة postgres بادعاء مزوّر كتبت order.edited بالفاعل المزوّر، معاملة اترجعت — الطلب dded5981-87eb-47ac-aa3b-6d07c98311c5 'Clean Buyer'، البائع e45e6402-bf5e-4680-b66d-ca46bc6391d9)؛ وبعد 0144 لم يُنفذ — مستني موافقة أحمد الصريحة لتطبيق 0144، والأمر الجاهز في supabase/tests/security-10-forgery-prod.sql (متحقق منه محليًا في المرحلتين). FIX-03 اتعمل على الإنتاج من المراجعين (قراءة فقط، التفاصيل حرفيًا في docs/RUNS/security-10/07-fix03-prod-evidence.log): id 215 auth.signin 2026-12-03T15:38:29.929968Z actor NULL (outcome=failed وidentity_hash — null بالتصميم)؛ id 241 order.deleted 2026-12-05T12:15:57.724085Z actor NULL {total:0, seller:664a1137-dae7-4b37-ba98-c60b85dde6bf, status:new}؛ ids 162/163/164 order.deleted كلهم 2026-12-02T21:02:07.418188Z actor NULL {total:60.00, seller:891f7391-…, status:confirmed} — حذف واحد جماعي/cascade. الاستنتاج: 0144 مش بيصلّح الصفوف دي (حذف service_role/cascade مالوش جلسة موثقة، trusted_actor() بيرجع null برضه) — قيد بالتصميم + صف 30 للسجل، مش شغل البند 10. FIX-04 جارٍ (الحزمة دي + روابط CI للكوميت c605afb1). 0144 ملف فقط، لم يُطبق على الإنتاج."
     ],
     [
      "fixed",
@@ -273,6 +273,11 @@
      "open",
      "حفظ إعدادات المتجر بيكتب صفر صفوف في audit_log",
      "اكتُشف أثناء FIX-01 للبند 10 (مسار تاجر حقيقي على الإنتاج): حفظ إعدادات المتجر لا يكتب أي صف في audit_log. تغطية تدقيق ناقصة لإعدادات المتجر (مختلف عن إعدادات المنصة اللي بيغطيها 0125). خارج نطاق البند 10 — صف جديد، مش شغل البند 10."
+    ],
+    [
+     "open",
+     "صفوف audit_log بلا فاعل من حذف service_role/cascade (وauth.signin فاشل)",
+     "الصفوف (FIX-03 للبند 10، التفاصيل في docs/RUNS/security-10/07-fix03-prod-evidence.log): id 241 order.deleted 2026-12-05T12:15:57.724085Z actor NULL {total:0, seller:664a1137-dae7-4b37-ba98-c60b85dde6bf, status:new}؛ ids 162/163/164 order.deleted كلهم 2026-12-02T21:02:07.418188Z actor NULL {total:60.00, seller:891f7391-…, status:confirmed} — حذف واحد جماعي/cascade؛ id 215 auth.signin 2026-12-03T15:38:29.929968Z actor NULL (outcome=failed وidentity_hash — null بالتصميم). الاستنتاج: 0144 مش بيصلّح الصفوف دي، لأن الحذف من service_role أو cascade مالوش جلسة موثقة، فـ trusted_actor() بيرجع null برضه. قيد بالتصميم، مش شغل البند 10 — أي نسب فاعل للحذف ده قرار تصميم منفصل."
     ]
    ]
   },
