@@ -148,6 +148,9 @@ jobs:
             > prod-checks.txt <<'SQL'
           BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
           SET TRANSACTION SNAPSHOT :'snapshot';
+          -- Same search_path as the restore session, so column defaults
+          -- deparse identically on both sides.
+          SET search_path = "$user", public, extensions;
           \i scripts/backup-checks.sql
           COMMIT;
           SQL
@@ -213,7 +216,7 @@ jobs:
             echo "unexpected restore errors"
             exit 1
           fi
-          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -c 'SET search_path = "$user", public, extensions' -f scripts/backup-checks.sql > restored-checks.txt
           diff -u prod-checks.txt restored-checks.txt
           echo "RESTORE CHECK OK: restored schema metadata matches baseline"
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-core-checks.sql > restored-core.txt

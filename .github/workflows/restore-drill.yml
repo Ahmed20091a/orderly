@@ -144,7 +144,7 @@ jobs:
           fi
           echo "AUDIT LOG SANITIZE OK: actor_email is null on every restored audit_log row"
 
-          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-checks.sql > restored-checks.txt
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -c 'SET search_path = "$user", public, extensions' -f scripts/backup-checks.sql > restored-checks.txt
           diff -u prod-checks.txt restored-checks.txt
           echo "RESTORE CHECK OK: restored schema metadata matches encrypted baseline"
 
