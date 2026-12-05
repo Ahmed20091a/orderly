@@ -192,3 +192,12 @@ Raw logs ran 2026-12-05 16:54–16:57 EET on commit afa8c49 (see files
   available anywhere, never committed — and stated as NOT part of item
   14's acceptance criteria; the register rows shopify[11] and
   shopify[13] say the same.
+
+## Round 4 (reviewer round 3: 93/100, NOT APPROVED)
+
+- 09 only: the round-3 reconciliation was wrong (694 + 8 + 5 = 707,
+  not 699). The 8 round-2 evidence files were double-counted: they are
+  inside the 694 tracked files since commit cdbb7f33. Correct equation,
+  verified live: 699 scanned = 694 tracked at HEAD + 5 untracked
+  gitignored generated reports (named in 09). .git, node_modules and
+  .tmp are exclusions, not addends.
