@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 01:52 EET (5 بنود paid-only اتقفلت بقرار أحمد كـ accepted: email 6/7، security 12، ops 4، db 6؛ والباقي زي ما هو)",
+ "updated": "2026-12-05 02:07 EET (shopify 12 اتقفل بدليل جلسة 02:05 بدون passkey؛ ملاحظة PII على shopify 11)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324)",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -106,12 +106,12 @@
     [
      "fixed",
      "قراءة بيانات المشتري (صلاحية read_customers)",
-     "v10.1.52 — الصلاحية اتضافت للتوكن الحالي + سحب لايف كامل: طلب #1290 اتسجل باسم وتليفون المشتري (متجر اختبار المدفوعات) — أُغلق بأمر صريح من أحمد 2026-12-03 21:34 EET: ChatGPT 100، Codera/Gemini موافق."
+     "v10.1.52 — الصلاحية اتضافت للتوكن الحالي + سحب لايف كامل: طلب #1290 اتسجل باسم وتليفون المشتري (متجر اختبار المدفوعات) — أُغلق بأمر صريح من أحمد 2026-12-03 21:34 EET: ChatGPT 100، Codera/Gemini موافق. | ملاحظة 5-12 (مش متحقق منها، ومش محلولة): صفحة App development بتعرض بانر إن الوصول لبيانات العملاء الشخصية PII متاح على خطط Shopify/Advanced/Plus مع زرار Upgrade plan — يعني منحة read_customers ممكن تكون مبنية على خطة مدفوعة أو مؤقتة. لو اتأكد إنها مرتبطة بالخطة يبقى بند جديد مفتوح"
     ],
     [
-     "awaiting",
+     "fixed",
      "دخول لوحة Shopify (جوجل passkey + حظر مؤقت)",
-     "دخلنا admin.shopify.com من الجلسة المحفوظة بدون passkey وعدّلنا الصلاحيات بأنفسنا 16:05"
+     "دخول admin.shopify.com من الجلسة المحفوظة 5-12 02:05 بدون passkey وبدون حظر: الرابط حوّل لوحده على /store/orderly-test-4hsdlotb والصفحة الرئيسية اتفتحت كاملة (Orders 2، Products، Customers، Analytics، الخطة dev) — لقطة محفوظة cloud-browser-20261205-000544.png | أُغلق 5-12 بأمر أحمد"
     ],
     [
      "open",
