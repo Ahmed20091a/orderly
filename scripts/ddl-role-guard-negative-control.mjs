@@ -93,6 +93,11 @@
 //     error" as FAIL, still clean up, still finish and stop, and exit
 //     non-zero -- proving the unexpected-error path never passes as success.
 //
+// FIX-13: the DDL_GUARD_PREEXISTING_EXTENSION setup block is the FIRST
+// step inside the inner try (the one with the cleanup finally), not
+// after initialization -- so a failure creating the extension still
+// runs the full inner cleanup instead of skipping it.
+//
 // Run-cycle contract, continued (FIX-10): the harness lifecycle itself
 // is protected. startServer() and freshDb() run inside the outer try
 // (not at module top level), with serverStarted recorded after
@@ -294,12 +299,18 @@ try {
   serverStarted = true;
   db = await freshDb();
   o = db.owner;
+
+try {
+  // FIX-13: the pre-existing-extension setup lives INSIDE the inner try,
+  // as its first step -- not after initialization. If creating the
+  // extension fails, the inner catch records it AND the inner finally
+  // still runs the full cleanup (roles/objects/ACLs). (extensionPreexisting
+  // and extensionCreatedByTest are unchanged.)
   if (process.env.DDL_GUARD_PREEXISTING_EXTENSION === "1") {
     await o.query(`create extension if not exists ${PROBE_BASE} with schema public`);
     extensionPreexisting = true;
   }
 
-try {
   // 1. Baseline: untouched database, guard passes.
   const baseline = await checkDdlRoleGuard(o);
   check("baseline: guard passes on the untouched test database", baseline.passed, baseline.violations.join(" | "));

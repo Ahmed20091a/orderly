@@ -269,7 +269,23 @@ detects the unsafe state, on a real database (44 checks):
    logs of all five runs -- command, exit code, assertion counts,
    injection verdict, every cleanup line, `harness stopped` -- are kept
    in `docs/RUNS/shopify-13-round5.log` (FIX-12), not just summarized in
-   chat. Production DDL-role identity stays UNVERIFIED (see above).
+   chat. Round 6 (FIX-13): the pre-existing-extension setup block is the
+   first step inside the inner try (the one with the cleanup finally),
+   not after initialization -- so a failure creating the extension still
+   runs the full inner cleanup instead of skipping it; the scenario was
+   re-run after the move (guard 5/5, negative control 30/30, exit 0).
+   Round 6 (FIX-14, proof only, no code change): `stopServer()` before
+   `startServer()` is a safe no-op; after a failed `freshDb()` it drops
+   the created database and stops the server; a second call is a safe
+   no-op; and a `stopServer()` failure cannot hide a test failure --
+   the only exit-code assignment in `stopServer()` sets it to 1, never
+   clears it, and the negative control sets exit 1 from the checks
+   after `stopServer()` runs (probe: `.tmp/fix14-probe.mjs`, 6/6, raw
+   log in `docs/RUNS/shopify-13-round6.log`). Round 6 (FIX-15): a sixth
+   run with a wrong `DATABASE_URL` proves the init-failure path records
+   FAIL (`run: initialization completed without an unexpected error`,
+   serverStarted=false), still finishes and stops, and exits 1 (0/1).
+   Production DDL-role identity stays UNVERIFIED (see above).
 
 Cleanup note: revoking a function's `PUBLIC` execute leaves a residual
 `{role=X/role}` default-ACL row (the owner's own `EXECUTE`), and `DROP ROLE`
