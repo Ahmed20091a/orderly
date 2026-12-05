@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-05 10:10 EET (قفل بند النسخ الاحتياطي data 6 وبند الحارس وبند التوثيق 100/100، وتنبيهات GitHub #10-#12؛ الـ cadence لسه مفتوح)",
- "version": "v10.1.54 + migration 0139 (commit 3e57324) + docs/CI حتى 99391bc",
+ "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
   {
