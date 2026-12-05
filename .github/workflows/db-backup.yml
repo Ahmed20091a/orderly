@@ -1,22 +1,25 @@
 name: db-backup
-# Frequent and daily encrypted pg_dump. The free Supabase plan has no PITR and no managed backups,
+# Hourly and daily encrypted pg_dump. The free Supabase plan has no PITR and no managed backups,
 # so this workflow is the whole recovery position. The schedule is best-effort: GitHub delays
-# or drops scheduled slots, so no recovery-point number is claimed. To make a dropped slot cheap,
-# the job fires every 15 minutes and a small guard job skips the backup when a real backup
-# artifact already exists that is less than 50 minutes old. The guard counts only artifacts, never
-# runs: a guard-skipped run concludes success but uploads nothing, so it can never satisfy the
-# guard. The daily run is not guarded and always keeps a 30-day copy. The drill's 120-minute
-# snapshot-age gate measures the age of the snapshot it drills, not the schedule.
+# or drops scheduled slots, so no recovery-point number is claimed. Each backup run logs the age
+# of the newest real backup artifact and the gap since the previous successful scheduled run, so
+# a dropped or late slot is visible in the run log itself.
+# A small guard job skips the backup when a real backup artifact already exists that is less than
+# 50 minutes old. With an hourly schedule the guard almost always decides to run; it stays as
+# cheap protection against a scheduled run landing right after a manual backup. The guard counts
+# only artifacts, never runs: a guard-skipped run concludes success but uploads nothing, so it can
+# never satisfy the guard. The daily run is not guarded and always keeps a 30-day copy. The
+# drill's 120-minute snapshot-age gate measures the age of the snapshot it drills, not the schedule.
 # BACKUP_DB_URL must use a direct/session-mode PostgreSQL connection on port 5432.
 # The production connection is read-only. No connection string or secret is printed.
 on:
   schedule:
     - cron: "17 2 * * *"
-    - cron: "*/15 * * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       guard_test:
-        description: "Apply the 15-minute guard to this manual run (default: always back up)"
+        description: "Apply the hourly guard to this manual run (default: always back up)"
         type: boolean
         default: false
 permissions:
@@ -35,9 +38,9 @@ jobs:
     steps:
       - name: Skip if a recent real backup already exists
         id: decide
-        # Only the 15-minute schedule is guarded (or a manual run that asks for it).
+        # Only the hourly schedule is guarded (or a manual run that asks for it).
         # The daily schedule and ordinary manual runs always do a real backup.
-        if: github.event.schedule == '*/15 * * * *' || (github.event_name == 'workflow_dispatch' && inputs.guard_test)
+        if: github.event.schedule == '23 * * * *' || (github.event_name == 'workflow_dispatch' && inputs.guard_test)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -81,6 +84,9 @@ jobs:
     if: ${{ !cancelled() && needs.guard.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
     services:
       pg:
         image: postgres:17
@@ -90,6 +96,44 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
+      - name: Log backup cadence before this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          # Visibility only. This step never fails the job: if the API cannot be read it
+          # says so and the backup continues.
+          NOW=$(date -u +%s)
+          ARTIFACTS=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=orderly-prod-backup&per_page=100" 2>/dev/null) || ARTIFACTS=""
+          LAST_CREATED=$(printf '%s' "$ARTIFACTS" | jq -r '
+            [.artifacts[] | select(.name == "orderly-prod-backup" and .expired == false)]
+            | sort_by(.created_at) | last | .created_at // empty
+          ' 2>/dev/null) || LAST_CREATED=""
+          if [ -n "$LAST_CREATED" ]; then
+            LAST_EPOCH=$(date -u -d "$LAST_CREATED" +%s 2>/dev/null) || LAST_EPOCH=0
+            if [ "$LAST_EPOCH" -gt 0 ]; then
+              echo "Newest real backup artifact before this run: created $LAST_CREATED, $(( (NOW - LAST_EPOCH) / 60 )) minutes before this run started."
+            else
+              echo "Newest real backup artifact before this run: $LAST_CREATED, age could not be computed."
+            fi
+          else
+            echo "Newest real backup artifact before this run: none (first run, or every artifact has expired, or the artifact list could not be read)."
+          fi
+          RUNS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/db-backup.yml/runs?event=schedule&per_page=30" 2>/dev/null) || RUNS=""
+          PREV=$(printf '%s' "$RUNS" | jq -r --arg id "$GITHUB_RUN_ID" '
+            [.workflow_runs[] | select(.conclusion == "success" and (.id | tostring) != $id)]
+            | sort_by(.created_at) | last | .created_at // empty
+          ' 2>/dev/null) || PREV=""
+          if [ -n "$PREV" ]; then
+            PREV_EPOCH=$(date -u -d "$PREV" +%s 2>/dev/null) || PREV_EPOCH=0
+            if [ "$PREV_EPOCH" -gt 0 ]; then
+              echo "Previous successful scheduled run: started $PREV, $(( (NOW - PREV_EPOCH) / 60 )) minutes before this run started (this run: $GITHUB_RUN_ID). A large gap means GitHub dropped or delayed scheduled slots."
+            else
+              echo "Previous successful scheduled run: $PREV, gap could not be computed."
+            fi
+          else
+            echo "Previous successful scheduled run: none found, or the run list could not be read."
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install pg_dump 17 and age
         run: |
@@ -454,15 +498,15 @@ jobs:
           shred -u prod.dump prod-checks.txt prod-core.txt prod-extensions.txt backup-metadata.txt prod-schema.sql "orderly-prod-$D.bundle.tar.gz" || rm -f prod.dump prod-checks.txt prod-core.txt prod-extensions.txt backup-metadata.txt prod-schema.sql "orderly-prod-$D.bundle.tar.gz"
           mkdir out
           mv orderly-prod-*.bundle.tar.gz.age orderly-prod-*.bundle.tar.gz.age.sha256 out/
-      - name: Keep the encrypted copy (15-minute schedule 7 days, daily and manual 30 days)
+      - name: Keep the encrypted copy (scheduled 7 days, daily and manual 30 days)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: orderly-prod-backup
           path: out/*
-          # The guard keeps real backups to about one an hour, so about 168 copies a week at
-          # ~0.2 MB is ~35 MB of the 500 MB free artifact storage; the daily and any manual
-          # run keep 30 days. A guard-skipped run never reaches this step.
-          retention-days: ${{ github.event.schedule == '*/15 * * * *' && 7 || 30 }}
+          # About 24 scheduled copies a day at ~0.2 MB, kept seven days, is ~35 MB of the
+          # 500 MB free artifact storage; the daily and any manual run keep 30 days. A
+          # guard-skipped run never reaches this step.
+          retention-days: ${{ github.event.schedule == '23 * * * *' && 7 || 30 }}
           if-no-files-found: error
   alert:
     needs: backup
