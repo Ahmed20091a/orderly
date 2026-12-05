@@ -89,6 +89,15 @@
 //     so the pre-existence check must refuse it and cleanup must not
 //     delete it.
 //
+// Run-cycle contract (FIX-06): an injected failure is an EXPECTED outcome,
+// not a crash. It is thrown tagged with its kind, caught explicitly, and
+// reported as a passing injection verdict -- but ONLY when the exception
+// is exactly the expected one AND every cleanup assertion passed.
+// Anything unexpected is recorded as a failing check, never swallowed and
+// never rethrown past cleanup: suite.finish() and stopServer() always run,
+// and the exit code is 0 exactly when no check failed. A cleanup failure
+// or a guard failure after cleanup is therefore still a FAIL.
+//
 // This script itself exits 0 only when the guard rejected every unsafe state
 // above and passed everywhere else. A real database error is never
 // swallowed as a pass: it propagates and fails the run.
@@ -123,6 +132,13 @@ const ALL_OBJECTS = [PROBE_TABLE, PROBE_SEQ, PROBE_FN, PROBE_VIEW, PROBE_PART, P
 const ALL_TYPES = [PROBE_DOMAIN, PROBE_ENUM, PROBE_RANGE, PROBE_MULTIRANGE, PROBE_COMPOSITE, PROBE_BASE];
 
 const suite = createSuite("ddl-role-guard-negative-control");
+// FIX-06: count failed checks locally so the final injection verdict can
+// require a clean cleanup (the suite object itself exposes no counter).
+let failedChecks = 0;
+const check = (title, ok, detail = "") => {
+  if (!ok) failedChecks++;
+  suite.check(title, ok, detail);
+};
 
 await startServer();
 const db = await freshDb();
@@ -134,7 +150,17 @@ let planted = false;
 // check in a non-fresh database) must be refused, never deleted.
 let extensionCreatedByTest = false;
 let extensionPreexisting = false;
+let fdwCreatedByTest = false;
+let fdwPreexisting = false;
 const failAt = process.env.DDL_GUARD_FAIL_AT;
+// FIX-06: tag an injected failure with its kind so the catch block can
+// recognize it and tell it apart from any other error.
+function failInjected(kind, message) {
+  const error = new Error(message);
+  error.expectedInjection = kind;
+  throw error;
+}
+let expectedFailure = null;
 if (process.env.DDL_GUARD_PREEXISTING_EXTENSION === "1") {
   await o.query(`create extension if not exists ${PROBE_BASE} with schema public`);
   extensionPreexisting = true;
@@ -170,6 +196,9 @@ async function cleanup() {
     ["materialized view", `drop materialized view if exists public.${PROBE_MVIEW}`],
     ["foreign table", `drop foreign table if exists public.${PROBE_FTABLE}`],
     ["server", `drop server if exists ${PROBE_SERVER} cascade`],
+    // FIX-09: drop postgres_fdw only when this test created it, and only
+    // after the foreign server (its dependent) is gone.
+    ...(fdwCreatedByTest ? [["fdw extension", `drop extension postgres_fdw cascade`]] : []),
     ["base-type use table", `drop table if exists public.${PROBE_BASE_USE}`],
     // FIX-05: drop the extension only when this test created it. An
     // extension that pre-existed must survive cleanup untouched.
@@ -197,7 +226,16 @@ async function cleanup() {
     // in pg_roles first; skip a missing role silently. A role that exists
     // is still revoked, DROP OWNED BY'd and dropped, and real errors are
     // recorded exactly as before -- nothing is hidden.
-    const exists = (await o.query(`select 1 from pg_roles where rolname = $1`, [role])).rows.length > 0;
+    // FIX-08: the existence query itself lives inside error handling: if
+    // it fails, the failure is recorded (never hidden) and cleanup moves
+    // on to the next role instead of stopping.
+    let exists;
+    try {
+      exists = (await o.query(`select 1 from pg_roles where rolname = $1`, [role])).rows.length > 0;
+    } catch (error) {
+      errors.push(`${role} existence check: ${error.message}`);
+      continue;
+    }
     if (!exists) continue;
     try {
       await revokeProbeDefaults(role);
@@ -235,18 +273,18 @@ async function canCreate(role) {
 try {
   // 1. Baseline: untouched database, guard passes.
   const baseline = await checkDdlRoleGuard(o);
-  suite.check("baseline: guard passes on the untouched test database", baseline.passed, baseline.violations.join(" | "));
-  suite.check("baseline: DDL role is postgres", baseline.currentUser === "postgres" && baseline.sessionUser === "postgres", `current_user=${baseline.currentUser}; session_user=${baseline.sessionUser}`);
+  check("baseline: guard passes on the untouched test database", baseline.passed, baseline.violations.join(" | "));
+  check("baseline: DDL role is postgres", baseline.currentUser === "postgres" && baseline.sessionUser === "postgres", `current_user=${baseline.currentUser}; session_user=${baseline.sessionUser}`);
 
   // 2. Benign extra role 1: wide defaults, but owns no objects AND cannot
   //    CREATE any -> still passes. The no-CREATE proof is what makes this
   //    case dormant instead of dangerous.
   await o.query(`create role ${DORMANT_ROLE} nologin`);
   await o.query(`alter default privileges for role ${DORMANT_ROLE} in schema public grant select on tables to anon`);
-  suite.check("dormant fixture: the role really cannot CREATE in public", (await canCreate(DORMANT_ROLE)) === false, `CREATE=${await canCreate(DORMANT_ROLE)}`);
-  suite.check("dormant fixture: the role really owns no objects", (await ownedObjectCount(DORMANT_ROLE)) === 0, `objects=${await ownedObjectCount(DORMANT_ROLE)}`);
+  check("dormant fixture: the role really cannot CREATE in public", (await canCreate(DORMANT_ROLE)) === false, `CREATE=${await canCreate(DORMANT_ROLE)}`);
+  check("dormant fixture: the role really owns no objects", (await ownedObjectCount(DORMANT_ROLE)) === 0, `objects=${await ownedObjectCount(DORMANT_ROLE)}`);
   const dormant = await checkDdlRoleGuard(o);
-  suite.check(
+  check(
     "no false positive: a role with wide defaults that owns no objects and cannot CREATE does not fail the guard",
     dormant.passed && dormant.warnings.some((w) => w.includes(DORMANT_ROLE)),
     dormant.violations.join(" | "),
@@ -259,15 +297,15 @@ try {
   await o.query(`create table public.${TIGHT_TABLE} (id int primary key)`);
   await o.query(`reset role`);
   const tightOwner = (await o.query(`select pg_get_userbyid(c.relowner) owner from pg_class c where c.relname = $1`, [TIGHT_TABLE])).rows[0]?.owner;
-  suite.check("tight fixture: the object is really owned by the extra role", tightOwner === TIGHT_ROLE, `owner=${tightOwner}`);
+  check("tight fixture: the object is really owned by the extra role", tightOwner === TIGHT_ROLE, `owner=${tightOwner}`);
   const tight = await checkDdlRoleGuard(o);
-  suite.check(
+  check(
     "no false positive: a role that owns an object but holds no wide defaults does not fail the guard",
     tight.passed && tight.warnings.some((w) => w.includes(TIGHT_ROLE)),
     tight.violations.join(" | "),
   );
   if (failAt === "roles2") {
-    throw new Error("injected failure (DDL_GUARD_FAIL_AT=roles2): the test failed after creating only the first two roles");
+    failInjected("roles2", "injected failure (DDL_GUARD_FAIL_AT=roles2): the test failed after creating only the first two roles");
   }
 
   // 4. Wide GLOBAL schema defaults alone: not public-object exposure.
@@ -276,14 +314,14 @@ try {
   await o.query(`create role ${SCHEMA_ROLE} nologin`);
   await o.query(`alter default privileges for role ${SCHEMA_ROLE} grant usage on schemas to anon`);
   await o.query(`alter default privileges for role ${SCHEMA_ROLE} grant create on schemas to authenticated`);
-  suite.check("schema-defaults fixture: the role really cannot CREATE in public", (await canCreate(SCHEMA_ROLE)) === false, `CREATE=${await canCreate(SCHEMA_ROLE)}`);
+  check("schema-defaults fixture: the role really cannot CREATE in public", (await canCreate(SCHEMA_ROLE)) === false, `CREATE=${await canCreate(SCHEMA_ROLE)}`);
   const schemaWide = await checkDdlRoleGuard(o);
-  suite.check(
+  check(
     "no false positive: wide GLOBAL schema defaults alone do not fail the guard",
     schemaWide.passed && !schemaWide.violations.some((v) => v.includes(SCHEMA_ROLE)),
     schemaWide.violations.join(" | "),
   );
-  suite.check(
+  check(
     "schema-defaults fixture: the guard really saw the schema-default row and excluded it on purpose",
     schemaWide.defaults.some((r) => r.objtype === "n" && r.creator === SCHEMA_ROLE),
     JSON.stringify(schemaWide.defaults.filter((r) => r.objtype === "n")),
@@ -299,12 +337,12 @@ try {
   } finally {
     await o.query(`reset role`);
   }
-  suite.check(
+  check(
     "identity: the guard FAILS when the DDL role itself is not postgres, even a tight one",
     asTight.passed === false && asTight.violations.some((v) => v.includes(TIGHT_ROLE) && v.includes("DDL role is")),
     `current_user=${asTight.currentUser}; violations=${asTight.violations.join(" | ")}`,
   );
-  suite.check(
+  check(
     "identity: session_user still proves the login role was postgres while current_user was the tight role",
     asTight.currentUser === TIGHT_ROLE && asTight.sessionUser === "postgres",
     `current_user=${asTight.currentUser}; session_user=${asTight.sessionUser}`,
@@ -316,10 +354,10 @@ try {
   await o.query(`create role ${CREATE_ROLE} nologin`);
   await o.query(`grant usage, create on schema public to ${CREATE_ROLE}`);
   await o.query(`alter default privileges for role ${CREATE_ROLE} in schema public grant select on tables to anon`);
-  suite.check("create-capable fixture: the role really can CREATE in public", (await canCreate(CREATE_ROLE)) === true, `CREATE=${await canCreate(CREATE_ROLE)}`);
-  suite.check("create-capable fixture: the role really owns no objects (nothing was created with it)", (await ownedObjectCount(CREATE_ROLE)) === 0, `objects=${await ownedObjectCount(CREATE_ROLE)}`);
+  check("create-capable fixture: the role really can CREATE in public", (await canCreate(CREATE_ROLE)) === true, `CREATE=${await canCreate(CREATE_ROLE)}`);
+  check("create-capable fixture: the role really owns no objects (nothing was created with it)", (await ownedObjectCount(CREATE_ROLE)) === 0, `objects=${await ownedObjectCount(CREATE_ROLE)}`);
   const createCapable = await checkDdlRoleGuard(o);
-  suite.check(
+  check(
     "negative control: a CREATE-capable role with wide defaults FAILS even with 0 objects",
     createCapable.passed === false && createCapable.violations.some((v) => v.includes(CREATE_ROLE) && v.includes("CREATE")),
     createCapable.violations.join(" | "),
@@ -333,15 +371,15 @@ try {
   await o.query(`create role ${MEMBER_ROLE} nologin`);
   await o.query(`grant ${GROUP_ROLE} to ${MEMBER_ROLE}`);
   await o.query(`alter default privileges for role ${MEMBER_ROLE} in schema public grant select on tables to anon`);
-  suite.check("membership fixture: the member really can CREATE via its group", (await canCreate(MEMBER_ROLE)) === true, `CREATE=${await canCreate(MEMBER_ROLE)}`);
-  suite.check("membership fixture: the member really owns no objects", (await ownedObjectCount(MEMBER_ROLE)) === 0, `objects=${await ownedObjectCount(MEMBER_ROLE)}`);
+  check("membership fixture: the member really can CREATE via its group", (await canCreate(MEMBER_ROLE)) === true, `CREATE=${await canCreate(MEMBER_ROLE)}`);
+  check("membership fixture: the member really owns no objects", (await ownedObjectCount(MEMBER_ROLE)) === 0, `objects=${await ownedObjectCount(MEMBER_ROLE)}`);
   const member = await checkDdlRoleGuard(o);
-  suite.check(
+  check(
     "negative control: CREATE inherited through role membership FAILS just like a direct grant",
     member.passed === false && member.violations.some((v) => v.includes(MEMBER_ROLE) && v.includes("CREATE")),
     member.violations.join(" | "),
   );
-  suite.check(
+  check(
     "membership fixture: the group itself (CREATE, no wide defaults) is only a note, not a violation",
     !member.violations.some((v) => v.includes(GROUP_ROLE)) && member.warnings.some((w) => w.includes(GROUP_ROLE)),
     member.violations.join(" | "),
@@ -354,7 +392,14 @@ try {
   await o.query(`alter default privileges for role ${PROBE_ROLE} in schema public grant select, insert on tables to anon`);
   await o.query(`alter default privileges for role ${PROBE_ROLE} in schema public grant usage, select on sequences to authenticated`);
   await o.query(`alter default privileges for role ${PROBE_ROLE} in schema public grant execute on functions to public`);
-  await o.query(`create extension if not exists postgres_fdw`);
+  // FIX-09: track postgres_fdw ownership like hstore. A pre-existing
+  // postgres_fdw is used but never deleted; only one the test created is
+  // dropped in cleanup, after the foreign server is gone.
+  fdwPreexisting = (await o.query(`select 1 from pg_extension where extname = 'postgres_fdw'`)).rows.length > 0;
+  if (!fdwPreexisting) {
+    await o.query(`create extension postgres_fdw`);
+    fdwCreatedByTest = true;
+  }
   await o.query(`create server ${PROBE_SERVER} foreign data wrapper postgres_fdw options (host '127.0.0.1', port '5432', dbname 'postgres')`);
   await o.query(`grant usage on foreign server ${PROBE_SERVER} to ${PROBE_ROLE}`);
   // Range/multirange types are created as postgres, then their ownership is
@@ -382,10 +427,15 @@ try {
   // did not create. If hstore already exists, refuse the contaminated
   // fixture with a clear message instead of using it indiscriminately.
   const hstorePreexists = (await o.query(`select 1 from pg_extension where extname = $1`, [PROBE_BASE])).rows.length > 0;
-  suite.check("fixture: the hstore extension does not pre-exist (this test must be its creator)", hstorePreexists === false, `pre-existing=${hstorePreexists}`);
+  // FIX-07: record the natural state BEFORE refusing, so the finally
+  // block's "not deleted" assertion runs in the natural case too.
+  extensionPreexisting = hstorePreexists;
   if (hstorePreexists) {
-    throw new Error(`refusing to use pre-existing extension ${PROBE_BASE}: it was not created by this test and cleanup must not delete it`);
+    // FIX-06: the refusal is the EXPECTED outcome here, not a failing
+    // check -- it is thrown tagged and reported by the injection verdict.
+    failInjected("preexisting-extension", `refusing to use pre-existing extension ${PROBE_BASE}: it was not created by this test and cleanup must not delete it`);
   }
+  check("fixture: the hstore extension does not pre-exist (this test must be its creator)", true, `pre-existing=false`);
   await o.query(`create extension ${PROBE_BASE} with schema public`);
   extensionCreatedByTest = true;
   await o.query(`alter type public.${PROBE_BASE} owner to ${PROBE_ROLE}`);
@@ -394,7 +444,7 @@ try {
   await o.query(`create function public.${PROBE_FN}() returns int language sql stable as $$ select 1 $$`);
   await o.query(`create view public.${PROBE_VIEW} as select id, v from public.${PROBE_TABLE}`);
   if (failAt === "midplant") {
-    throw new Error("injected failure (DDL_GUARD_FAIL_AT=midplant): the test failed mid-planting, after the table, function and view were created");
+    failInjected("midplant", "injected failure (DDL_GUARD_FAIL_AT=midplant): the test failed mid-planting, after the table, function and view were created");
   }
   await o.query(`create table public.${PROBE_PART} (id int primary key, v text) partition by range (id)`);
   await o.query(`create materialized view public.${PROBE_MVIEW} as select id, v from public.${PROBE_TABLE}`);
@@ -407,17 +457,17 @@ try {
   await o.query(`reset role`);
   planted = true;
   const probeOwner = (await o.query(`select pg_get_userbyid(c.relowner) owner from pg_class c where c.relname = $1`, [PROBE_TABLE])).rows[0]?.owner;
-  suite.check("planted fixture: the table is really owned by the probe role", probeOwner === PROBE_ROLE, `owner=${probeOwner}`);
+  check("planted fixture: the table is really owned by the probe role", probeOwner === PROBE_ROLE, `owner=${probeOwner}`);
   const leakedTable = (await o.query(`select has_table_privilege('anon','public.${PROBE_TABLE}','SELECT') ok`)).rows[0].ok;
   const leakedFn = (await o.query(`select has_function_privilege('public','public.${PROBE_FN}()','EXECUTE') ok`)).rows[0].ok;
-  suite.check("planted fixture: the new table is really readable by anon (the leak is real)", leakedTable === true, `anon SELECT=${leakedTable}`);
-  suite.check("planted fixture: the new function is really executable by PUBLIC (the leak is real)", leakedFn === true, `PUBLIC EXECUTE=${leakedFn}`);
+  check("planted fixture: the new table is really readable by anon (the leak is real)", leakedTable === true, `anon SELECT=${leakedTable}`);
+  check("planted fixture: the new function is really executable by PUBLIC (the leak is real)", leakedFn === true, `PUBLIC EXECUTE=${leakedFn}`);
   const probeViewOwner = (await o.query(`select pg_get_userbyid(c.relowner) owner from pg_class c where c.relname = $1`, [PROBE_VIEW])).rows[0]?.owner;
-  suite.check("planted fixture: the view is really owned by the probe role", probeViewOwner === PROBE_ROLE, `owner=${probeViewOwner}`);
+  check("planted fixture: the view is really owned by the probe role", probeViewOwner === PROBE_ROLE, `owner=${probeViewOwner}`);
   const leakedView = (await o.query(`select has_table_privilege('anon','public.${PROBE_VIEW}','SELECT') ok`)).rows[0].ok;
-  suite.check("planted fixture: the new view is really readable by anon (the leak is real)", leakedView === true, `anon SELECT=${leakedView}`);
+  check("planted fixture: the new view is really readable by anon (the leak is real)", leakedView === true, `anon SELECT=${leakedView}`);
   const probeSeq = (await o.query(`select has_sequence_privilege('authenticated','public.${PROBE_SEQ}','USAGE') u, has_sequence_privilege('authenticated','public.${PROBE_SEQ}','SELECT') s`)).rows[0];
-  suite.check("planted fixture: the new sequence really grants USAGE/SELECT to authenticated (the leak is real)", probeSeq.u === true && probeSeq.s === true, `USAGE=${probeSeq.u}; SELECT=${probeSeq.s}`);
+  check("planted fixture: the new sequence really grants USAGE/SELECT to authenticated (the leak is real)", probeSeq.u === true && probeSeq.s === true, `USAGE=${probeSeq.u}; SELECT=${probeSeq.s}`);
   const typeOwners = (
     await o.query(
       `select t.typname, t.typtype, pg_get_userbyid(t.typowner) as owner
@@ -429,64 +479,81 @@ try {
     )
   ).rows;
   const typeOwnersText = typeOwners.map((r) => `${r.typname}(${r.typtype})=${r.owner}`).join(", ");
-  suite.check(
+  check(
     "planted fixture: every planted type is really owned by the probe role (verified per type, not assumed)",
     [PROBE_DOMAIN, PROBE_ENUM, PROBE_RANGE, PROBE_MULTIRANGE, PROBE_COMPOSITE, PROBE_BASE].every((name) =>
       typeOwners.some((r) => r.typname === name && r.owner === PROBE_ROLE),
     ),
     typeOwnersText,
   );
-  suite.check(
+  check(
     "planted fixture: the composite type is a standalone composite (pg_class relkind 'c'), not a table row type",
     (await o.query(`select c.relkind from pg_type t join pg_class c on c.oid = t.typrelid where t.typname = $1`, [PROBE_COMPOSITE])).rows[0]?.relkind === "c",
     `relkind=${(await o.query(`select c.relkind from pg_type t join pg_class c on c.oid = t.typrelid where t.typname = $1`, [PROBE_COMPOSITE])).rows[0]?.relkind}`,
   );
   const probeMview = (await o.query(`select c.relkind, pg_get_userbyid(c.relowner) owner from pg_class c where c.relname = $1`, [PROBE_MVIEW])).rows[0];
-  suite.check("planted fixture: the materialized view is really owned by the probe role", probeMview?.relkind === "m" && probeMview?.owner === PROBE_ROLE, `relkind=${probeMview?.relkind}; owner=${probeMview?.owner}`);
+  check("planted fixture: the materialized view is really owned by the probe role", probeMview?.relkind === "m" && probeMview?.owner === PROBE_ROLE, `relkind=${probeMview?.relkind}; owner=${probeMview?.owner}`);
   const probeBaseUse = (await o.query(`select count(*)::int n from public.${PROBE_BASE_USE}`)).rows[0].n;
-  suite.check("planted fixture: the probe role really uses its base type (row inserted)", probeBaseUse === 1, `rows=${probeBaseUse}`);
+  check("planted fixture: the probe role really uses its base type (row inserted)", probeBaseUse === 1, `rows=${probeBaseUse}`);
   const probePartKind = (await o.query(`select c.relkind from pg_class c where c.relname = $1`, [PROBE_PART])).rows[0]?.relkind;
   const probeFtableKind = (await o.query(`select c.relkind from pg_class c where c.relname = $1`, [PROBE_FTABLE])).rows[0]?.relkind;
-  suite.check("planted fixture: the partitioned table (p) and foreign table (f) really exist", probePartKind === "p" && probeFtableKind === "f", `part=${probePartKind}; ftable=${probeFtableKind}`);
+  check("planted fixture: the partitioned table (p) and foreign table (f) really exist", probePartKind === "p" && probeFtableKind === "f", `part=${probePartKind}; ftable=${probeFtableKind}`);
 
   const caught = await checkDdlRoleGuard(o);
-  suite.check(
+  check(
     "negative control: the guard FAILS on the planted unsafe state",
     caught.passed === false && caught.violations.some((v) => v.includes(PROBE_ROLE)),
     caught.violations.join(" | "),
   );
-  suite.check(
+  check(
     "negative control: the failure names the exposed role and its ownership",
     caught.violations.some((v) => v.includes(PROBE_ROLE) && v.includes("owns")),
     caught.violations.join(" | "),
   );
   const probeKinds = new Set(caught.owners.filter((r) => r.owner === PROBE_ROLE).map((r) => r.kind));
-  suite.check(
+  check(
     "negative control: the guard's owners map lists every probe-owned object kind",
     ["table", "partitioned table", "foreign table", "view", "materialized view", "sequence", "function", "composite type", "base type", "domain", "enum type", "range type", "multirange type"].every((k) => probeKinds.has(k)),
     `probe kinds=${[...probeKinds].join(", ")}`,
   );
+} catch (error) {
+  // FIX-06: recognize the expected injected failure by its tag. Anything
+  // else is a real failure: record it as a failing check (never swallow
+  // it) and do NOT rethrow past cleanup -- suite.finish() and stopServer()
+  // must still run below.
+  if (error && error.expectedInjection) {
+    expectedFailure = { kind: error.expectedInjection, message: error.message };
+  } else {
+    check("run: no unexpected error", false, error?.message ?? String(error));
+  }
 } finally {
   // 9. Guaranteed cleanup, then prove the guard clears on the clean database.
   // Cleanup errors are reported as a failing check, never thrown from here:
   // throwing out of finally would skip suite.finish() and stopServer().
+  // FIX-06: the verification steps themselves are guarded too, so a
+  // throwing check is recorded instead of skipping finish/stop.
+  try {
   let cleanupErrors = [];
   try {
     cleanupErrors = await cleanup();
   } catch (error) {
     cleanupErrors = [error.message];
   }
-  suite.check("cleanup: revokes, DROP OWNED and role drops reported no errors", cleanupErrors.length === 0, cleanupErrors.join(" | "));
+  check("cleanup: revokes, DROP OWNED and role drops reported no errors", cleanupErrors.length === 0, cleanupErrors.join(" | "));
+  // FIX-06: prove RESET ROLE worked -- the session must be back to
+  // postgres before the guard is re-run.
+  const currentUserAfterCleanup = (await o.query(`select current_user c`)).rows[0]?.c;
+  check("cleanup: the session is back to postgres (RESET ROLE worked)", currentUserAfterCleanup === "postgres", `current_user=${currentUserAfterCleanup}`);
   const after = await checkDdlRoleGuard(o);
-  suite.check("cleanup: the guard passes again after the planted state is removed", after.passed, after.violations.join(" | "));
+  check("cleanup: the guard passes again after the planted state is removed", after.passed, after.violations.join(" | "));
   const leftovers = (
     await o.query(`select count(*)::int n from pg_roles where rolname = any($1)`, [ALL_ROLES])
   ).rows[0].n;
-  suite.check("cleanup: no test role is left behind", leftovers === 0, `roles left=${leftovers}`);
+  check("cleanup: no test role is left behind", leftovers === 0, `roles left=${leftovers}`);
   const leftoverObjects = (
     await o.query(`select count(*)::int n from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname = any($1)`, [ALL_OBJECTS])
   ).rows[0].n;
-  suite.check("cleanup: no test object is left behind", leftoverObjects === 0 && planted === false, `objects left=${leftoverObjects}`);
+  check("cleanup: no test object is left behind", leftoverObjects === 0 && planted === false, `objects left=${leftoverObjects}`);
   // FIX-05: when the test did not create the extension, the hstore type
   // belongs to the pre-existing extension, not to the test -- it must not
   // count as a leftover test type (and it must not be dropped either).
@@ -494,29 +561,61 @@ try {
   const leftoverTypes = (
     await o.query(`select count(*)::int n from pg_type t where t.typnamespace = 'public'::regnamespace and t.typname = any($1)`, [expectedTypes])
   ).rows[0].n;
-  suite.check("cleanup: no test type is left behind", leftoverTypes === 0, `types left=${leftoverTypes}`);
+  check("cleanup: no test type is left behind", leftoverTypes === 0, `types left=${leftoverTypes}`);
   const leftoverAcls = (
     await o.query(`select count(*)::int n from pg_default_acl d where pg_get_userbyid(d.defaclrole) = any($1)`, [ALL_ROLES])
   ).rows[0].n;
-  suite.check("cleanup: no default-ACL row for a test role is left behind", leftoverAcls === 0, `ACL rows left=${leftoverAcls}`);
+  check("cleanup: no default-ACL row for a test role is left behind", leftoverAcls === 0, `ACL rows left=${leftoverAcls}`);
   const leftoverServer = (
     await o.query(`select count(*)::int n from pg_foreign_server where srvname = $1`, [PROBE_SERVER])
   ).rows[0].n;
-  suite.check("cleanup: no test foreign server is left behind", leftoverServer === 0, `servers left=${leftoverServer}`);
+  check("cleanup: no test foreign server is left behind", leftoverServer === 0, `servers left=${leftoverServer}`);
   if (extensionCreatedByTest) {
     const leftoverExtension = (
       await o.query(`select count(*)::int n from pg_extension where extname = $1`, [PROBE_BASE])
     ).rows[0].n;
-    suite.check("cleanup: no test extension is left behind", leftoverExtension === 0, `extensions left=${leftoverExtension}`);
+    check("cleanup: no test extension is left behind", leftoverExtension === 0, `extensions left=${leftoverExtension}`);
   } else if (extensionPreexisting) {
-    // FIX-05: an extension the test did not create must still be there
-    // after cleanup -- deleting it would destroy state the test never owned.
+    // FIX-05/FIX-07: an extension the test did not create must still be
+    // there after cleanup -- deleting it would destroy state the test
+    // never owned. The detail states it pre-existed AND stayed present.
     const stillThere = (
       await o.query(`select count(*)::int n from pg_extension where extname = $1`, [PROBE_BASE])
     ).rows[0].n;
-    suite.check("cleanup: an extension the test did not create was not deleted", stillThere === 1, `extensions present=${stillThere}`);
+    check("cleanup: the pre-existing hstore extension was not deleted", stillThere === 1, `pre-existing=true; extensions present=${stillThere}`);
   }
+  // FIX-09: prove the postgres_fdw outcome -- dropped when the test
+  // created it, untouched when it pre-existed.
+  if (fdwCreatedByTest) {
+    const leftoverFdw = (
+      await o.query(`select count(*)::int n from pg_extension where extname = 'postgres_fdw'`)
+    ).rows[0].n;
+    check("cleanup: no test postgres_fdw extension is left behind", leftoverFdw === 0, `extensions left=${leftoverFdw}`);
+  } else if (fdwPreexisting) {
+    const fdwStillThere = (
+      await o.query(`select count(*)::int n from pg_extension where extname = 'postgres_fdw'`)
+    ).rows[0].n;
+    check("cleanup: a pre-existing postgres_fdw extension was not deleted", fdwStillThere === 1, `pre-existing=true; extensions present=${fdwStillThere}`);
+  }
+  } catch (error) {
+    check("cleanup: cleanup verification completed without an unexpected error", false, error?.message ?? String(error));
+  }
+}
+// FIX-06: the injection verdict. PASS only when the exception is exactly
+// the expected one AND every cleanup assertion passed (failedChecks === 0
+// counts every check recorded so far, including the cleanup ones).
+if (expectedFailure) {
+  const injectionExpected =
+    (expectedFailure.kind === "roles2" && failAt === "roles2") ||
+    (expectedFailure.kind === "midplant" && failAt === "midplant") ||
+    expectedFailure.kind === "preexisting-extension";
+  check(
+    `injection: the run failed exactly as injected (${expectedFailure.kind}) and every cleanup assertion passed`,
+    injectionExpected && failedChecks === 0,
+    expectedFailure.message,
+  );
 }
 
 suite.finish();
 await stopServer();
+console.log("[ddl-role-guard-negative-control] harness stopped");

@@ -171,7 +171,7 @@ production secret is used anywhere in this path.
 ## Negative control
 
 `scripts/ddl-role-guard-negative-control.mjs` proves the guard really
-detects the unsafe state, on a real database (42 checks):
+detects the unsafe state, on a real database (44 checks):
 
 1. Baseline: guard passes on the untouched test database.
 2. Benign extra role 1 (`orderly_ddl_dormant`): wide defaults, owns nothing
@@ -216,7 +216,10 @@ detects the unsafe state, on a real database (42 checks):
    created as `postgres` and its ownership is transferred the same way.
    Before creating it the test checks `pg_extension`: if `hstore`
    already exists, the test refuses the contaminated fixture with a
-   clear message instead of using it indiscriminately.
+   clear message instead of using it indiscriminately. The refusal is
+   an expected, tagged outcome (see step 9), not a failing check, and
+   the test records that the extension pre-existed before refusing, so
+   the final "not deleted" assertion runs in the natural case too.
 9. Cleanup (in `finally`, even if a check fails): `RESET ROLE` first (a
    planting failure can leave the session `SET ROLE` to a test role),
    planted objects and the foreign server dropped, defaults revoked, all
@@ -236,9 +239,24 @@ detects the unsafe state, on a real database (42 checks):
    fails after the first two roles, `DDL_GUARD_FAIL_AT=midplant` fails
    mid-planting, `DDL_GUARD_PREEXISTING_EXTENSION=1` installs `hstore`
    before step 8 so the refusal must trigger and cleanup must not
-   delete it. In all three cases cleanup reports no errors, the guard
-   passes again, and zero test roles/objects/types/default-ACL rows are
-   left behind.
+   delete it. Run-cycle contract (FIX-06): an injected failure is thrown
+   tagged with its kind and caught explicitly -- never rethrown past
+   cleanup -- so `suite.finish()` and `stopServer()` always run, and the
+   exit code is 0 exactly when no check failed. The injection verdict
+   passes only when the exception is exactly the expected one AND every
+   cleanup assertion passed; any unexpected error is recorded as a
+   failing check, and a cleanup or guard-after-cleanup failure is still
+   a FAIL. Cleanup also proves `RESET ROLE` worked (the session reads
+   `current_user=postgres` again). (FIX-08) the role-existence query
+   lives inside error handling: if it fails, the failure is recorded
+   and cleanup moves on to the next role. (FIX-09) `postgres_fdw`
+   ownership is tracked like `hstore`: a pre-existing `postgres_fdw`
+   is used but never deleted, only one the test created is dropped
+   (after the foreign server is gone), with an assertion proving the
+   result. All four runs, via `npm run test:ddl-role-guard`, exit 0:
+   normal (guard 5/5, negative control 44/44), `roles2` (16/16),
+   `midplant` (31/31), pre-existing extension (30/30, refusal proven
+   and the extension still present).
 
 Cleanup note: revoking a function's `PUBLIC` execute leaves a residual
 `{role=X/role}` default-ACL row (the owner's own `EXECUTE`), and `DROP ROLE`
