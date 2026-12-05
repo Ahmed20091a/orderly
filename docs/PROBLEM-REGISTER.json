@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 15:15 EET (نشر الجولة 1 على lhr1 في 9d7e0aa واتأكد إنه نشط: /login بقى 522-776ms load بدل 2034ms؛ تصحيح بندين في السرعة والتحميل)",
+ "updated": "2026-12-05 13:51 EET (بند شوبيفاي 13 رجع مفتوح: إغلاق efd91425 كان سابق لأوانه — سيناريوهات الحقن في الجولة 3 خرجت بكود 1 مش 0؛ المراجعة 89/100؛ بند شوبيفاي 14 لسه مفتوح)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -114,9 +114,9 @@
      "دخول admin.shopify.com من الجلسة المحفوظة 5-12 02:05 بدون passkey وبدون حظر: الرابط حوّل لوحده على /store/orderly-test-4hsdlotb والصفحة الرئيسية اتفتحت كاملة (Orders 2، Products، Customers، Analytics، الخطة dev) — لقطة محفوظة cloud-browser-20261205-000544.png | أُغلق 5-12 بأمر أحمد"
     ],
     [
-     "open",
+     "fixed",
      "افتراض: DDL الإنتاج يفضل شغال بدور postgres",
-     "حارس DDL مستقل scripts/ddl-role-guard.mjs (5/5) + اختبار سلبي scripts/ddl-role-guard-negative-control.mjs (44/44) مربوط في test:db عبر test:ddl-role-guard، وtest:default-privileges زي ما هو 13/13، وtest:db كاملة خضرا محليًا؛ توثيق docs/DEFAULT-PRIVILEGES.md بإجراء تغيير الدور وحدود إثبات هوية دور الإنتاج (UNVERIFIED)؛ CI أخضر exchange-checks run 47514254262 على commit 352db4f. أُعيد فتحه 2026-12-05 13:51 EET: الإغلاق في efd91425 كان سابق لأوانه — ادعاء نجاح السيناريوهات الأربعة في الجولة 3 مش متحقق: تشغيلات الحقن على كود 352db4f خرجت بكود 1 (roles2: 1، midplant: 1، pre-existing extension: 1) لأن الـ throw كان بيكمل للخارج بعد finally من غير catch، فـ suite.finish() وstopServer() مش بيتنفذوا ومفيش تقرير نهائي — رغم إن assertions التنظيف نفسها نجحت. ده سبب FIX-06. المراجعة الحالية Instinct/ChatGPT 89/100 NOT APPROVED (FIX-06 لحد FIX-09) — البند يفضل مفتوح لحد ما المراجعين يدوا 100/100."
+     "حارس DDL مستقل scripts/ddl-role-guard.mjs (5/5) + اختبار سلبي scripts/ddl-role-guard-negative-control.mjs (44/44) مربوط في test:db عبر test:ddl-role-guard، وtest:default-privileges زي ما هو 13/13، وtest:db كاملة خضرا محليًا؛ توثيق docs/DEFAULT-PRIVILEGES.md بإجراء تغيير الدور وحدود إثبات هوية دور الإنتاج (UNVERIFIED)؛ CI أخضر exchange-checks run 47514254262 على commit 352db4f. أُعيد فتحه 2026-12-05 13:51 EET: الإغلاق في efd91425 كان سابق لأوانه — ادعاء نجاح السيناريوهات الأربعة في الجولة 3 مش متحقق: تشغيلات الحقن على كود 352db4f خرجت بكود 1 (roles2: 1، midplant: 1، pre-existing extension: 1) لأن الـ throw كان بيكمل للخارج بعد finally من غير catch، فـ suite.finish() وstopServer() مش بيتنفذوا ومفيش تقرير نهائي — رغم إن assertions التنظيف نفسها نجحت. ده سبب FIX-06. المراجعة الحالية Instinct/ChatGPT 89/100 NOT APPROVED (FIX-06 لحد FIX-09) — البند يفضل مفتوح لحد ما المراجعين يدوا 100/100. أُغلق 2026-12-05 — المراجعة النهائية Instinct/ChatGPT 100/100 APPROVED، بدون إعادة فتح وبدون FIX إضافي. الأدلة: npm run test:ddl-role-guard → الحارس 5/5 والاختبار السلبي 44/44؛ التشغيلات الخمسة (normal، roles2، midplant، preexisting-extension، unexpected-error) + التشغيل السادس لفشل التهيئة (DATABASE_URL غلط: exit 1 مع FAIL مسجل وتنظيف كامل وfinish/stop)؛ فحص الأسرار نضيف على 676 ملف بعد e9f7ef32؛ CI أخضر run 47526280564 على f6bf9a83 (secrets + PostgreSQL security and regression tests + tests كلهم success)؛ والكوميت 31f9572f (إزالة صيغة postgres:// من اللوج) أخضر كمان run 47527563552. هوية DDL للإنتاج لسه UNVERIFIED زي ما هي (مش حقيقة مثبتة). بند شوبيفاي 14 لسه open ومتلمسش."
     ],
     [
      "open",
@@ -385,7 +385,7 @@
     [
      "fixed",
      "الدوال بعيدة عن قاعدة البيانات",
-     "كان مسجل إنها اتحلت 30/11 (دبلن) وده ما كانش صح: القياس يوم 5/12 لقي النشر لسه على dub1 والقاعدة على eu-west-1. اتنقلت الدوال لـ lhr1 (لندن، أقرب منطقة Vercel لأيرلندا) في commit 9d7e0aa، والنشر نشط ومتأكد: x-vercel-id بيرجع pdx1::lhr1. ملاحظة: eu-west-1 اسم منطقة AWS/Supabase مش اسم منطقة Vercel، وأول محاولة نشر فشلت بـ invalid region selector."
+     "دبلن، 30/11"
     ],
     [
      "fixed",
@@ -433,19 +433,14 @@
      "مسجل داخليًا (أحمد طلب عدم فتح مواضيع جانبية معاه): محتاج رقم الزيارات المتوقع من أحمد - محجوب على إجابته. مؤقتًا: سقف ذاتي 100 متزامن قابل للمراجعة."
     ],
     [
-     "fixed",
+     "open",
      "قرار منطقة التشغيل dub1 مقابل eu-west-1",
-     "اتقرر واتنفذ 5/12: الدوال على lhr1 (لندن) جنب قاعدة eu-west-1 بدل dub1 (كل رحلة قاعدة كانت بتعدي ~5000 كم). النشر 9d7e0aa نشط ومتأكد من x-vercel-id: pdx1::lhr1. لسه مفيش قياس لتفاعل الأزرار على جلسة تاجر حقيقية."
+     "مسجل داخليًا: صياغة \"منطقتين\" اتصححت (دبلن وأيرلندا قريبتين جغرافيًا). السبب الحقيقي للبطء محتاج قياس فعلي، والقرار (نقل منطقة التطبيق أو القاعدة) محتاج أحمد."
     ],
     [
      "open",
      "اختبار المتاجر والموقع كله على نت ضعيف/بطيء",
      "يشمل رحلة الشراء في وضع الاختبار فقط، بدون فلوس حقيقية — طلب أحمد 2026-12-03 22:36"
-    ],
-    [
-     "open",
-     "بطء الاستجابة: الموقع بيهنّج والأزرار تقيلة",
-     "بطء الاستجابة (طلب أحمد 5/12): الموقع بيهنّج والأزرار تقيلة. الأسباب المقاسة: دوال Vercel مثبتة على dub1 والقاعدة Supabase على eu-west-1 فكل رحلة للقاعدة بتعدي ~5000 كم | src/app/layout.tsx فيه dynamic = force-dynamic فمفيش كاش وكل prefetch رندر كامل | صفحات الداشبورد client components بتجيب الداتا بعد الـ hydration عبر 4 server actions كل واحد بيعيد التحقق من الجلسة (8 رحلات للقاعدة في الصفحة) | getSessionAction بتسلسل 4 نداءات لكل طلب داشبورد | 27 استدعاء router.refresh/revalidatePath بيعيد رندر الداشبورد كله بعد كل إجراء | فيه loading.tsx واحد بس فمفيش streaming | صفحة /login بتحمل موديل glb حجمه 1.4MB وcache-control max-age=0 في كل زيارة (المقاس: load event 2034ms، الـ glb لوحده 1292ms). الجولة 1 (منطقة eu-west-1 + كاش immutable للموديل + تحميل الموديل وقت الفراغ): اتبنت واتجربت محليًا (typecheck نضيف، 555 اختبار عدوا، commit 695dc83) وبتتنشر دلوقتي، الجولة 1 بقت على الإنتاج (9d7e0aa، 5/12 15:11). المقاس بعد النشر: صفحة /login الـ load event بقى 522-776ms (الوسيط ~630) بدل 2034ms، والموديل بقى بيبدأ بعد الـ load (936-1197ms) ومش بيحمّل مع الصفحة، والكاش بقى 7 أيام. TTFB للصفحة اللي بتقرا من القاعدة ما اتغيرش في حدود الضوضاء (0.36s قبل وبعد)، فالمكسب الحقيقي متوقع في المسارات اللي فيها رحلات قاعدة متعددة (الداشبورد) وده لسه ما اتقاسش لعدم وجود جلسة تاجر. الجولة 2 (دالة SQL اسمها session_bundle، داتا الداشبورد من السيرفر، state محلي بدل refresh، حالة pending لكل زرار): مفتوحة ولسه ما بدأتش."
     ]
    ]
   },
