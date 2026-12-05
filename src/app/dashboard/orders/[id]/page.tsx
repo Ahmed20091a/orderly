@@ -49,6 +49,7 @@ export default function OrderDetailPage() {
   const [notes, setNotes] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [orderResult, sellerResult] = await Promise.all([
@@ -69,16 +70,21 @@ export default function OrderDetailPage() {
     load();
   }, [load]);
 
-  async function patch(values: {
-    status?: string;
-    paymentStatus?: string;
-    deliveryStatus?: string;
-    notes?: string;
-  }) {
+  async function patch(
+    values: {
+      status?: string;
+      paymentStatus?: string;
+      deliveryStatus?: string;
+      notes?: string;
+    },
+    key = "save",
+  ) {
     if (!order) return;
     setBusy(true);
+    setPendingKey(key);
     const result = await api.updateOrder(order.id, values);
     setBusy(false);
+    setPendingKey(null);
     if (!result.ok) {
       toast.push(result.error, "error");
       return;
@@ -224,8 +230,9 @@ export default function OrderDetailPage() {
                 size="sm"
                 variant={order.status === status ? "primary" : "outline"}
                 disabled={busy}
+                loading={pendingKey === status}
                 onClick={() =>
-                  patch(status === "delivered" ? { status, deliveryStatus: "delivered" } : { status })
+                  patch(status === "delivered" ? { status, deliveryStatus: "delivered" } : { status }, status)
                 }
               >
                 {ORDER_STATUS_LABEL[status]}
@@ -235,7 +242,8 @@ export default function OrderDetailPage() {
               size="sm"
               variant={order.status === "cancelled" ? "danger" : "outline"}
               disabled={busy}
-              onClick={() => patch({ status: "cancelled" })}
+              loading={pendingKey === "cancel"}
+              onClick={() => patch({ status: "cancelled" }, "cancel")}
               className="text-rose-600"
             >
               إلغاء الطلب
@@ -244,7 +252,8 @@ export default function OrderDetailPage() {
               size="sm"
               variant="outline"
               disabled={busy || (order.status === "delivered" && order.deliveryStatus === "delivered" && order.paymentStatus === "paid")}
-              onClick={() => patch({ status: "delivered", deliveryStatus: "delivered", paymentStatus: "paid" })}
+              loading={pendingKey === "deliver"}
+              onClick={() => patch({ status: "delivered", deliveryStatus: "delivered", paymentStatus: "paid" }, "deliver")}
             >
               تسليم وتحصيل مع بعض
             </Button>

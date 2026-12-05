@@ -311,10 +311,10 @@ export default function OffersPage() {
                     </span>
                   </div>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="ghost" type="button" onClick={() => save({ ...config, coupons: config.coupons.map((x) => (x.code === c.code ? { ...x, active: !x.active } : x)) })}>
+                    <Button size="sm" variant="ghost" type="button" disabled={saving} onClick={() => save({ ...config, coupons: config.coupons.map((x) => (x.code === c.code ? { ...x, active: !x.active } : x)) })}>
                       {c.active ? "إيقاف" : "تفعيل"}
                     </Button>
-                    <Button size="sm" variant="ghost" type="button" aria-label={`حذف ${c.code}`} onClick={() => save({ ...config, coupons: config.coupons.filter((x) => x.code !== c.code) })}>
+                    <Button size="sm" variant="ghost" type="button" aria-label={`حذف ${c.code}`} disabled={saving} onClick={() => save({ ...config, coupons: config.coupons.filter((x) => x.code !== c.code) })}>
                       <Trash2 className="h-4 w-4 text-rose-600" />
                     </Button>
                   </div>
