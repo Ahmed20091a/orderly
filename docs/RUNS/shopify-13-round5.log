@@ -1,0 +1,302 @@
+Shopify item 13, round 5 — raw run logs (FIX-10, FIX-11, FIX-12)
+Commit: 95aa0601 + FIX-10/FIX-11 (working copy, to be published; see Git evidence in the final report)
+Date: 2026-12-05 EET. Environment: local run, PostgreSQL 19 (embedded),
+work copy ~/workspace/orderly-item13, tests run as user pgtest with
+TMPDIR=<work copy>/.tmp. Each run below is the verbatim console output
+of `npm run test:ddl-role-guard` (guard 5/5 first, then the negative
+control), with its command and exit code recorded in the header.
+CI does not run the injection scenarios; these local logs are the proof.
+
+================================================================================
+RUN 1/5: normal
+Command: npm run test:ddl-role-guard
+Exit code: 0
+Assertions: [ddl-role-guard] 5/5; [ddl-role-guard-negative-control] 44/44
+Injection verdict: (none - normal run, no injection)
+================================================================================
+
+> orderly@0.1.0 test:ddl-role-guard
+> node scripts/ddl-role-guard.mjs && node scripts/ddl-role-guard-negative-control.mjs
+
+DDL role (live current_user): postgres (session_user: postgres)
+  owner postgres: 158 function(s) in public
+  owner postgres: 3 sequence(s) in public
+  owner postgres: 36 table(s) in public
+  owner postgres: 1 view(s) in public
+  default ACL postgres f [global (all schemas)]: {postgres=X/postgres}
+  can CREATE in public: postgres
+PASS  migration executor is postgres (identity read from the same connection that applied the migrations)  - current_user=postgres; session_user=postgres
+PASS  the guarded connection is the migration executor's: it sees the applied migration history  - schema_migrations rows=142
+PASS  postgres default privileges in public still give anon/authenticated/PUBLIC nothing  - []
+PASS  no role with wide default privileges owns objects in public or can CREATE objects there
+PASS  the guard actually inspected a real database (objects and default ACLs were read)  - owner rows=4
+
+[ddl-role-guard] 5/5 checks passed
+PASS  baseline: guard passes on the untouched test database
+PASS  baseline: DDL role is postgres  - current_user=postgres; session_user=postgres
+PASS  dormant fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  dormant fixture: the role really owns no objects  - objects=0
+PASS  no false positive: a role with wide defaults that owns no objects and cannot CREATE does not fail the guard
+PASS  tight fixture: the object is really owned by the extra role  - owner=orderly_ddl_tight
+PASS  no false positive: a role that owns an object but holds no wide defaults does not fail the guard
+PASS  schema-defaults fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  no false positive: wide GLOBAL schema defaults alone do not fail the guard
+PASS  schema-defaults fixture: the guard really saw the schema-default row and excluded it on purpose  - [{"creator":"orderly_ddl_schema_wide","objtype":"n","acl":"{anon=U/orderly_ddl_schema_wide,authenticated=C/orderly_ddl_schema_wide,orderly_ddl_schema_wide=UC/orderly_ddl_schema_wide}","scope":"global (all schemas)"}]
+PASS  identity: the guard FAILS when the DDL role itself is not postgres, even a tight one  - current_user=orderly_ddl_tight; violations=DDL role is orderly_ddl_tight (session_user postgres), not postgres -- a DDL-role change is a security change and needs review before it is accepted: see docs/DEFAULT-PRIVILEGES.md
+PASS  identity: session_user still proves the login role was postgres while current_user was the tight role  - current_user=orderly_ddl_tight; session_user=postgres
+PASS  create-capable fixture: the role really can CREATE in public  - CREATE=true
+PASS  create-capable fixture: the role really owns no objects (nothing was created with it)  - objects=0
+PASS  negative control: a CREATE-capable role with wide defaults FAILS even with 0 objects  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  membership fixture: the member really can CREATE via its group  - CREATE=true
+PASS  membership fixture: the member really owns no objects  - objects=0
+PASS  negative control: CREATE inherited through role membership FAILS just like a direct grant  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  membership fixture: the group itself (CREATE, no wide defaults) is only a note, not a violation  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  fixture: the hstore extension does not pre-exist (this test must be its creator)  - pre-existing=false
+PASS  planted fixture: the table is really owned by the probe role  - owner=orderly_ddl_probe
+PASS  planted fixture: the new table is really readable by anon (the leak is real)  - anon SELECT=true
+PASS  planted fixture: the new function is really executable by PUBLIC (the leak is real)  - PUBLIC EXECUTE=true
+PASS  planted fixture: the view is really owned by the probe role  - owner=orderly_ddl_probe
+PASS  planted fixture: the new view is really readable by anon (the leak is real)  - anon SELECT=true
+PASS  planted fixture: the new sequence really grants USAGE/SELECT to authenticated (the leak is real)  - USAGE=true; SELECT=true
+PASS  planted fixture: every planted type is really owned by the probe role (verified per type, not assumed)  - ddl_probe_composite(c)=orderly_ddl_probe, ddl_probe_domain(d)=orderly_ddl_probe, ddl_probe_enum(e)=orderly_ddl_probe, ddl_probe_multirange(m)=orderly_ddl_probe, ddl_probe_range(r)=orderly_ddl_probe, hstore(b)=orderly_ddl_probe
+PASS  planted fixture: the composite type is a standalone composite (pg_class relkind 'c'), not a table row type  - relkind=c
+PASS  planted fixture: the materialized view is really owned by the probe role  - relkind=m; owner=orderly_ddl_probe
+PASS  planted fixture: the probe role really uses its base type (row inserted)  - rows=1
+PASS  planted fixture: the partitioned table (p) and foreign table (f) really exist  - part=p; ftable=f
+PASS  negative control: the guard FAILS on the planted unsafe state  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_probe holds wide default privileges in public: sequence SELECT/USAGE to authenticated (public); function EXECUTE to PUBLIC (public); table/view INSERT/SELECT to anon (public), and owns 14 object(s) in public and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  negative control: the failure names the exposed role and its ownership  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_probe holds wide default privileges in public: sequence SELECT/USAGE to authenticated (public); function EXECUTE to PUBLIC (public); table/view INSERT/SELECT to anon (public), and owns 14 object(s) in public and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  negative control: the guard's owners map lists every probe-owned object kind  - probe kinds=base type, composite type, domain, enum type, foreign table, function, materialized view, multirange type, partitioned table, range type, sequence, table, view
+PASS  cleanup: revokes, DROP OWNED and role drops reported no errors
+PASS  cleanup: the session is back to postgres (RESET ROLE worked)  - current_user=postgres
+PASS  cleanup: the guard passes again after the planted state is removed
+PASS  cleanup: no test role is left behind  - roles left=0
+PASS  cleanup: no test object is left behind  - objects left=0
+PASS  cleanup: no test type is left behind  - types left=0
+PASS  cleanup: no default-ACL row for a test role is left behind  - ACL rows left=0
+PASS  cleanup: no test foreign server is left behind  - servers left=0
+PASS  cleanup: no test extension is left behind  - extensions left=0
+PASS  cleanup: no test postgres_fdw extension is left behind  - extensions left=0
+
+[ddl-role-guard-negative-control] 44/44 checks passed
+[ddl-role-guard-negative-control] harness stopped
+
+================================================================================
+RUN 2/5: roles2
+Command: DDL_GUARD_FAIL_AT=roles2 npm run test:ddl-role-guard
+Exit code: 0
+Assertions: [ddl-role-guard] 5/5; [ddl-role-guard-negative-control] 16/16
+Injection verdict: PASS  injection: the run failed exactly as injected (roles2) and every cleanup assertion passed
+================================================================================
+
+> orderly@0.1.0 test:ddl-role-guard
+> node scripts/ddl-role-guard.mjs && node scripts/ddl-role-guard-negative-control.mjs
+
+DDL role (live current_user): postgres (session_user: postgres)
+  owner postgres: 158 function(s) in public
+  owner postgres: 3 sequence(s) in public
+  owner postgres: 36 table(s) in public
+  owner postgres: 1 view(s) in public
+  default ACL postgres f [global (all schemas)]: {postgres=X/postgres}
+  can CREATE in public: postgres
+PASS  migration executor is postgres (identity read from the same connection that applied the migrations)  - current_user=postgres; session_user=postgres
+PASS  the guarded connection is the migration executor's: it sees the applied migration history  - schema_migrations rows=142
+PASS  postgres default privileges in public still give anon/authenticated/PUBLIC nothing  - []
+PASS  no role with wide default privileges owns objects in public or can CREATE objects there
+PASS  the guard actually inspected a real database (objects and default ACLs were read)  - owner rows=4
+
+[ddl-role-guard] 5/5 checks passed
+PASS  baseline: guard passes on the untouched test database
+PASS  baseline: DDL role is postgres  - current_user=postgres; session_user=postgres
+PASS  dormant fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  dormant fixture: the role really owns no objects  - objects=0
+PASS  no false positive: a role with wide defaults that owns no objects and cannot CREATE does not fail the guard
+PASS  tight fixture: the object is really owned by the extra role  - owner=orderly_ddl_tight
+PASS  no false positive: a role that owns an object but holds no wide defaults does not fail the guard
+PASS  cleanup: revokes, DROP OWNED and role drops reported no errors
+PASS  cleanup: the session is back to postgres (RESET ROLE worked)  - current_user=postgres
+PASS  cleanup: the guard passes again after the planted state is removed
+PASS  cleanup: no test role is left behind  - roles left=0
+PASS  cleanup: no test object is left behind  - objects left=0
+PASS  cleanup: no test type is left behind  - types left=0
+PASS  cleanup: no default-ACL row for a test role is left behind  - ACL rows left=0
+PASS  cleanup: no test foreign server is left behind  - servers left=0
+PASS  injection: the run failed exactly as injected (roles2) and every cleanup assertion passed  - injected failure (DDL_GUARD_FAIL_AT=roles2): the test failed after creating only the first two roles
+
+[ddl-role-guard-negative-control] 16/16 checks passed
+[ddl-role-guard-negative-control] harness stopped
+
+================================================================================
+RUN 3/5: midplant
+Command: DDL_GUARD_FAIL_AT=midplant npm run test:ddl-role-guard
+Exit code: 0
+Assertions: [ddl-role-guard] 5/5; [ddl-role-guard-negative-control] 31/31
+Injection verdict: PASS  injection: the run failed exactly as injected (midplant) and every cleanup assertion passed
+================================================================================
+
+> orderly@0.1.0 test:ddl-role-guard
+> node scripts/ddl-role-guard.mjs && node scripts/ddl-role-guard-negative-control.mjs
+
+DDL role (live current_user): postgres (session_user: postgres)
+  owner postgres: 158 function(s) in public
+  owner postgres: 3 sequence(s) in public
+  owner postgres: 36 table(s) in public
+  owner postgres: 1 view(s) in public
+  default ACL postgres f [global (all schemas)]: {postgres=X/postgres}
+  can CREATE in public: postgres
+PASS  migration executor is postgres (identity read from the same connection that applied the migrations)  - current_user=postgres; session_user=postgres
+PASS  the guarded connection is the migration executor's: it sees the applied migration history  - schema_migrations rows=142
+PASS  postgres default privileges in public still give anon/authenticated/PUBLIC nothing  - []
+PASS  no role with wide default privileges owns objects in public or can CREATE objects there
+PASS  the guard actually inspected a real database (objects and default ACLs were read)  - owner rows=4
+
+[ddl-role-guard] 5/5 checks passed
+PASS  baseline: guard passes on the untouched test database
+PASS  baseline: DDL role is postgres  - current_user=postgres; session_user=postgres
+PASS  dormant fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  dormant fixture: the role really owns no objects  - objects=0
+PASS  no false positive: a role with wide defaults that owns no objects and cannot CREATE does not fail the guard
+PASS  tight fixture: the object is really owned by the extra role  - owner=orderly_ddl_tight
+PASS  no false positive: a role that owns an object but holds no wide defaults does not fail the guard
+PASS  schema-defaults fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  no false positive: wide GLOBAL schema defaults alone do not fail the guard
+PASS  schema-defaults fixture: the guard really saw the schema-default row and excluded it on purpose  - [{"creator":"orderly_ddl_schema_wide","objtype":"n","acl":"{anon=U/orderly_ddl_schema_wide,authenticated=C/orderly_ddl_schema_wide,orderly_ddl_schema_wide=UC/orderly_ddl_schema_wide}","scope":"global (all schemas)"}]
+PASS  identity: the guard FAILS when the DDL role itself is not postgres, even a tight one  - current_user=orderly_ddl_tight; violations=DDL role is orderly_ddl_tight (session_user postgres), not postgres -- a DDL-role change is a security change and needs review before it is accepted: see docs/DEFAULT-PRIVILEGES.md
+PASS  identity: session_user still proves the login role was postgres while current_user was the tight role  - current_user=orderly_ddl_tight; session_user=postgres
+PASS  create-capable fixture: the role really can CREATE in public  - CREATE=true
+PASS  create-capable fixture: the role really owns no objects (nothing was created with it)  - objects=0
+PASS  negative control: a CREATE-capable role with wide defaults FAILS even with 0 objects  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  membership fixture: the member really can CREATE via its group  - CREATE=true
+PASS  membership fixture: the member really owns no objects  - objects=0
+PASS  negative control: CREATE inherited through role membership FAILS just like a direct grant  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  membership fixture: the group itself (CREATE, no wide defaults) is only a note, not a violation  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  fixture: the hstore extension does not pre-exist (this test must be its creator)  - pre-existing=false
+PASS  cleanup: revokes, DROP OWNED and role drops reported no errors
+PASS  cleanup: the session is back to postgres (RESET ROLE worked)  - current_user=postgres
+PASS  cleanup: the guard passes again after the planted state is removed
+PASS  cleanup: no test role is left behind  - roles left=0
+PASS  cleanup: no test object is left behind  - objects left=0
+PASS  cleanup: no test type is left behind  - types left=0
+PASS  cleanup: no default-ACL row for a test role is left behind  - ACL rows left=0
+PASS  cleanup: no test foreign server is left behind  - servers left=0
+PASS  cleanup: no test extension is left behind  - extensions left=0
+PASS  cleanup: no test postgres_fdw extension is left behind  - extensions left=0
+PASS  injection: the run failed exactly as injected (midplant) and every cleanup assertion passed  - injected failure (DDL_GUARD_FAIL_AT=midplant): the test failed mid-planting, after the table, function and view were created
+
+[ddl-role-guard-negative-control] 31/31 checks passed
+[ddl-role-guard-negative-control] harness stopped
+
+================================================================================
+RUN 4/5: preexisting-extension
+Command: DDL_GUARD_PREEXISTING_EXTENSION=1 npm run test:ddl-role-guard
+Exit code: 0
+Assertions: [ddl-role-guard] 5/5; [ddl-role-guard-negative-control] 30/30
+Injection verdict: PASS  injection: the run failed exactly as injected (preexisting-extension) and every cleanup assertion passed
+================================================================================
+
+> orderly@0.1.0 test:ddl-role-guard
+> node scripts/ddl-role-guard.mjs && node scripts/ddl-role-guard-negative-control.mjs
+
+DDL role (live current_user): postgres (session_user: postgres)
+  owner postgres: 158 function(s) in public
+  owner postgres: 3 sequence(s) in public
+  owner postgres: 36 table(s) in public
+  owner postgres: 1 view(s) in public
+  default ACL postgres f [global (all schemas)]: {postgres=X/postgres}
+  can CREATE in public: postgres
+PASS  migration executor is postgres (identity read from the same connection that applied the migrations)  - current_user=postgres; session_user=postgres
+PASS  the guarded connection is the migration executor's: it sees the applied migration history  - schema_migrations rows=142
+PASS  postgres default privileges in public still give anon/authenticated/PUBLIC nothing  - []
+PASS  no role with wide default privileges owns objects in public or can CREATE objects there
+PASS  the guard actually inspected a real database (objects and default ACLs were read)  - owner rows=4
+
+[ddl-role-guard] 5/5 checks passed
+PASS  baseline: guard passes on the untouched test database
+PASS  baseline: DDL role is postgres  - current_user=postgres; session_user=postgres
+PASS  dormant fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  dormant fixture: the role really owns no objects  - objects=0
+PASS  no false positive: a role with wide defaults that owns no objects and cannot CREATE does not fail the guard
+PASS  tight fixture: the object is really owned by the extra role  - owner=orderly_ddl_tight
+PASS  no false positive: a role that owns an object but holds no wide defaults does not fail the guard
+PASS  schema-defaults fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  no false positive: wide GLOBAL schema defaults alone do not fail the guard
+PASS  schema-defaults fixture: the guard really saw the schema-default row and excluded it on purpose  - [{"creator":"orderly_ddl_schema_wide","objtype":"n","acl":"{anon=U/orderly_ddl_schema_wide,authenticated=C/orderly_ddl_schema_wide,orderly_ddl_schema_wide=UC/orderly_ddl_schema_wide}","scope":"global (all schemas)"}]
+PASS  identity: the guard FAILS when the DDL role itself is not postgres, even a tight one  - current_user=orderly_ddl_tight; violations=DDL role is orderly_ddl_tight (session_user postgres), not postgres -- a DDL-role change is a security change and needs review before it is accepted: see docs/DEFAULT-PRIVILEGES.md
+PASS  identity: session_user still proves the login role was postgres while current_user was the tight role  - current_user=orderly_ddl_tight; session_user=postgres
+PASS  create-capable fixture: the role really can CREATE in public  - CREATE=true
+PASS  create-capable fixture: the role really owns no objects (nothing was created with it)  - objects=0
+PASS  negative control: a CREATE-capable role with wide defaults FAILS even with 0 objects  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  membership fixture: the member really can CREATE via its group  - CREATE=true
+PASS  membership fixture: the member really owns no objects  - objects=0
+PASS  negative control: CREATE inherited through role membership FAILS just like a direct grant  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  membership fixture: the group itself (CREATE, no wide defaults) is only a note, not a violation  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  cleanup: revokes, DROP OWNED and role drops reported no errors
+PASS  cleanup: the session is back to postgres (RESET ROLE worked)  - current_user=postgres
+PASS  cleanup: the guard passes again after the planted state is removed
+PASS  cleanup: no test role is left behind  - roles left=0
+PASS  cleanup: no test object is left behind  - objects left=0
+PASS  cleanup: no test type is left behind  - types left=0
+PASS  cleanup: no default-ACL row for a test role is left behind  - ACL rows left=0
+PASS  cleanup: no test foreign server is left behind  - servers left=0
+PASS  cleanup: the pre-existing hstore extension was not deleted  - pre-existing=true; extensions present=1
+PASS  cleanup: no test postgres_fdw extension is left behind  - extensions left=0
+PASS  injection: the run failed exactly as injected (preexisting-extension) and every cleanup assertion passed  - refusing to use pre-existing extension hstore: it was not created by this test and cleanup must not delete it
+
+[ddl-role-guard-negative-control] 30/30 checks passed
+[ddl-role-guard-negative-control] harness stopped
+
+================================================================================
+RUN 5/5: unexpected-error
+Command: DDL_GUARD_UNEXPECTED_ERROR=1 npm run test:ddl-role-guard
+Exit code: 1
+Assertions: [ddl-role-guard] 5/5; [ddl-role-guard-negative-control] 27/28 (1 failed: 'run: no unexpected error')
+Injection verdict: (none - untagged error: FAIL  run: no unexpected error; cleanup/finish/stop still ran, exit 1 as required)
+================================================================================
+
+> orderly@0.1.0 test:ddl-role-guard
+> node scripts/ddl-role-guard.mjs && node scripts/ddl-role-guard-negative-control.mjs
+
+DDL role (live current_user): postgres (session_user: postgres)
+  owner postgres: 158 function(s) in public
+  owner postgres: 3 sequence(s) in public
+  owner postgres: 36 table(s) in public
+  owner postgres: 1 view(s) in public
+  default ACL postgres f [global (all schemas)]: {postgres=X/postgres}
+  can CREATE in public: postgres
+PASS  migration executor is postgres (identity read from the same connection that applied the migrations)  - current_user=postgres; session_user=postgres
+PASS  the guarded connection is the migration executor's: it sees the applied migration history  - schema_migrations rows=142
+PASS  postgres default privileges in public still give anon/authenticated/PUBLIC nothing  - []
+PASS  no role with wide default privileges owns objects in public or can CREATE objects there
+PASS  the guard actually inspected a real database (objects and default ACLs were read)  - owner rows=4
+
+[ddl-role-guard] 5/5 checks passed
+PASS  baseline: guard passes on the untouched test database
+PASS  baseline: DDL role is postgres  - current_user=postgres; session_user=postgres
+PASS  dormant fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  dormant fixture: the role really owns no objects  - objects=0
+PASS  no false positive: a role with wide defaults that owns no objects and cannot CREATE does not fail the guard
+PASS  tight fixture: the object is really owned by the extra role  - owner=orderly_ddl_tight
+PASS  no false positive: a role that owns an object but holds no wide defaults does not fail the guard
+PASS  schema-defaults fixture: the role really cannot CREATE in public  - CREATE=false
+PASS  no false positive: wide GLOBAL schema defaults alone do not fail the guard
+PASS  schema-defaults fixture: the guard really saw the schema-default row and excluded it on purpose  - [{"creator":"orderly_ddl_schema_wide","objtype":"n","acl":"{anon=U/orderly_ddl_schema_wide,authenticated=C/orderly_ddl_schema_wide,orderly_ddl_schema_wide=UC/orderly_ddl_schema_wide}","scope":"global (all schemas)"}]
+PASS  identity: the guard FAILS when the DDL role itself is not postgres, even a tight one  - current_user=orderly_ddl_tight; violations=DDL role is orderly_ddl_tight (session_user postgres), not postgres -- a DDL-role change is a security change and needs review before it is accepted: see docs/DEFAULT-PRIVILEGES.md
+PASS  identity: session_user still proves the login role was postgres while current_user was the tight role  - current_user=orderly_ddl_tight; session_user=postgres
+PASS  create-capable fixture: the role really can CREATE in public  - CREATE=true
+PASS  create-capable fixture: the role really owns no objects (nothing was created with it)  - objects=0
+PASS  negative control: a CREATE-capable role with wide defaults FAILS even with 0 objects  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  membership fixture: the member really can CREATE via its group  - CREATE=true
+PASS  membership fixture: the member really owns no objects  - objects=0
+PASS  negative control: CREATE inherited through role membership FAILS just like a direct grant  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+PASS  membership fixture: the group itself (CREATE, no wide defaults) is only a note, not a violation  - orderly_ddl_create_capable holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC | orderly_ddl_member holds wide default privileges in public: table/view SELECT to anon (public), and can CREATE objects in public -- its next object (or one it already owns) would leak access to anon/authenticated/PUBLIC
+FAIL  run: no unexpected error  - unexpected error (DDL_GUARD_UNEXPECTED_ERROR=1): simulated unexpected failure mid-test
+PASS  cleanup: revokes, DROP OWNED and role drops reported no errors
+PASS  cleanup: the session is back to postgres (RESET ROLE worked)  - current_user=postgres
+PASS  cleanup: the guard passes again after the planted state is removed
+PASS  cleanup: no test role is left behind  - roles left=0
+PASS  cleanup: no test object is left behind  - objects left=0
+PASS  cleanup: no test type is left behind  - types left=0
+PASS  cleanup: no default-ACL row for a test role is left behind  - ACL rows left=0
+PASS  cleanup: no test foreign server is left behind  - servers left=0
+
+[ddl-role-guard-negative-control] 27/28 checks passed
+[ddl-role-guard-negative-control] harness stopped

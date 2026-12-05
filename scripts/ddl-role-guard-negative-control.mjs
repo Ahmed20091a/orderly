@@ -88,6 +88,21 @@
 //   DDL_GUARD_PREEXISTING_EXTENSION=1 -- install hstore before step 8,
 //     so the pre-existence check must refuse it and cleanup must not
 //     delete it.
+//   DDL_GUARD_UNEXPECTED_ERROR=1 -- throw an untagged (unexpected) error
+//     mid-test, after step 7. The run must record "run: no unexpected
+//     error" as FAIL, still clean up, still finish and stop, and exit
+//     non-zero -- proving the unexpected-error path never passes as success.
+//
+// Run-cycle contract, continued (FIX-10): the harness lifecycle itself
+// is protected. startServer() and freshDb() run inside the outer try
+// (not at module top level), with serverStarted recorded after
+// startServer() succeeds, so an initialization failure is recorded as a
+// failing check instead of dying silently with a possibly running server.
+// suite.finish() and stopServer() run in an independent guaranteed path:
+// stopServer() sits in finish()'s finally, so the server always shuts
+// down even if finish() throws. A failure in cleanup, in the guard after
+// cleanup, or in harness shutdown is itself a FAIL. The exit code follows
+// the checks (failedChecks > 0 means exit 1), not just finish().
 //
 // Run-cycle contract (FIX-06): an injected failure is an EXPECTED outcome,
 // not a crash. It is thrown tagged with its kind, caught explicitly, and
@@ -140,9 +155,16 @@ const check = (title, ok, detail = "") => {
   suite.check(title, ok, detail);
 };
 
-await startServer();
-const db = await freshDb();
-const o = db.owner;
+// FIX-10: harness lifecycle state. startServer() and freshDb() run inside
+// the outer try below, not here: an initialization failure is then
+// recorded as a failing check instead of dying silently with no report
+// and a possibly running server. serverStarted is recorded after
+// startServer() succeeds; stopServer() is safe to call even when it is
+// false (it no-ops on empty state), so the shutdown path runs
+// unconditionally in the outer finally.
+let serverStarted = false;
+let db = null;
+let o = null;
 let planted = false;
 // FIX-05 bookkeeping: was the hstore extension created by THIS test run?
 // Cleanup drops it only when the answer is yes. A pre-existing extension
@@ -161,10 +183,6 @@ function failInjected(kind, message) {
   throw error;
 }
 let expectedFailure = null;
-if (process.env.DDL_GUARD_PREEXISTING_EXTENSION === "1") {
-  await o.query(`create extension if not exists ${PROBE_BASE} with schema public`);
-  extensionPreexisting = true;
-}
 
 async function dropRoleIfExists(role) {
   await o.query(`drop role if exists ${role}`);
@@ -269,6 +287,17 @@ async function ownedObjectCount(role) {
 async function canCreate(role) {
   return (await o.query(`select has_schema_privilege($1, 'public', 'CREATE') ok`, [role])).rows[0].ok;
 }
+
+// FIX-10: initialization inside the protected scope.
+try {
+  await startServer();
+  serverStarted = true;
+  db = await freshDb();
+  o = db.owner;
+  if (process.env.DDL_GUARD_PREEXISTING_EXTENSION === "1") {
+    await o.query(`create extension if not exists ${PROBE_BASE} with schema public`);
+    extensionPreexisting = true;
+  }
 
 try {
   // 1. Baseline: untouched database, guard passes.
@@ -384,6 +413,13 @@ try {
     !member.violations.some((v) => v.includes(GROUP_ROLE)) && member.warnings.some((w) => w.includes(GROUP_ROLE)),
     member.violations.join(" | "),
   );
+  // FIX-11: unexpected-error scenario. A plain (untagged) error thrown
+  // mid-test: the catch must record "run: no unexpected error" as FAIL,
+  // cleanup/finish/stop must still run, and the exit code must be
+  // non-zero -- proving the unexpected-error path never passes as success.
+  if (process.env.DDL_GUARD_UNEXPECTED_ERROR === "1") {
+    throw new Error("unexpected error (DDL_GUARD_UNEXPECTED_ERROR=1): simulated unexpected failure mid-test");
+  }
 
   // 8. Planted danger: wide defaults for all three recipients, then objects
   //    really created as that role, including the extra object types.
@@ -615,7 +651,28 @@ if (expectedFailure) {
     expectedFailure.message,
   );
 }
-
-suite.finish();
-await stopServer();
-console.log("[ddl-role-guard-negative-control] harness stopped");
+} catch (error) {
+  // FIX-10: an initialization failure (startServer/freshDb) or anything
+  // else that escaped the inner blocks: record it as a failure, never
+  // swallow it. serverStarted tells whether a server was left running.
+  check("run: initialization completed without an unexpected error", false, `serverStarted=${serverStarted}; ${error?.message ?? String(error)}`);
+} finally {
+  // FIX-10: finish() and stopServer() run in an independent guaranteed
+  // path: stopServer() sits in finish()'s finally, so the server always
+  // shuts down even if finish() throws. A failure in either is itself a FAIL.
+  try {
+    suite.finish();
+  } catch (error) {
+    check("run: suite.finish() completed", false, error?.message ?? String(error));
+  } finally {
+    try {
+      await stopServer();
+    } catch (error) {
+      check("harness: stopServer() completed", false, error?.message ?? String(error));
+    }
+    console.log("[ddl-role-guard-negative-control] harness stopped");
+  }
+  // The exit code follows the checks, not just finish(): finish() may
+  // have thrown before setting it.
+  if (failedChecks > 0) process.exitCode = 1;
+}

@@ -256,7 +256,20 @@ detects the unsafe state, on a real database (44 checks):
    result. All four runs, via `npm run test:ddl-role-guard`, exit 0:
    normal (guard 5/5, negative control 44/44), `roles2` (16/16),
    `midplant` (31/31), pre-existing extension (30/30, refusal proven
-   and the extension still present).
+   and the extension still present). A fifth scenario
+   (`DDL_GUARD_UNEXPECTED_ERROR=1`) throws an untagged error mid-test:
+   the run records `run: no unexpected error` as FAIL, still cleans up,
+   still finishes and stops, and exits 1 (27/28) -- proving the
+   unexpected-error path never passes as success. Harness lifecycle
+   (FIX-10): `startServer()` and `freshDb()` run inside the outer try,
+   with `serverStarted` recorded after `startServer()` succeeds, so an
+   initialization failure is recorded as a failing check; `stopServer()`
+   sits in `suite.finish()`'s finally, so the server always shuts down
+   even if `finish()` throws; the exit code follows the checks. The raw
+   logs of all five runs -- command, exit code, assertion counts,
+   injection verdict, every cleanup line, `harness stopped` -- are kept
+   in `docs/RUNS/shopify-13-round5.log` (FIX-12), not just summarized in
+   chat. Production DDL-role identity stays UNVERIFIED (see above).
 
 Cleanup note: revoking a function's `PUBLIC` execute leaves a residual
 `{role=X/role}` default-ACL row (the owner's own `EXECUTE`), and `DROP ROLE`
