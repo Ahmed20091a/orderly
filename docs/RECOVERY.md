@@ -1,24 +1,29 @@
 # Recovery notes (what the backup does and does not hold)
 
-Written 2026-12-02 (v10.1.39). Plain steps, no secret values. The encrypted backup was restored and verified in restore-drill run 47362047710 on 2026-12-04 against an isolated PostgreSQL 17 database; restored counts and SHA-256 checksums matched the encrypted baseline. Most recently, manual restore-drill run 47472175691 on 2026-12-05 (03:15:03Z-03:15:40Z, success, on the 120-minute gate) decrypted using RESTORE_AGE_KEY, the secondary recipient's private key held as a GitHub Actions secret, and passed the same checks.
+Written 2026-12-02 (v10.1.39). Plain steps, no secret values. The encrypted backup was restored and verified in restore-drill run 47362047710 on 2026-12-04 against an isolated PostgreSQL 17 database; restored counts and SHA-256 checksums matched the encrypted baseline. Most recently, manual restore-drill run 47489523499 on 2026-12-05 (06:33:12Z-06:34:10Z, success, on the 120-minute gate, snapshot age 13 minutes) drilled the artifact of scheduled run 47488366832, made under the deployed 15-minute schedule with the guard. Before that, run 47472175691 (03:15:03Z-03:15:40Z, success) passed the same checks.
 
 ## What the backup holds
 
 The db-backup workflow schedules:
-- One daily run.
-- A run at minute 23 of every hour (cron `23 * * * *`). Best-effort: GitHub sometimes fires it
-  late or skips a slot. There is no guard step.
-- Seven-day retention for hourly artifacts.
+- One daily run at `17 2 * * *`, not guarded: it always backs up.
+- A run every 15 minutes (cron `*/15 * * * *`). Best-effort: GitHub sometimes fires it late or
+  skips a slot. Each of these runs goes through a guard job first: it reads the newest
+  non-expired `orderly-prod-backup` artifact and skips the backup when that artifact is under
+  50 minutes old. The guard counts artifacts, never runs, because a guard-skipped run concludes
+  success but uploads nothing. A manual dispatch backs up unless it is sent with the
+  `guard_test` input set to true.
+- Seven-day retention for artifacts made by the `*/15` schedule.
 - Thirty-day retention for daily and manual artifacts.
 
 The restore-drill workflow runs weekly and can also be started
-manually. It selects the latest scheduled `db-backup` run: that run
-must be completed successfully and have an available, non-expired
-artifact, or the drill fails. If the latest scheduled run failed, is
-queued or is in progress, the drill does not fall back to an older
-successful run or a manually created artifact. It requires the
-snapshot to be under 120 minutes old, measured from `snapshot_epoch`
-in `backup-metadata.txt`.
+manually. It walks the scheduled `db-backup` runs newest first and uses
+the newest one with an available, non-expired artifact. A completed,
+successful scheduled run with no artifact is a guard-skipped run, and it
+is passed over. Any other state fails the drill: if the newest scheduled
+run failed, is queued or is in progress, the drill stops and does not
+fall back to an older successful run or a manually created artifact. It
+requires the snapshot to be under 120 minutes old, measured from
+`snapshot_epoch` in `backup-metadata.txt`.
 
 These are configured schedules, not proof that jobs are currently
 running. GitHub Actions billing restrictions may prevent execution.
@@ -33,10 +38,12 @@ yet established — the cron moved to `23 * * * *` in commit ce65bf49 at
 Update 2026-12-05 04:30Z: the 03:23Z and 04:23Z slots produced no run at all — two scheduled
 fires in about five hours since the hourly cron was added. GitHub delays or drops scheduled
 slots; the schedule is best-effort. No recovery-point number is claimed: the 1-2 hour figure
-previously stated here is withdrawn. A 15-minute schedule with a guard step was drafted and is
-not deployed. Update 05:10Z: scheduled run 47478876976 (04:29:00Z) succeeded and the manual
-drill 47479942323 passed on its artifact.
-`pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; hourly runs keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts (note: `schema_md5` is a limited column-metadata fingerprint, not a full schema-definition fingerprint), and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`, which prints only table names with PASS/FAIL. The bundle also carries `prod-extensions.txt`, compared against the restored database in two parts (extensions on both sides must match exactly; Supabase-managed production-only extensions and the workflow-created restore-only `pg_trgm` are recorded as expected differences, anything else fails), and `prod-schema.sql`, diffed against a fresh schema-only dump of the restored database to prove policy, function, trigger, and index definitions match.
+previously stated here is withdrawn. Update 06:35Z: the deployed workflow is now the 15-minute
+cron `*/15 * * * *` with the artifact-based guard, plus the unguarded daily run; the hourly cron
+is gone. Scheduled run 47488366832 (06:19:59Z, head 796ef73) made artifact 15919357782 (213,124
+bytes, created 06:21:28Z, expires 2026-12-12T06:21:27Z, seven days) with the guard deciding to
+run, and drill 47489523499 passed on it with a 13-minute snapshot age.
+`pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; `*/15` runs keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts (note: `schema_md5` is a limited column-metadata fingerprint, not a full schema-definition fingerprint), and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`, which prints only table names with PASS/FAIL. The bundle also carries `prod-extensions.txt`, compared against the restored database in two parts (extensions on both sides must match exactly; Supabase-managed production-only extensions and the workflow-created restore-only `pg_trgm` are recorded as expected differences, anything else fails), and `prod-schema.sql`, diffed against a fresh schema-only dump of the restored database to prove policy, function, trigger, and index definitions match.
 Included: all app tables (33) with RLS policies, functions, triggers, and `auth.users`, `auth.identities`, `auth.mfa_factors` (admin TOTP factor).
 NOT included: Supabase dashboard settings, role passwords, Storage objects, Edge secrets, Vercel and GitHub settings.
 
