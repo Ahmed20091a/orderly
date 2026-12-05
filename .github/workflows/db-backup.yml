@@ -11,7 +11,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  issues: write
 concurrency:
   group: db-backup
   cancel-in-progress: false
@@ -70,12 +69,20 @@ jobs:
                   for label in hostname_labels
               )
           )
+          ALLOWED_SSLMODES = ("verify-full",)
+
+          # Alternative, only with explicit owner security approval:
+          # ALLOWED_SSLMODES = ("require", "verify-ca", "verify-full")
+
           if (parsed.scheme not in ("postgres", "postgresql")
                   or not valid_hostname or any(ch.isspace() for ch in hostname)
                   or port != 5432 or not parsed.path or parsed.path == "/"
                   or len(sslmodes) != 1
-                  or sslmodes[0] not in ("require", "verify-ca", "verify-full")):
-              raise SystemExit("BACKUP_DB_URL requires a valid hostname, port 5432 and sslmode=require, verify-ca, or verify-full")
+                  or sslmodes[0] not in ALLOWED_SSLMODES):
+              raise SystemExit(
+                  "BACKUP_DB_URL requires a valid hostname, port 5432 "
+                  "and an approved TLS verification mode"
+              )
           PY
 
           # Translate the validated URI to libpq variables and a private pgpass file.
@@ -111,12 +118,8 @@ jobs:
           pgpass.write_text(entry + ":" + pgpass_escape(password) + "\n", encoding="utf-8")
           pgpass.chmod(0o600)
 
-          # GITHUB_ENV persists safe connection fields to later steps; pg.env also
-          # exports them into this currently running shell without exposing password.
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              for key, value in values.items():
-                  if key != "PGSSLMODE":
-                      env.write(f"{key}={value}\n")
+          # Connection variables remain local to this backup step.
+          # Do not export production connection fields to later steps.
           Path("pg.env").write_text(
               "\n".join(f"export {key}={shlex.quote(value)}" for key, value in values.items()) + "\n",
               encoding="utf-8",
@@ -157,7 +160,17 @@ jobs:
           COMMIT;
           SQL
 
-          pg_dump --snapshot="$SNAPSHOT" \
+          pg_dump --snapshot="$SNAPSHOT" \          # Read-only production extension inventory. Recorded for the
+          # follow-up comparison with the local restore environment;
+          # not bundled into the encrypted artifact in this round.
+          psql -X -qAt -F'|' -v ON_ERROR_STOP=1 \
+            -c "SELECT extname, extversion, n.nspname
+                FROM pg_extension e
+                JOIN pg_namespace n ON n.oid = e.extnamespace
+                ORDER BY extname COLLATE \"C\"" \
+            > production-extensions.txt
+
+
             -Fc --no-owner -n public -n auth -f prod.dump
 
           printf '%s\n' "COMMIT;" "\\q" >&"${SNAPSHOT_EXPORTER[1]}"
@@ -175,8 +188,28 @@ jobs:
           psql $R -X -q -v ON_ERROR_STOP=1 -d postgres -c "create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin; create role supabase_admin nologin; create role authenticator nologin; create role dashboard_user nologin;"
           psql $R -X -q -v ON_ERROR_STOP=1 -d postgres -c "create database restoretest"
           psql $R -X -q -v ON_ERROR_STOP=1 -d restoretest -c "create schema extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists pg_trgm schema extensions;"
-          pg_restore $R --no-owner -d restoretest prod.dump 2> restore.log || true
-          if grep "error:" restore.log | grep -v 'schema "public" already exists'; then
+          set +e
+          pg_restore $R --no-owner -d restoretest prod.dump 2> restore.log
+          RESTORE_STATUS=$?
+          set -e
+
+          if [ "$RESTORE_STATUS" -ne 0 ]; then
+            # Accept ONLY the harmless 'schema "public" already exists' error.
+            # Any other non-zero exit is a failure.
+            if grep -E '(^|[[:space:]])pg_restore: error:' restore.log | grep -v 'schema "public" already exists'; then
+              echo "pg_restore failed with exit status $RESTORE_STATUS and unexpected errors"
+              cat restore.log
+              exit 1
+            fi
+            if ! grep -q -E '(^|[[:space:]])pg_restore: error:' restore.log; then
+              echo "pg_restore failed with exit status $RESTORE_STATUS but no error in log"
+              cat restore.log
+              exit 1
+            fi
+            echo "pg_restore exit $RESTORE_STATUS with only harmless 'schema public already exists' error, continuing"
+          fi
+
+          if grep -E '(^|[[:space:]])pg_restore: error:' restore.log | grep -v 'schema "public" already exists'; then
             echo "unexpected restore errors"
             exit 1
           fi
@@ -205,8 +238,20 @@ jobs:
           umask 077
           D=$(date -u +%Y%m%d-%H%M)
           tar -czf "orderly-prod-$D.bundle.tar.gz" prod.dump prod-checks.txt prod-core.txt
-          age -r "$BACKUP_AGE_RECIPIENT" -r "age1tm2zvwr0vt6x8jsm3e4zse2vh3qrwlxht495ylrufnt2lhtyk9aqd5trrr" \
-            -o "orderly-prod-$D.bundle.tar.gz.age" "orderly-prod-$D.bundle.tar.gz"
+          AGE_ARGS=(-r "$BACKUP_AGE_RECIPIENT")
+
+          # Optional secondary recipient.
+          # Enable only after the owner confirms its private-key custody.
+          INCLUDE_SECONDARY_AGE_RECIPIENT=false
+          SECONDARY_AGE_RECIPIENT="age1tm2zvwr0vt6x8jsm3e4zse2vh3qrwlxht495ylrufnt2lhtyk9aqd5trrr"
+
+          if [ "$INCLUDE_SECONDARY_AGE_RECIPIENT" = "true" ]; then
+            AGE_ARGS+=(-r "$SECONDARY_AGE_RECIPIENT")
+          fi
+
+          age "${AGE_ARGS[@]}" \
+            -o "orderly-prod-$D.bundle.tar.gz.age" \
+            "orderly-prod-$D.bundle.tar.gz"
           sha256sum "orderly-prod-$D.bundle.tar.gz.age" > "orderly-prod-$D.bundle.tar.gz.age.sha256"
           shred -u prod.dump prod-checks.txt prod-core.txt "orderly-prod-$D.bundle.tar.gz" || rm -f prod.dump prod-checks.txt prod-core.txt "orderly-prod-$D.bundle.tar.gz"
           mkdir out
@@ -223,6 +268,8 @@ jobs:
   alert:
     needs: backup
     if: failure()
+    permissions:
+      issues: write
     runs-on: ubuntu-latest
     steps:
       - name: Open an issue so the failure is visible

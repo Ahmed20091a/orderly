@@ -8,6 +8,11 @@ on:
   push:
     paths:
       - ".github/workflows/backup-selftest.yml"
+      - ".github/workflows/db-backup.yml"
+      - ".github/workflows/restore-drill.yml"
+      - "scripts/backup-checks.sql"
+      - "scripts/backup-core-checks.sql"
+      - "scripts/compare-backup-core-checks.py"
 permissions:
   contents: read
 jobs:
@@ -73,9 +78,67 @@ jobs:
           sha256sum -c demo.dump.sha256
           R="-h localhost -U postgres"
           psql $R -q -d postgres -c "create database restoredb"
-          pg_restore $R --no-owner -d restoredb demo.dump 2> restore.log || true
-          grep 'error:' restore.log | grep -v 'schema "public" already exists' && { echo 'unexpected restore errors'; exit 1; } || true
+          set +e
+          pg_restore $R --no-owner -d restoredb demo.dump 2> restore.log
+          RESTORE_STATUS=$?
+          set -e
+
+          if [ "$RESTORE_STATUS" -ne 0 ]; then
+            # Accept ONLY the harmless 'schema "public" already exists' error.
+            if grep -E '(^|[[:space:]])pg_restore: error:' restore.log | grep -v 'schema "public" already exists'; then
+              echo "pg_restore failed with exit status $RESTORE_STATUS and unexpected errors"
+              cat restore.log
+              exit 1
+            fi
+            if ! grep -q -E '(^|[[:space:]])pg_restore: error:' restore.log; then
+              echo "pg_restore failed with exit status $RESTORE_STATUS but no error in log"
+              cat restore.log
+              exit 1
+            fi
+            echo "pg_restore exit $RESTORE_STATUS with only harmless 'schema public already exists' error, continuing"
+          fi
+
+          if grep -E '(^|[[:space:]])pg_restore: error:' restore.log | grep -v 'schema "public" already exists'; then
+            echo "unexpected restore errors"
+            exit 1
+          fi
           psql $R -At -d restoredb -c "select 'orders', count(*), md5(string_agg(note, ',' order by id)) from public.orders_demo union all select 'refunds', count(*), md5(string_agg(amount::text, ',' order by id)) from public.refunds_demo" > restored-checks.txt
           cat restored-checks.txt
           diff src-checks.txt restored-checks.txt
           echo "DECRYPT AND RESTORE OK: restored copy matches the source (hash and row counts)"
+
+      - name: Comparator accepts good files and rejects bad ones
+        run: |
+          set -euo pipefail
+          HA=$(printf 'a%.0s' {1..64})
+          HB=$(printf 'b%.0s' {1..64})
+          HC=$(printf 'c%.0s' {1..64})
+          printf 'public.orders|2|%s\npublic.products|1|%s\n' "$HA" "$HB" > cmp-exp.txt
+          # 1. Identical input: exit 0
+          cp cmp-exp.txt cmp-same.txt
+          python3 scripts/compare-backup-core-checks.py cmp-exp.txt cmp-same.txt
+          # 2. Different row count: exit 1
+          printf 'public.orders|3|%s\npublic.products|1|%s\n' "$HA" "$HB" > cmp-count.txt
+          set +e; python3 scripts/compare-backup-core-checks.py cmp-exp.txt cmp-count.txt; RC=$?; set -e
+          [ "$RC" -eq 1 ] || { echo "row-count mismatch not detected (rc=$RC)"; exit 1; }
+          # 3. Different SHA-256: exit 1
+          printf 'public.orders|2|%s\npublic.products|1|%s\n' "$HC" "$HB" > cmp-hash.txt
+          set +e; python3 scripts/compare-backup-core-checks.py cmp-exp.txt cmp-hash.txt; RC=$?; set -e
+          [ "$RC" -eq 1 ] || { echo "hash mismatch not detected (rc=$RC)"; exit 1; }
+          # 4. Missing table: exit 1
+          printf 'public.orders|2|%s\n' "$HA" > cmp-missing.txt
+          set +e; python3 scripts/compare-backup-core-checks.py cmp-exp.txt cmp-missing.txt; RC=$?; set -e
+          [ "$RC" -eq 1 ] || { echo "missing table not detected (rc=$RC)"; exit 1; }
+          # 5. Extra table: exit 1
+          printf 'public.orders|2|%s\npublic.products|1|%s\npublic.extra|1|%s\n' "$HA" "$HB" "$HA" > cmp-extra.txt
+          set +e; python3 scripts/compare-backup-core-checks.py cmp-exp.txt cmp-extra.txt; RC=$?; set -e
+          [ "$RC" -eq 1 ] || { echo "extra table not detected (rc=$RC)"; exit 1; }
+          # 6. Empty file: exit 2
+          : > cmp-empty.txt
+          set +e; python3 scripts/compare-backup-core-checks.py cmp-exp.txt cmp-empty.txt; RC=$?; set -e
+          [ "$RC" -eq 2 ] || { echo "empty file not rejected (rc=$RC)"; exit 1; }
+          # 7. Malformed row: exit 2
+          printf 'public.orders|2\n' > cmp-malformed.txt
+          set +e; python3 scripts/compare-backup-core-checks.py cmp-exp.txt cmp-malformed.txt; RC=$?; set -e
+          [ "$RC" -eq 2 ] || { echo "malformed row not rejected (rc=$RC)"; exit 1; }
+          echo "COMPARATOR CHECKS OK: identical passes, all 6 bad inputs rejected with expected codes"
