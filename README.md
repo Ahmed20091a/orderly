@@ -18,17 +18,16 @@ npm run dev      # http://localhost:3000
 من غير أي إعداد، المشروع بيشتغل في **وضع تجريبي**: نفس الشاشات والتفاعلات، والبيانات بتتخزن في
 متصفحك فقط (`localStorage`). ده الوضع اللي بيشتغل في النسخة المنشورة للمعاينة.
 
-بيانات الدخول التجريبية:
-
-| الدور | البريد | كلمة السر |
-| --- | --- | --- |
-| بائع | `demo@orderly.app` | `demo1234` |
-| إدارة | `admin@orderly.app` | `admin1234` |
+حسابات البذرة في وضع التجربة (`demo@orderly.app` للبائع و`admin@orderly.app` للإدارة) مش هتقدر تدخل بيها
+بكلمة سر معروفة: كلمة السر بتتولد عشوائي وقت الـ build إلا لو حطيت `NEXT_PUBLIC_DEMO_SEED_PW` للبائع
+و`NEXT_PUBLIC_DEMO_SEED_ADMIN_PW` للإدارة (`src/lib/demo/store/core.ts`)، ومن غير الأخير حساب الإدارة
+مش بيتزرع خالص. أسهل طريق: اعمل حساب من `/register`.
 
 ## التشغيل على Supabase (الوضع الحقيقي)
 
-1. نفّذ ملفات المايجريشن بالترتيب في مشروع Supabase: `0001_init.sql` ثم `0002_seed.sql` ثم
-   `0003_security_hardening.sql` ثم `0004_round2_hardening.sql` ثم `0005_round3_hardening.sql` ثم `0006_round4_audit_nonempty.sql` ثم `0007_storefront_customers.sql` (التفاصيل في `supabase/README.md`).
+1. نفّذ كل ملفات المايجريشن بالترتيب الرقمي في مشروع Supabase: ابدأ بـ `0001_init.sql` وكمّل لآخر ملف
+   في `supabase/migrations` (`ls supabase/migrations | wc -l` بيقول عندك كام ملف في النسخة اللي معاك،
+   و`npm run test:migration-order` بيتأكد إن الترقيم متصل من غير فجوات ولا تكرار).
 2. انسخ `.env.example` إلى `.env.local` وحط:
    ```
    NEXT_PUBLIC_SUPABASE_URL=...
@@ -48,7 +47,7 @@ npm run dev      # http://localhost:3000
 - **Vitest** — اختبارات وحدة للتحقق والصلاحيات والحدود.
 
 قرارات اتشالت عن قصد: مفيش Framer Motion (الأنيميشن بـ CSS)، مفيش طبقة API زيادة (Server Actions
-مباشرة)، مفيش Playwright في النسخة الأولى.
+مباشرة).
 
 ## بنية المشروع
 
@@ -118,11 +117,11 @@ npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm test            # Vitest (وحدات + حراس المصدر + الوثائق)
 npm run build       # Next build
-npm run test:db     # 6 سكربتات على PostgreSQL حقيقي (embedded-postgres)
+npm run test:db     # سكربتات الداتابيز على PostgreSQL حقيقي (embedded-postgres) — السلسلة كلها معرّفة في test:db
 npm run test:e2e    # متصفح حقيقي على build إنتاج بوضع التجربة (يحتاج Chrome)
 ```
 
-سكربتات الداتابيز بتشغّل المايجريشن 0001 → 0004 على PostgreSQL حقيقي (embedded-postgres، مع pgcrypto)
+سكربتات الداتابيز بتشغّل كل المايجريشن بالترتيب (0001 لحد آخر ملف) على PostgreSQL حقيقي (embedded-postgres، مع pgcrypto)
 وبتبدّل الأدوار فعليًا (`authenticated` / `anon` / `service_role`): `test:rls` و`test:admin`
 (مستخدم عادي / أدمن AAL1 / أدمن AAL2) و`test:concurrency` (اتصالات متعددة حقيقية، مع تجربة ضابطة
 بدون القفل) و`test:privacy` (حقول صفحة التتبع) و`test:signup` و`test:orders` (تعديل ذري + وضع الصيانة).

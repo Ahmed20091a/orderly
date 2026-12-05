@@ -26,8 +26,10 @@ remain inside the encrypted bundle and must not be logged or uploaded separately
 1. The owner supplies the repository secret `RESTORE_AGE_KEY` for the manual workflow run.
 2. The workflow downloads the newest encrypted bundle and verifies its SHA-256.
 3. It decrypts the bundle using process substitution; the private key is not written to disk.
-4. It restores the dump into a disposable local PostgreSQL 17 database.
-   The drill currently tolerates a non-zero `pg_restore` exit (`restore-drill.yml` invokes it with `|| true`) because the schema and core-data comparison is the acceptance gate; a real recovery must not copy this tolerance, and every `pg_restore` error must be understood and explained before continuing.
+4. It restores the dump into a disposable local PostgreSQL 17 database with
+   `pg_restore --no-owner --exit-on-error`, after dropping the empty local `public` schema so the
+   archive's own `CREATE SCHEMA public` applies cleanly. No error is tolerated: any non-zero
+   `pg_restore` exit fails the drill before the comparisons run.
 5. It compares schema metadata and every public/auth table. The comparison fails for zero tables,
    a different table set, a count mismatch, or a SHA-256 mismatch. Each table prints expected and
    actual count/hash with PASS or FAIL.
