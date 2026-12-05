@@ -141,4 +141,5 @@ Raw logs ran 2026-12-05 16:54–16:57 EET on commit afa8c49 (see files
   (see the secrets rule above); `tests` and `database-security` jobs
   both succeeded. The fix (removing that example) is in the next
   commit, whose run is snapshotted in
-  `08-ci-exchange-checks-<run-id>.txt`.
+  `08-ci-exchange-checks-47533557571.txt` (run for commit 293d56b9,
+  conclusion success, all 3 jobs green).

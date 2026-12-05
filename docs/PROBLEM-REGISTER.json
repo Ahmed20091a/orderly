@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 16:06 EET (بند شوبيفاي 13 أُغلق: المراجعة النهائية Instinct/ChatGPT 100/100 APPROVED)",
+ "updated": "2026-12-05 17:02 EET (بند شوبيفاي 14: أدلة المراجعين أُضيفت في docs/RUNS/shopify-14/ — البند لسه open)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -121,7 +121,7 @@
     [
      "open",
      "أدلة المراجعين: اختبار قبول الأدمن وCI الأخضر موصوفين من غير لوجات خام",
-     "المراجع بيشوف وصف النتائج بس؛ اللوجات الخام (psql/CI) محفوظة في الحزم عندنا لكن مش متاحة للمراجع نفسه. تحفظ ChatGPT على بند شوبيفاي 11."
+     "المراجع بيشوف وصف النتائج بس؛ اللوجات الخام (psql/CI) محفوظة في الحزم عندنا لكن مش متاحة للمراجع نفسه. تحفظ ChatGPT على بند شوبيفاي 11. | الأدلة في المستودع — docs/RUNS/shopify-14/: README.md (الجرد + نتائج الخطوة 3)، 01-admin-mfa.log (test:admin 70/70 exit 0)، 02-aal1-matrix.log (19/19 exit 0)، 03-admin-gate-reverse.log (38/38 exit 0)، 04-admin-totp-signin.log (10/10 exit 0)، 05-live-admin-denied-NOT-RUNNABLE.md (مش قابل للتشغيل: لا يوجد DB_PASSWORD_FILE)، 06-shopify-admin-login-evidence.md (8 صور cloud-browser مفقودة من المستودع)، 07-ci-exchange-checks-47532547498.txt (رن afa8c49: FAILURE — secrets فشل على مثال URL في README، واتصلح)، 08-ci-exchange-checks-47533557571.txt (رن 293d56b9: success، 3 jobs خضرا)، 09-secrets-check.txt (فحص الأسرار نضيف قبل النشر). التشغيلات على الكوميت afa8c49، قاعدة اختبار محلية. البند يفضل open لحد ما المراجعين يدوا 100/100."
     ]
    ]
   },
