@@ -6,15 +6,12 @@ import { enforceClientLimit, enforceRateLimit, tooMany } from "@/lib/rate-limit"
 import { serviceRpc, supabaseServer } from "@/lib/supabase/server";
 import { toPublicOrder } from "@/lib/public-order";
 import { mapOrder } from "@/lib/api/map";
+import { ITEM_COLS, ORDER_COLS } from "@/lib/api/columns";
 import type { Order, OrderStatus, PublicOrder, Result } from "@/lib/types";
 import type { Database } from "@/lib/supabase/types";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 type ItemRow = Database["public"]["Tables"]["order_items"]["Row"];
-// Explicit column lists: every query names the fields mapOrder/mapItem actually read (db item 8).
-const ORDER_COLS =
-  "id,public_id,customer_name,customer_phone,customer_address,channel,notes,status,payment_status,payment_method,delivery_status,review_status,source,governorate,shipping_fee,discount,coupon_code,total,created_at,updated_at";
-const ITEM_COLS = "id,order_id,name,quantity,price,position";
 const ORDER_STATUSES = ["new", "confirmed", "shipped", "delivered", "cancelled", "returned"];
 
 function firstIssue(error: { issues: { message: string }[] }) {

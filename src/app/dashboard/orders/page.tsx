@@ -9,7 +9,7 @@ import { PendingOrders } from "@/components/dashboard/pending-orders";
 import { OrdersTable } from "@/components/dashboard/orders-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import { useApi } from "@/lib/api";
+import { dashboardBundleAction } from "@/app/actions/dashboard";
 import { cn, ORDER_STATUS_LABEL, formatNumber } from "@/lib/utils";
 import type { Order, OrderStatus, Seller } from "@/lib/types";
 
@@ -23,7 +23,6 @@ const filters: { value: string; label: string }[] = [
 
 export default function OrdersPage() {
   const toast = useToast();
-  const api = useApi();
   const [orders, setOrders] = useState<Order[]>([]);
   const [seller, setSeller] = useState<Seller | null>(null);
   const [status, setStatus] = useState("all");
@@ -73,16 +72,19 @@ export default function OrdersPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.listOrders(), api.getSeller()]).then(([ordersResult, sellerResult]) => {
+    // One call instead of two: the orders and the seller row come back together.
+    dashboardBundleAction().then((result) => {
       if (!active) return;
-      if (ordersResult.ok) setOrders(ordersResult.data);
-      if (sellerResult.ok) setSeller(sellerResult.data);
+      if (result.ok) {
+        setOrders(result.data.orders);
+        setSeller(result.data.seller);
+      }
       setLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [api, reload]);
+  }, [reload]);
 
   const pending = useMemo(() => orders.filter((order) => order.reviewStatus === "pending"), [orders]);
 

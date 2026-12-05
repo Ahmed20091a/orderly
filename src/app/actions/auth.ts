@@ -263,15 +263,41 @@ export async function getSessionAction(): Promise<Session | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data: seller, error: sellerError } = await supabase
-    .from("sellers")
-    .select("store_name, status")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (sellerError) return null;
+  // One call for the seller row, the admin flag and the customer flag. Before this the
+  // dashboard layout made three or four sequential trips to the database on every
+  // request, and every one of them crossed from the function region to the database.
+  const { data: bundle, error: bundleError } = await supabase.rpc("session_bundle");
+  if (bundleError) {
+    // Never let a missing or failing bundle lock people out: fall back to the separate
+    // reads this replaced. Slower, same answer.
+    const { data: sellerRow, error: sellerError } = await supabase
+      .from("sellers")
+      .select("store_name, status")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (sellerError) return null;
+    const fallbackAdmin = (await readAccess(supabase)).admin;
+    const fallbackCustomer = !sellerRow && (await isCustomerUser(supabase, user.id));
+    if (!sellerRow && !fallbackCustomer && !fallbackAdmin) return null;
+    return {
+      userId: user.id,
+      email: user.email ?? "",
+      storeName: sellerRow?.store_name ?? "",
+      isAdmin: fallbackAdmin,
+      ...(fallbackCustomer ? { isCustomer: true } : {}),
+      ...(sellerRow?.status === "suspended" && !fallbackAdmin ? { suspended: true } : {}),
+      ...(sellerRow?.status === "pending" && !fallbackAdmin ? { pending: true } : {}),
+    };
+  }
 
-  const isAdmin = (await readAccess(supabase)).admin;
-  const isCustomer = !seller && (await isCustomerUser(supabase, user.id));
+  const state = (bundle ?? {}) as {
+    seller?: { store_name?: string | null; status?: string | null } | null;
+    is_admin?: boolean;
+    is_customer?: boolean;
+  };
+  const seller = state.seller ?? null;
+  const isAdmin = state.is_admin === true;
+  const isCustomer = !seller && state.is_customer === true;
   // Someone who came in through Google and has not chosen merchant or customer yet has no app session.
   if (!seller && !isCustomer && !isAdmin) return null;
   return {

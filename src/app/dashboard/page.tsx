@@ -8,12 +8,11 @@ import { ArrowLeft, ClipboardList, CreditCard, ExternalLink, FileText, Link2, Me
 import { SetupRedirect } from "@/components/dashboard/setup-redirect";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { OrdersTable } from "@/components/dashboard/orders-table";
-import { useApi } from "@/lib/api";
+import { dashboardBundleAction } from "@/app/actions/dashboard";
 import { cn, formatMoney, formatNumber } from "@/lib/utils";
 import type { Order, Seller } from "@/lib/types";
 
 export default function DashboardPage() {
-  const api = useApi();
   const [orders, setOrders] = useState<Order[]>([]);
   const [seller, setSeller] = useState<Seller | null>(null);
   const [limit, setLimit] = useState(50);
@@ -22,20 +21,22 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.listOrders(), api.getSeller(), api.getPlatformSettings(), api.getStoreSettings()]).then(
-      ([ordersResult, sellerResult, settings, storeResult]) => {
-        if (!active) return;
-        if (ordersResult.ok) setOrders(ordersResult.data);
-        if (sellerResult.ok) setSeller(sellerResult.data);
-        setLimit(settings.freePlanMonthlyOrders);
-        if (storeResult.ok) setStoreSlug(storeResult.data.slug ?? "");
-        setLoading(false);
-      },
-    );
+    // One call for the whole page. It used to be four actions in parallel, each of which
+    // authenticated on its own: eight trips to the database for one dashboard load.
+    dashboardBundleAction().then((result) => {
+      if (!active) return;
+      if (result.ok) {
+        setOrders(result.data.orders);
+        setSeller(result.data.seller);
+        setStoreSlug(result.data.store.slug ?? "");
+        setLimit(result.data.settings.freePlanMonthlyOrders);
+      }
+      setLoading(false);
+    });
     return () => {
       active = false;
     };
-  }, [api]);
+  }, []);
 
   const stats = useMemo(() => {
     const monthStart = new Date();

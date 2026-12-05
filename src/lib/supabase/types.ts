@@ -240,6 +240,7 @@ export interface Database {
       admin_set_seller_status: { Args: { p_seller_id: string; p_status: string }; Returns: undefined };
       admin_update_settings: { Args: { p_settings: Json }; Returns: undefined };
       admin_access: { Args: Record<string, never>; Returns: Json };
+      session_bundle: { Args: Record<string, never>; Returns: Json };
       admin_stats: { Args: Record<string, never>; Returns: Json };
       admin_get_settings: { Args: Record<string, never>; Returns: Json };
       admin_list_sellers: {
