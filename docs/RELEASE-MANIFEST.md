@@ -3,6 +3,14 @@
 One table that maps each state to its commit, database changes, deployments and evidence. Updated 2026-12-02 23:14 EET.
 No secrets here.
 
+Scope after v10.1.41: this manifest stops at v10.1.41 (2026-12-02 23:14 EET). From 2026-12-03 the
+per-release pack was replaced by docs/RUNNING-RECORD.md, on the owner's rule of 2026-12-03 14:41 EET
+recorded at the top of that file (keep every change in one collected package, not one-off items).
+RUNNING-RECORD.md is therefore authoritative after v10.1.41; its first versioned entry is v10.1.51.
+v10.1.42 to v10.1.50 exist only as commits in git history (the version bumps in src/lib/version.ts) and
+have no entry in either document, so their deployments and database changes are not recorded here.
+The code at the tip is v10.1.54 (src/lib/version.ts).
+
 | Release | Full commit | Vercel deployment | Cloudflare Worker |
 |---|---|---|---|
 | v10.1.41 (prod now, 23:11 EET) | 4320012b9abd00587ba527cc07509a9b98ff9cf4 | orderly-rxp5wsl38-ahmed-eid4.vercel.app | not rebuilt (mirror still v10.1.39); DB migration 0116 applied to prod |

@@ -2,16 +2,21 @@
 
 1. أنشئ مشروع جديد على [supabase.com](https://supabase.com) (الخطة المجانية كافية).
 2. من **SQL Editor** نفّذ ملف `migrations/0001_init.sql` بالكامل.
-3. نفّذ `migrations/0002_seed.sql` بعد ما تفتح السطر الأخير وتحط بريد حساب الإدارة بدل `you@example.com`.
-   بعدها نفّذ `migrations/0003_security_hardening.sql` ثم `migrations/0004_round2_hardening.sql` ثم `0005_round3_hardening.sql` بالترتيب.
+3. نفّذ `migrations/0002_seed.sql` زي ما هو (بيانات بذرة بس). متحطش أدمن من SQL: أول أدمن بيتعمل من
+   `/admin/bootstrap` برمز `ADMIN_BOOTSTRAP_TOKEN` (الخطوات في README الرئيسي)، وسطر الأدمن في
+   `0002_seed.sql` معلّق أصلًا.
+   بعدها نفّذ باقي الملفات في `migrations/` بالترتيب الرقمي لحد آخر ملف (عددهم في نسختك من
+   `ls migrations | wc -l`، و`npm run test:migration-order` بيتأكد إن الترقيم متصل من غير فجوات).
 4. من **Authentication → Providers** فعّل Email. لو عايز تسجيل فوري بدون تفعيل بريد، اقفل
    **Confirm email** (مناسب للتجربة، والأفضل تفتحه في الإنتاج).
 5. من **Project Settings → API** خد:
    - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon public key` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role key` → `SUPABASE_SERVICE_ROLE_KEY` (سيرفر فقط، عمره ما يوصل للمتصفح)
-6. حط القيم في `.env.local` وشغّل المشروع. التطبيق بيحوّل تلقائيًا من وضع التجربة لوضع Supabase
-   أول ما المتغيرين العامين يبقوا موجودين.
+6. حط القيم في `.env.local` وشغّل المشروع. وضع Supabase بيتفعّل لما `NEXT_PUBLIC_SUPABASE_URL` (لازم
+   https) و`NEXT_PUBLIC_SUPABASE_ANON_KEY` يبقوا الاتنين موجودين؛ واحد بس منهم بيرفض التشغيل، والإنتاج
+   مش بيرجع لوضع التجربة تلقائيًا لو الإعدادات ناقصة. وضع التجربة بيتفعّل بس بـ `NEXT_PUBLIC_DEMO_MODE=true`
+   وبشرط عدم وجود أي متغير Supabase. القاعدة في `src/lib/mode.ts` والأمثلة في `.env.example`.
 
 ## ملاحظات أمنية
 
