@@ -33,7 +33,7 @@ describe("sealed ciphertext cannot be forged by a seller who can write the colum
     d.setAAD(Buffer.from("paymob"));
     expect(() => d.setAuthTag(tag.subarray(0, 4))).toThrow();
   });
-  it("rejects a blob whose authentication tag is shorter than 16 bytes", () => {
+  it("rejects a blob truncated inside the tag region (authentication fails)", () => {
     const b = seal("paymob", { api_key: "x" }, env)!;
     const raw = Buffer.from(b, "base64url");
     const shortTag = Buffer.concat([raw.subarray(0, 12), raw.subarray(12, 16), raw.subarray(28)]);
@@ -44,6 +44,32 @@ describe("sealed ciphertext cannot be forged by a seller who can write the colum
     const raw = Buffer.from(b, "base64url");
     const four = Buffer.concat([raw.subarray(0, 12), raw.subarray(12, 16)]);
     expect(unseal("paymob", four.toString("base64url"), env)).toBeNull();
+  });
+  it("rejects a blob whose tag bytes were tampered with at full length", () => {
+    const b = seal("paymob", { api_key: "x" }, env)!;
+    const raw = Buffer.from(b, "base64url");
+    raw[20] ^= 1; // inside the 16-byte tag at bytes 12..27
+    expect(unseal("paymob", raw.toString("base64url"), env)).toBeNull();
+  });
+  it("rejects a blob whose ciphertext was tampered with", () => {
+    const b = seal("paymob", { api_key: "x" }, env)!;
+    const raw = Buffer.from(b, "base64url");
+    raw[30] ^= 1; // inside the body, past iv 12 + tag 16
+    expect(unseal("paymob", raw.toString("base64url"), env)).toBeNull();
+  });
+  it("returns null, without throwing, for blobs shorter than the iv plus tag", () => {
+    const b = seal("paymob", { api_key: "x" }, env)!;
+    const raw = Buffer.from(b, "base64url");
+    for (const len of [0, 1, 11, 12, 20, 27, 28]) {
+      const cut = raw.subarray(0, len).toString("base64url");
+      expect(() => unseal("paymob", cut, env)).not.toThrow();
+      expect(unseal("paymob", cut, env)).toBeNull();
+    }
+  });
+  it("still decrypts a blob sealed before the tag-length fix (format unchanged)", () => {
+    // Produced by the pre-fix implementation: iv 12 + tag 16 + body, key "k" x 40, aad "paymob".
+    const legacy = "ABEiM0RVZneImaq7TAy3z660XoCzJZ4nSRY1zDfKLOKgByVqWLO3mbwt03Onsn_a";
+    expect(unseal("paymob", legacy, env)).toEqual({ api_key: "legacy" });
   });
   it("rejects a bit-flipped genuine blob", () => {
     const b = seal("paymob", { api_key: "x" }, env)!;

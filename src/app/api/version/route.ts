@@ -16,8 +16,6 @@ export function GET() {
       short: commit === "unknown" ? "unknown" : commit.slice(0, 7),
       source: baked ? "build" : gitSha ? "vercel-git" : "unknown",
       builtAt: process.env.NEXT_PUBLIC_BUILD_TIME ?? null,
-      environment: process.env.VERCEL_ENV ?? "local",
-      deployment: process.env.VERCEL_URL ?? null,
       checkedAt: new Date().toISOString(),
     },
     { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } },
