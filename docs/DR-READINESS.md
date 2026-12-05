@@ -276,7 +276,7 @@ the two decryption-relevant values live only as GitHub Actions secrets (BACKUP_A
 the encryption recipient, RESTORE_AGE_KEY is the decryption identity); the private keys
 themselves are held by the owner, never in the repository.
 
-## h. Open decisions (undecided, recorded 2026-12-05)
+## h. Recorded decisions and open items (recorded 2026-12-05)
 
 A. `audit_log.actor_email` is excluded from the per-table checksum by an explicit
    owner-approved privacy policy. The restore drill verifies that `actor_email` is NULL on
