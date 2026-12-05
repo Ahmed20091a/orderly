@@ -7,6 +7,23 @@ Commands (read-only, GitHub REST API, public repo):
 Snapshot written: 2026-12-05 16:58:32 EET
 Commit under test: afa8c49a86d9901cae5a744581ea5dac045f9b21 (full SHA, verified as main head via list_commits before this snapshot)
 
+## What this file is — and is not (round 3 correction)
+This file is a GitHub REST API snapshot: the run object plus the jobs
+response (job names, conclusions, start/end times, and step names with
+their conclusions). It is NOT the runner's raw output: the Jobs API
+does not return step stdout/stderr, and no runner log is attached to
+this file. Do NOT cite this file as "raw CI logs".
+Attempt to get runner output (2026-12-05 17:29 EET): the log-download
+endpoint GET /repos/Ahmed20091a/orderly/actions/jobs/{job_id}/logs
+returns 403 without authentication, and the GitHub connector used for
+publishing exposes no tool that downloads job logs, so the actual step
+stdout/stderr could not be attached. The failing step here is identified
+by name and conclusion in the jobs JSON below ("فحص الأسرار في كل
+الملفات", conclusion failure); its command is `node scripts/oex check-secrets --all` (from
+.github/workflows/exchange-checks.yml), and the same command run locally
+produces the output in 09-secrets-check.txt — that is a local run of the
+same command, not the CI step's own stdout.
+
 ## Run 47532547498 (this snapshot's run — the commit that first published the step 1-2 README)
 Workflow: exchange-checks (.github/workflows/exchange-checks.yml)
 Run URL: https://github.com/Ahmed20091a/orderly/actions/runs/47532547498
@@ -38,7 +55,7 @@ Jobs:
 - PostgreSQL security and regression tests: status=completed conclusion=success started=2026-12-05T14:22:22Z completed=2026-12-05T14:24:30Z url=https://github.com/Ahmed20091a/orderly/actions/runs/47530148683/job/145705272730
 - secrets: status=completed conclusion=success started=2026-12-05T14:22:21Z completed=2026-12-05T14:22:34Z url=https://github.com/Ahmed20091a/orderly/actions/runs/47530148683/job/145705272770
 
-## Raw API responses (verbatim)
+## API responses (verbatim — run object + jobs list; no step stdout/stderr)
 ### Run object for 47532547498 (from the runs list response)
 {
   "id": 47532547498,

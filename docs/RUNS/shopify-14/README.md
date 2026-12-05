@@ -14,8 +14,11 @@ reservation was on Shopify item 11.
 
 This directory is the fix: every claimed result gets a raw-log file here,
 with the command, date, commit, exit code and verbatim output — no
-summary alone. This README (step 2) is only the index. The log files
-themselves are steps 3–4 and are NOT in this commit yet.
+summary alone. Exception: CI results get a GitHub API snapshot instead
+of a runner log, because the Jobs API returns no step stdout/stderr and
+no runner log could be attached (see the step-4 section and files
+07/08/10 — they say so explicitly). This README (step 2) is only the
+index. The log files themselves are steps 3–4 and are NOT in this commit yet.
 
 ## File convention (every evidence file must follow it)
 
@@ -101,7 +104,7 @@ made, not asserted in advance:
 - `04-admin-totp-signin.log` — A4, `npm run test:admin-totp-signin`
 - `05-live-admin-denied.log` — A5, or `05-live-admin-denied-NOT-RUNNABLE.md` stating exactly what blocks it (needs `DB_PASSWORD_FILE` / live prod DB)
 - `06-shopify-admin-login-evidence.md` — A7/C4: inventory of which screenshots exist in the repo and which `cloud-browser-*.png` files are still missing
-- `07-ci-exchange-checks-<run-id>.txt` — B1: raw CI snapshot (run id, commit, jobs + results)
+- `07-ci-exchange-checks-<run-id>.txt` — B1: GitHub API snapshot (run id, commit, jobs + step results). NOT runner output: the Jobs API returns no step stdout/stderr, and no runner log is attached (see files 07/08/10). Do not cite these files as "raw CI logs".
 - `item11/` — C1/C2/C3: the 11.3 raw logs (supersedes the planned
   `08-item11-11.3.log` / `09-item11-read-customers.log` names). See
   `item11/README.md` for the row-by-row index. The live-only parts
@@ -134,7 +137,9 @@ Raw logs ran 2026-12-05 16:54–16:57 EET on commit afa8c49 (see files
 - A5 live-admin-denied: NOT RUNNABLE (no DB_PASSWORD_FILE; literal
   error in 05-live-admin-denied-NOT-RUNNABLE.md). A6 real admin login /
   enrollment: owner-only. A7 Shopify admin screenshots: 8 named
-  cloud-browser PNGs missing from the repo (see 06 file).
+  cloud-browser PNGs missing from the repo (see 06 file). Round 3:
+  searched the whole machine — not available anywhere, never committed,
+  and NOT part of item 14's acceptance criteria (see 06).
 
 ## Step 4 — CI snapshot
 
@@ -147,7 +152,14 @@ Raw logs ran 2026-12-05 16:54–16:57 EET on commit afa8c49 (see files
   `08-ci-exchange-checks-47533557571.txt` (run for commit 293d56b9,
   conclusion success, all 3 jobs green).
 - `10-ci-exchange-checks-47533911006.txt`: run for commit 8e3cc3d,
-  conclusion success, all 3 jobs green. Full run, not a summary.
+  conclusion success, all 3 jobs green. Full API record of the run,
+  not a summary — but still an API snapshot, not runner output.
+- What the CI files are (round 3): files 07, 08 and 10 are GitHub REST
+  API snapshots (run object + jobs list: job/step names, conclusions,
+  timestamps). The Jobs API does not return step stdout/stderr, and the
+  log-download endpoint returns 403 without authentication while the
+  GitHub connector exposes no job-log download tool, so no runner log
+  is attached to any of them. Do not cite them as "raw CI logs".
 
 ## Round 2 (reviewer round 1: 68/100, NOT APPROVED)
 
@@ -163,3 +175,20 @@ Raw logs ran 2026-12-05 16:54–16:57 EET on commit afa8c49 (see files
   "truncated" copy the reviewer received was cut in the sending, not
   in these repo files.
 - File 09 was rewritten to tie its file count to a commit (see 09).
+
+## Round 3 (reviewer round 2: 78/100, NOT APPROVED)
+
+- 07/08/10: stated explicitly in each file that they are API snapshots,
+  not runner output (Jobs API returns no stdout/stderr; log download
+  returns 403 without auth; no connector tool downloads job logs), and
+  every "raw CI logs" description of them was removed.
+- 09 rewritten again: `git rev-parse HEAD` and `git status --short`
+  recorded before EACH run, and the old 689/690 difference explained
+  (the 09 file itself was written between the two old runs — see 09).
+- 01–04, 05 and item11/01–05: Command lines now show the exact runuser
+  invocation as user pgtest plus the wrapper script name; the redaction
+  phrase was corrected (nothing was redacted: 0 occurrences).
+- 06: the 8 screenshots were searched for on the whole machine — not
+  available anywhere, never committed — and stated as NOT part of item
+  14's acceptance criteria; the register rows shopify[11] and
+  shopify[13] say the same.

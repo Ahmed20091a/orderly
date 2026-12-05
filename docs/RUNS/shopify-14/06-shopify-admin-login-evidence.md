@@ -40,3 +40,17 @@ MISSING: cloud-browser-20261205-000544.png
   real data, and audit-log entries from real actions (A6,
   docs/admin-evidence.txt §5) are owner-only by that file's own words
   and were not attempted.
+
+## Round 3 — the 8 screenshots: searched, not available, not acceptance criteria
+Searched 2026-12-05 17:29 EET: `find /home/hatch -name "cloud-browser-*.png"`
+and `find /tmp -name "cloud-browser-*.png"` — no file with any of the 8
+names above exists anywhere on this machine, and none of them was ever
+committed to the repo (a fresh clone at cdbb7f33 contains only the 12
+descriptive PNGs listed above). So the 8 named screenshots are NOT
+available, and no copy can be attached.
+They are also NOT part of item 14's acceptance criteria: item 14 is
+about the admin acceptance test's raw logs and the CI snapshots (files
+01–05, 07–10). The Shopify admin login screenshots belong to the
+historical record of register row shopify[11] (closed by the owner's
+order on 5-12); their absence does not block item 14. The register rows
+shopify[11] and shopify[13] were corrected to say the same.

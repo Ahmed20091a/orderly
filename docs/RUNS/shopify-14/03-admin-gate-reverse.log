@@ -1,13 +1,17 @@
 Shopify item 14 — admin acceptance evidence (step 3)
 File: docs/RUNS/shopify-14/03-admin-gate-reverse.log
-Command: TMPDIR=/home/hatch/workspace/orderly-item14/.tmp npm run test:admin-gate-reverse   (run as user pgtest via runuser; embedded-postgres refuses root)
+Wrapper: /tmp/shopify14-run-tests.sh (run as root; invocation `run_one 03 admin-gate-reverse test:admin-gate-reverse 03-admin-gate-reverse.log`)
+Command (the exact command that ran the test — as user pgtest via runuser, because embedded-postgres refuses root):
+  runuser -u pgtest -- env HOME=/home/pgtest TMPDIR=/home/hatch/workspace/orderly-item14/.tmp PATH="$PATH" bash -c "cd '/home/hatch/workspace/orderly-item14' && npm run test:admin-gate-reverse" > /tmp/shopify14-raw-admin-gate-reverse.txt 2>&1
 Date: 2026-12-05 16:56:21 EET to 2026-12-05 16:56:35 EET
 Commit: afa8c49a86d9901cae5a744581ea5dac045f9b21
 Environment: local run, embedded PostgreSQL (pg-harness startServer/freshDb), work copy /home/hatch/workspace/orderly-item14, tests run as pgtest with TMPDIR=/home/hatch/workspace/orderly-item14/.tmp
 Exit code: 0
 Assertions: [admin-gate-reverse] 38/38 checks passed;
 Verdict line: (none — plain pass/fail suite; see the checks-passed lines below)
---- raw output below (verbatim, except the redaction above) ---
+Redaction: none. The wrapper replaces the local embedded-test password (postgres:postgres@, the public default in scripts/lib/pg-harness.mjs) with postgres:<redacted>@ if it appears in the output; the raw output of this run contained 0 occurrences of that string, so no replacement was made and the output below is byte-for-byte the test's own output.
+Header correction (round 3, 2026-12-05): the Command line above replaces the short form (TMPDIR=... npm run ... / npx vitest run ...) which did not show the runuser invocation, and the Redaction line above replaces the phrase "verbatim, except the redaction above", which referred to a redaction that never happened. The raw output below is unchanged.
+--- raw output below (verbatim; nothing was redacted — see the Redaction line above) ---
 
 > orderly@0.1.0 test:admin-gate-reverse
 > node scripts/admin-gate-reverse-check.mjs

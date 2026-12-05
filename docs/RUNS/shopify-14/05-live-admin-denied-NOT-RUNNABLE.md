@@ -1,6 +1,9 @@
 Shopify item 14 — admin acceptance evidence (step 3): NOT RUNNABLE
 File: docs/RUNS/shopify-14/05-live-admin-denied-NOT-RUNNABLE.md
-Command attempted: node scripts/live-admin-denied-check.mjs   (run as user pgtest via runuser, DB_PASSWORD_FILE unset)
+Command attempted (the exact command — as user pgtest via runuser, DB_PASSWORD_FILE unset):
+  runuser -u pgtest -- env HOME=/home/pgtest TMPDIR=/home/hatch/workspace/orderly-item14/.tmp PATH="$PATH" bash -c "cd '/home/hatch/workspace/orderly-item14' && node scripts/live-admin-denied-check.mjs" > /tmp/shopify14-raw-live-admin-denied.txt 2>&1
+Wrapper: /tmp/shopify14-run-tests.sh (run as root; live-admin-denied block, after the four run_one calls)
+Header correction (round 3, 2026-12-05): the Command line above replaces the short form, which did not show the runuser invocation. The literal error below is unchanged.
 Date: 2026-12-05 16:57:02 EET to 2026-12-05 16:57:02 EET
 Commit: afa8c49a86d9901cae5a744581ea5dac045f9b21
 Environment: local run, work copy /home/hatch/workspace/orderly-item14

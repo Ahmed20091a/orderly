@@ -6,6 +6,20 @@ Commands (read-only, GitHub REST API, public repo):
 Snapshot written: 2026-12-05 17:01:37 EET
 Commit under test: 293d56b9cae2a65b7a601df11f13bf0fe052cfcd (full SHA, the commit that published the step-3 admin logs, the 07 CI snapshot, and the README secrets fix)
 
+## What this file is — and is not (round 3 correction)
+This file is a GitHub REST API snapshot: the run object plus the jobs
+response (job names, conclusions, start/end times, and step names with
+their conclusions). It is NOT the runner's raw output: the Jobs API
+does not return step stdout/stderr, and no runner log is attached to
+this file. Do NOT cite this file as "raw CI logs".
+Attempt to get runner output (2026-12-05 17:29 EET): the log-download
+endpoint GET /repos/Ahmed20091a/orderly/actions/jobs/{job_id}/logs
+returns 403 without authentication, and the GitHub connector used for
+publishing exposes no tool that downloads job logs, so the actual step
+stdout/stderr could not be attached. The jobs below (secrets 7 steps, tests 11 steps, PostgreSQL security and regression tests 31 steps) are
+listed with every step and its conclusion in the jobs JSON; the step
+outputs themselves are not in this file.
+
 ## Run 47533557571 (this snapshot's run)
 Workflow: exchange-checks (.github/workflows/exchange-checks.yml)
 Run URL: https://github.com/Ahmed20091a/orderly/actions/runs/47533557571
@@ -25,7 +39,7 @@ the tested code), so this run is the check that the fix worked. The
 conclusion above is what the API returned — if it is not success, do
 not cite it as green.
 
-## Raw API responses (verbatim)
+## API responses (verbatim — run object + jobs list; no step stdout/stderr)
 ### Run object for 47533557571 (from the runs list response)
 {
   "id": 47533557571,

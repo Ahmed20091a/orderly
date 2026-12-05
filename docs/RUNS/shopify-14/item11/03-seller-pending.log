@@ -1,13 +1,17 @@
 Shopify item 14 — item 11 evidence (round 2)
 File: docs/RUNS/shopify-14/item11/03-seller-pending.log
-Command: TMPDIR=/home/hatch/workspace/orderly-item14/.tmp npm run test:seller-pending   (run as user pgtest via runuser; embedded-postgres refuses root)
+Wrapper: /tmp/shopify14-run-item11.sh (run as root; invocation `run_one seller-pending npm 03-seller-pending.log test:seller-pending`)
+Command (the exact command that ran the test — as user pgtest via runuser, because embedded-postgres refuses root):
+  runuser -u pgtest -- env HOME=/home/pgtest TMPDIR=/home/hatch/workspace/orderly-item14/.tmp PATH="$PATH" bash -c "cd '/home/hatch/workspace/orderly-item14' && npm run test:seller-pending" > /tmp/shopify14-raw-item11-seller-pending.txt 2>&1
 Date: 2026-12-05 17:17:19 EET to 2026-12-05 17:17:33 EET
 Commit: 8e3cc3de87ce3ca17a497f6a3e06f8df370fcf00
 Environment: local run, embedded PostgreSQL (pg-harness) where the suite uses it, work copy /home/hatch/workspace/orderly-item14, tests run as pgtest with TMPDIR=/home/hatch/workspace/orderly-item14/.tmp
 Exit code: 0
 Assertions: [seller-pending] 77/77 checks passed;
 Verdict line: (none — plain pass/fail suite; see the checks-passed / test-summary lines below)
---- raw output below (verbatim, except the redaction above) ---
+Redaction: none. The wrapper replaces the local embedded-test password (postgres:postgres@, the public default in scripts/lib/pg-harness.mjs) with postgres:<redacted>@ if it appears in the output; the raw output of this run contained 0 occurrences of that string, so no replacement was made and the output below is byte-for-byte the test's own output.
+Header correction (round 3, 2026-12-05): the Command line above replaces the short form (TMPDIR=... npm run ... / npx vitest run ...) which did not show the runuser invocation, and the Redaction line above replaces the phrase "verbatim, except the redaction above", which referred to a redaction that never happened. The raw output below is unchanged.
+--- raw output below (verbatim; nothing was redacted — see the Redaction line above) ---
 
 > orderly@0.1.0 test:seller-pending
 > node scripts/seller-pending-check.mjs

@@ -6,6 +6,20 @@ Commands (read-only, GitHub REST API, public repo):
 Snapshot written: 2026-12-05 17:18:08 EET
 Commit under test: 8e3cc3de87ce3ca17a497f6a3e06f8df370fcf00 (full SHA — the commit that published the step-4 CI snapshot for the secrets fix and the register linkage)
 
+## What this file is — and is not (round 3 correction)
+This file is a GitHub REST API snapshot: the run object plus the jobs
+response (job names, conclusions, start/end times, and step names with
+their conclusions). It is NOT the runner's raw output: the Jobs API
+does not return step stdout/stderr, and no runner log is attached to
+this file. Do NOT cite this file as "raw CI logs".
+Attempt to get runner output (2026-12-05 17:29 EET): the log-download
+endpoint GET /repos/Ahmed20091a/orderly/actions/jobs/{job_id}/logs
+returns 403 without authentication, and the GitHub connector used for
+publishing exposes no tool that downloads job logs, so the actual step
+stdout/stderr could not be attached. The jobs below (tests 11 steps, secrets 7 steps, PostgreSQL security and regression tests 31 steps) are
+listed with every step and its conclusion in the jobs JSON; the step
+outputs themselves are not in this file.
+
 ## Run 47533911006 (this snapshot's run)
 Workflow: exchange-checks (.github/workflows/exchange-checks.yml)
 Run URL: https://github.com/Ahmed20091a/orderly/actions/runs/47533911006
@@ -17,15 +31,16 @@ Jobs:
 - secrets: status=completed conclusion=success started=2026-12-05T15:02:50Z completed=2026-12-05T15:02:55Z url=https://github.com/Ahmed20091a/orderly/actions/runs/47533911006/job/145716977843
 - PostgreSQL security and regression tests: status=completed conclusion=success started=2026-12-05T15:02:50Z completed=2026-12-05T15:04:55Z url=https://github.com/Ahmed20091a/orderly/actions/runs/47533911006/job/145716977940
 
-This is the FULL run, not a summary: the complete run object and the
-complete jobs response (every job, every step) are embedded verbatim
-below. Files 07 and 08 were verified the same way on 2026-12-05: their
+This file holds the FULL API record of the run (the complete run object
+and the complete jobs response — every job, every step — embedded verbatim
+below), not a summary. But it is still an API snapshot, not runner output:
+see the block above. Files 07 and 08 were verified the same way on 2026-12-05: their
 embedded jobs JSON was compared against fresh GitHub API responses and
 matched exactly (07: 3 jobs, secrets failure on the README example URL;
 08: 3 jobs, all success). If a reviewer was sent a cut-off copy, the
 cut happened in that sending, not in these files.
 
-## Raw API responses (verbatim)
+## API responses (verbatim — run object + jobs list; no step stdout/stderr)
 ### Run object for 47533911006
 {
   "id": 47533911006,
