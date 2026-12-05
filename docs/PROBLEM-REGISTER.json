@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 10:10 EET (قفل بند النسخ الاحتياطي data 6 وبند الحارس وبند التوثيق 100/100، وتنبيهات GitHub #10-#12؛ الـ cadence لسه مفتوح)",
+ "updated": "2026-12-05 12:07 EET (قفل بند شوبيفاي 13: حارس DDL + اختبار سلبي + CI أخضر 47507536490؛ بند شوبيفاي 14 لسه مفتوح)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -114,9 +114,9 @@
      "دخول admin.shopify.com من الجلسة المحفوظة 5-12 02:05 بدون passkey وبدون حظر: الرابط حوّل لوحده على /store/orderly-test-4hsdlotb والصفحة الرئيسية اتفتحت كاملة (Orders 2، Products، Customers، Analytics، الخطة dev) — لقطة محفوظة cloud-browser-20261205-000544.png | أُغلق 5-12 بأمر أحمد"
     ],
     [
-     "open",
+     "fixed",
      "افتراض: DDL الإنتاج يفضل شغال بدور postgres",
-     "لو دور تنفيذ migrations اتغير لدور تاني، لازم مراجعة default privileges من الأول — 0138 بيغطي FOR ROLE postgres بس. تحفظ ChatGPT على بند شوبيفاي 11."
+     "حارس DDL مستقل scripts/ddl-role-guard.mjs (4/4) + اختبار سلبي scripts/ddl-role-guard-negative-control.mjs (14/14: دور خطر مزروع اتكشف واترفض، ودورين حميدين — واسع بدون objects ومالك بدون صلاحيات واسعة — ما عملوش false positive) مربوط في test:db عبر test:ddl-role-guard، وtest:default-privileges زي ما هو 13/13، وtest:db كاملة خضرا محليًا؛ توثيق docs/DEFAULT-PRIVILEGES.md بإجراء تغيير الدور؛ CI أخضر exchange-checks run 47507536490 على commit 8839d30 (PostgreSQL security and regression tests success). تحفظ ChatGPT على بند شوبيفاي 11 — اتقفل بالحارس والاختبار السلبي وCI."
     ],
     [
      "open",
