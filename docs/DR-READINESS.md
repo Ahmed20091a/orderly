@@ -2,33 +2,43 @@
 
 ## Current operational status
 
-As of 2026-12-05 03:27 EET:
+As of 2026-12-05 03:30Z (05:30 EET). All times in this section are UTC, with EET where noted.
 
 - GitHub Actions execution: RUNNING. It was blocked from 23:15Z to 00:29Z by metered
   private-repository usage, and it started again when the repository became public at 00:29Z.
-- Hourly backup execution: FIRING HOURLY, LANDING ROUGHLY AN HOUR LATE. The hourly cron
-  (`0 * * * *`, now moved to `23 * * * *`) was added in commit 38143d6 at 2026-12-04T23:24Z;
-  before that the workflow had only the daily `17 2 * * *` cron, so the earlier
-  three-runs-in-three-days history (2026-12-03T04:34Z failure, 2026-12-04T03:44Z success,
-  2026-12-05T01:00Z success) was the daily cron firing late, not hourly runs being dropped.
-  The hourly cron did fire: run 47469960271 for the 02:00Z slot landed 02:51:24Z, 51 minutes
-  late. GitHub delays scheduled runs at the top of the hour; it is not dropping them. The
-  recovery point is in the 1-2 hour range. The 120-minute snapshot-age gate in the drill
-  measures the snapshot it actually drills, not the schedule. It matches the 1-2 hour
-  recovery point, because hourly runs land up to about an hour late.
-- Daily backup execution: NOT YET OBSERVED in this cycle. Its cron (`17 2 * * *`) has not come
-  round since Actions restarted.
-- Weekly restore drill execution: NOT YET OBSERVED. Its cron (`30 4 * * 0`) next falls on Sunday;
-  the drill runs recorded in sections a and e remain historical evidence.
-- Latest existing artifact: 15906126487 (`orderly-prod-backup`, 171,513 bytes, created
-  2026-12-05T01:02:03Z, expires 2026-12-12, the seven-day hourly retention).
-- Current artifact age: about 25 minutes at the time of this note.
+- Hourly schedule: OBSERVED TO FIRE AT LEAST ONCE. CONTINUOUS HOURLY EXECUTION: NOT YET
+  ESTABLISHED. The hourly cron (`0 * * * *`, now moved to `23 * * * *`) was added in commit
+  38143d6 at 2026-12-04T23:24Z; before that the workflow had only the daily `17 2 * * *`
+  cron, so the earlier three-runs-in-three-days history (2026-12-03T04:34Z failure,
+  2026-12-04T03:44Z success, 2026-12-05T01:00Z success) was the daily cron firing late, not
+  hourly runs being dropped. The one observed hourly run, 47469960271 for the 02:00Z slot,
+  started 02:51:24Z (51 minutes late) and FAILED on the pre-round-4 text. The hourly cron
+  moved to `23 * * * *` in commit ce65bf49 at 03:04Z; as of 03:30Z no run has fired under the
+  new cron. GitHub delays scheduled runs at the top of the hour; it is not dropping them.
+  When the schedule fires, the recovery point is in the 1-2 hour range. The 120-minute
+  snapshot-age gate in the drill measures the snapshot it actually drills, not the schedule.
+  It matches the 1-2 hour recovery point, because hourly runs land up to about an hour late.
+- Daily backup execution: OBSERVED. Run 47471670377, event `schedule`, started
+  2026-12-05T03:09:43Z, finished 03:11:24Z, success. The daily slot landed about 52 minutes
+  late. Its artifact `orderly-prod-backup` 15911981926 was created 03:11:20Z, 221,650 bytes,
+  30-day expiry.
+- Weekly restore drill execution: NOT YET OBSERVED AS A SCHEDULED RUN. Its cron
+  (`30 4 * * 0`) next falls on Sunday. A manual drill did run: run 47472175691,
+  `workflow_dispatch`, started 03:15:03Z, finished 03:15:40Z, success, on commit bc9727bf
+  (the 120-minute gate). That proves a manual drill on the current text, not the weekly
+  schedule.
+- Backup self-test execution: OBSERVED. Run 47471674921, event `push`, 03:09:46Z, success.
+- Latest existing artifact: 15911981926 (`orderly-prod-backup`, 221,650 bytes, created
+  2026-12-05T03:11:20Z, expires 2027-01-04, the thirty-day daily retention).
+- Current artifact age: about 19 minutes at 03:30Z.
 - Supabase PITR: UNVERIFIED.
 - Supabase Storage recovery: NOT COVERED.
 
-Historical successful runs remain historical evidence and are not proof of current operation; the
-hourly line above is the one that is observed, and it names its run id so it can be re-checked. The
-hourly run 47469960271 proves the schedule fires hourly, landing roughly an hour late.
+Historical successful runs remain historical evidence and are not proof of current operation.
+What is observed as of 03:30Z: the daily run 47471670377 succeeded 03:09:43Z-03:11:24Z; the
+hourly run 47469960271 failed on the pre-round-4 text; the new `23 * * * *` hourly cron
+(commit ce65bf49, 03:04Z) has no run yet; the manual drill 47472175691 succeeded
+03:15:03Z-03:15:40Z. Each run id is named so it can be re-checked.
 
 Read-only assessment. Nothing in this file changes production. This document records workflow evidence by run ID. Detailed production identifiers and timestamps are intentionally omitted.
 
@@ -59,8 +69,9 @@ functions 157, indexes 73, constraints 153, schema_md5 [digest withheld], plus
 `RESTORE CHECK OK: restored copy matches production`. The permanent-refund guard still fires on
 the restored copy (`REFUND GUARD OK`).
 
-`schema_md5` is a limited column-data check (column names, types, and defaults); it is not a
-full schema fingerprint — equal object counts do not prove equal definitions. The full definition
+`schema_md5` is a limited column-metadata fingerprint (column names, types, nullability,
+defaults, identity and generated properties); it is not a full schema-definition fingerprint
+— equal object counts do not prove equal definitions. The full definition
 proof is the `prod-schema.sql` diff, which compares the actual definitions of policies,
 functions, triggers, and indexes.
 
@@ -92,21 +103,23 @@ key, `pg_restore took 0 s`, `DRILL OK`. Its core numbers were taken from a backu
 
 ## d. What a complete recovery takes, and what is still missing
 
-Steps (from docs/RECOVERY.md, now exercised in part): download the newest artifact, decrypt with
-the owner's age key, create a new Supabase project, enable pgcrypto and pg_trgm,
-`pg_restore --no-owner -n public -n auth`, compare counts and SHA-256 core checksums, redo the Auth dashboard settings, set
-new API keys in Vercel, redeploy, `/api/health`, one login, admin sign-in (the TOTP factor comes
-back with the dump).
+Steps (from docs/RECOVERY.md, now exercised in part): download the newest artifact, verify its
+SHA-256 checksum, decrypt with the owner's age key, create a new Supabase project, enable
+pgcrypto and pg_trgm, `pg_restore --no-owner --exit-on-error`, compare counts and SHA-256 core
+checksums, redo the Auth dashboard settings, set new API keys in Vercel, redeploy, `/api/health`,
+one login, admin sign-in (the TOTP factor comes back with the dump).
 
 Measured timings: dump 38 s, restore under 1 s for this data size, encrypt under 1 s, artifact
-upload 2 s, whole job 74 s. Human steps (new project, auth settings, Vercel envs) are the real
-cost and are not timed anywhere.
+upload 2 s. Measured automated backup/restore workflow duration: approximately 74 seconds.
+End-to-end recovery time (RTO): not yet measured. Human steps (new project, auth settings,
+Vercel envs) are the real cost and are not timed anywhere.
 
 Still missing for a certified DR position:
 1. PITR: unverified (see c). With the configured hourly backup schedule operating, the intended
-   recovery point is the newest successful hourly artifact. In practice the schedule fires
-   hourly and lands roughly an hour late (run 47469960271: 51 minutes late), so the real
-   recovery point is in the 1-2 hour range. If hourly execution stops, the recovery point
+   recovery point is the newest successful hourly artifact. In practice the one observed hourly
+   run landed 51 minutes late and failed on the old text (run 47469960271, 02:51:24Z), and the
+   new `23 * * * *` cron has no run yet as of 03:30Z, so the recovery point is in the 1-2 hour
+   range only when the schedule fires. If hourly execution stops, the recovery point
    falls back to the newest available successful artifact, which may be the daily artifact
    and may be up to 24 hours old. The actual RPO is measured from `snapshot_epoch`,
    recorded in `backup-metadata.txt` at capture time, not from artifact creation time; the
@@ -197,8 +210,9 @@ redundancy:
 Cost, estimated from the recorded run durations (dump 38 s, encrypt under 1 s, upload 2 s, whole job
 74 s): if the hourly schedule fired every hour, 24 hourly runs plus one separate daily run would
 be approximately 31 minutes of runner time per day, or about 925 minutes in a 30-day month. This
-is an estimate of the configured schedule, not a measurement of future runs, and observed runs
-have been far fewer (about one scheduled run a day). Artifact storage at full cadence would be
+is an estimate of the configured schedule, not a measurement of future runs. Observed runs on
+2026-12-05 as of 03:30Z: the daily run succeeded 03:09:43Z, the one hourly run started 02:51:24Z
+and failed on the old text, and the new `23 * * * *` cron has no run yet. Artifact storage at full cadence would be
 about 168 hourly copies at 0.6 MB (~100 MB) plus 30 daily copies (~18 MB) against
 the 500 MB free allowance.
 
@@ -211,7 +225,8 @@ GitHub delays runs at the top of the hour.
 
 What it does not buy, and must not be read as: the project is still one database instance with no
 replica and no failover, so a regional or instance failure is still an outage until a restore
-finishes. RTO is unchanged (about 74 s of machine work plus the human steps in section d). Storage
+finishes. RTO: not yet measured (the 74 s is the automated workflow duration only; the human
+steps in section d are untimed). Storage
 objects, auth dashboard settings, external secrets and off-site retention are all still open, exactly
 as listed in sections b, c and d.
 
@@ -235,15 +250,27 @@ snapshot, `pg_dump`, isolated restore and comparison, encrypt, upload. Artifact 
 (`orderly-prod-backup`, 171,557 bytes, expires 2027-01-04, which is the 30-day retention a manual run
 gets). The alert job was skipped, as designed when the backup succeeds.
 
-So the cadence in section g can run again. The scheduled runs themselves are not yet observed: the
-first hourly run after this note is what proves the schedule, and this file should record it when it
-happens. Correction: the three-runs-in-three-days history was the daily cron firing late, not the
-hourly schedule failing — the hourly cron was only added in commit 38143d6 at 2026-12-04T23:24Z.
-It has since fired (run 47469960271, 51 minutes late for its 02:00Z slot). The hourly cron stays
-off the hour (`23 * * * *`) because GitHub delays scheduled runs at the top of the hour; it is
-not dropping them. The exposure that came with the fix: the workflows, their logs and the
+So the cadence in section g can run again. The scheduled runs observed since: the daily run
+47471670377 succeeded 03:09:43Z-03:11:24Z, and the one hourly run 47469960271 started 02:51:24Z
+and failed on the pre-round-4 text. The hourly cron moved to `23 * * * *` in commit ce65bf49 at
+03:04Z; as of 03:30Z no run has fired under the new cron, so continuous hourly execution is not
+yet established. The exposure that came with the fix: the workflows, their logs and the
 encrypted artifacts are public along with the repository. The workflow prints no secret and
 the artifact is age-encrypted, but the logs and the artifact are now readable by anyone.
+
+Owner decision, recorded 2026-12-05 (not a technical finding): the repository, workflows, logs
+and artifacts staying public is accepted. The reason is operational: GitHub Actions on the free
+plan only runs in a public repository, which is what unblocked the December 4 billing block.
+Encryption protects the bundle contents only while the private keys stay safe; table and schema
+names and workflow logs are visible by design and are accepted as public. The secondary age
+recipient stays always on: its private key is RESTORE_AGE_KEY, held as a GitHub Actions secret
+and used by the restore drill, which is the proven recovery path (manual drill run 47472175691
+decrypted with it, 03:15:03Z-03:15:40Z). Custody of the private key for the primary recipient
+(BACKUP_AGE_RECIPIENT) is NOT proven by any run — recovery is currently proven only via
+RESTORE_AGE_KEY, and confirming primary-key custody is an open owner item. Key-access policy:
+the two decryption-relevant values live only as GitHub Actions secrets (BACKUP_AGE_RECIPIENT is
+the encryption recipient, RESTORE_AGE_KEY is the decryption identity); the private keys
+themselves are held by the owner, never in the repository.
 
 ## h. Open decisions (undecided, recorded 2026-12-05)
 
@@ -253,3 +280,10 @@ A. `audit_log.actor_email` is excluded from the per-table checksum by design, an
 B. `scripts/backup-core-checks.sql` loads whole tables into memory with `string_agg` before
    hashing. That fails closed if it ever hits a memory limit, but no growth limit or
    chunked/streaming hashing migration has been decided yet.
+C. Storage, PITR and a real new-Supabase-project restore plan: not covered and not decided
+   (see b, c, d, f). A local PostgreSQL 17 restore does not prove a restore into a new
+   Supabase project.
+D. Custody of the private key for the primary age recipient (BACKUP_AGE_RECIPIENT): not
+   proven by any run. Recovery is currently proven only via RESTORE_AGE_KEY (the secondary
+   recipient's private key, held by the drill). Confirming primary-key custody is an owner
+   item; see the owner decision in section g.1.
