@@ -62,6 +62,11 @@ jobs:
           # artifact) is passed over. A failed, queued or in-progress run still fails
           # the drill, and a manual run or an older failed run is never used.
           ARTIFACT=""
+          ARTIFACT_ID=""
+          # The run list goes to a file, not a process substitution: a break out of a
+          # process substitution kills jq with SIGPIPE and prints a "Broken pipe"
+          # error line in the log of a run that in fact succeeded.
+          printf '%s' "$RUNS" | jq -c '[.workflow_runs[]] | sort_by(.created_at) | reverse | .[]' > scheduled-runs.jsonl
           while read -r RUN; do
             RUN_STATUS=$(printf '%s' "$RUN" | jq -r '.status')
             RUN_CONCLUSION=$(printf '%s' "$RUN" | jq -r '.conclusion')
@@ -83,17 +88,17 @@ jobs:
             ')
 
             if [ -n "$ARTIFACT" ]; then
+              ARTIFACT_ID=$(printf '%s' "$ARTIFACT" | jq -r '.id')
+              echo "Using backup artifact $ARTIFACT_ID from scheduled run $RUN_ID"
               break
             fi
             echo "Scheduled run $RUN_ID succeeded without a backup artifact (guard-skipped); checking the previous scheduled run"
-          done < <(printf '%s' "$RUNS" | jq -c '[.workflow_runs[]] | sort_by(.created_at) | reverse | .[]')
+          done < scheduled-runs.jsonl
 
           test -n "$ARTIFACT" || {
             echo "No scheduled run produced an available backup artifact"
             exit 1
           }
-
-          ARTIFACT_ID=$(printf '%s' "$ARTIFACT" | jq -r '.id')
 
           gh api \
             "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" \
