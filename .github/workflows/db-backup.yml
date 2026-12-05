@@ -27,7 +27,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install pg_dump 17 and age
         run: |
           sudo apt-get install -y curl ca-certificates gnupg lsb-release >/dev/null
@@ -135,14 +135,29 @@ jobs:
           }
           printf '%s\n' \
             "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;" \
-            "SELECT pg_export_snapshot();" \
+            "SELECT floor(extract(epoch FROM clock_timestamp()))::bigint || '|' || pg_export_snapshot();" \
             >&"${SNAPSHOT_EXPORTER[1]}"
 
-          IFS= read -r SNAPSHOT <&"${SNAPSHOT_EXPORTER[0]}"
+          IFS='|' read -r SNAPSHOT_EPOCH SNAPSHOT <&"${SNAPSHOT_EXPORTER[0]}"
+
+          if [[ ! "$SNAPSHOT_EPOCH" =~ ^[0-9]+$ ]]; then
+            echo "Could not obtain a valid snapshot timestamp"
+            exit 1
+          fi
+
           if [[ ! "$SNAPSHOT" =~ ^[0-9A-Fa-f-]+$ ]]; then
             echo "Could not obtain a valid exported snapshot"
             exit 1
           fi
+
+          printf 'snapshot_epoch=%s\nsource_event=%s\nsource_run_id=%s\nsource_sha=%s\n' \
+            "$SNAPSHOT_EPOCH" \
+            "$GITHUB_EVENT_NAME" \
+            "$GITHUB_RUN_ID" \
+            "$GITHUB_SHA" \
+            > backup-metadata.txt
+
+          chmod 600 backup-metadata.txt
 
           psql -X -qAt -F'|' -v ON_ERROR_STOP=1 -v snapshot="$SNAPSHOT" \
             > prod-checks.txt <<'SQL'
@@ -166,21 +181,40 @@ jobs:
           pg_dump --snapshot="$SNAPSHOT" \
             -Fc --no-owner -n public -n auth -f prod.dump
 
-          # Read-only production extension inventory. Recorded for the
-          # follow-up comparison with the local restore environment;
-          # not bundled into the encrypted artifact in this round.
+          pg_dump \
+            --snapshot="$SNAPSHOT" \
+            --schema-only \
+            --no-owner \
+            --no-privileges \
+            -n public \
+            -n auth \
+            -f prod-schema.sql
+
+          test -s prod-schema.sql
+
+          # Normalize the pg_dump version header: the production and local
+          # server minor versions differ, and the header is not a definition.
+          sed -i '/^-- Dumped from database version/d; /^-- Dumped by pg_dump version/d' prod-schema.sql
+
+          # Read-only production extension inventory. Bundled into the
+          # encrypted artifact and compared against the restored database.
           psql -X -qAt -F'|' -v ON_ERROR_STOP=1 \
             -c "SELECT extname, extversion, n.nspname
                 FROM pg_extension e
                 JOIN pg_namespace n ON n.oid = e.extnamespace
                 ORDER BY extname COLLATE \"C\"" \
-            > production-extensions.txt
+            > prod-extensions.txt
+
+          test -s prod-extensions.txt
 
           printf '%s\n' "COMMIT;" "\\q" >&"${SNAPSHOT_EXPORTER[1]}"
           wait "$SNAPSHOT_EXPORTER_PID"
           test -s prod.dump
           test -s prod-checks.txt
           test -s prod-core.txt
+          test -s prod-extensions.txt
+          test -s backup-metadata.txt
+          test -s prod-schema.sql
       - name: Restore locally and compare the same snapshot
         env:
           PGPASSWORD: restore
@@ -191,37 +225,54 @@ jobs:
           psql $R -X -q -v ON_ERROR_STOP=1 -d postgres -c "create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin; create role supabase_admin nologin; create role authenticator nologin; create role dashboard_user nologin;"
           psql $R -X -q -v ON_ERROR_STOP=1 -d postgres -c "create database restoretest"
           psql $R -X -q -v ON_ERROR_STOP=1 -d restoretest -c "create schema extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists pg_trgm schema extensions;"
-          set +e
-          pg_restore $R --no-owner -d restoretest prod.dump 2> restore.log
-          RESTORE_STATUS=$?
-          set -e
+          # The dump contains CREATE SCHEMA public, so drop the local one
+          # first and restore fail-fast instead of matching error text.
+          psql $R -X -q -v ON_ERROR_STOP=1 -d restoretest \
+            -c 'DROP SCHEMA public CASCADE'
 
-          if [ "$RESTORE_STATUS" -ne 0 ]; then
-            # Accept ONLY the harmless 'schema "public" already exists' error.
-            # Any other non-zero exit is a failure.
-            if grep -E '(^|[[:space:]])pg_restore: error:' restore.log | grep -v 'schema "public" already exists'; then
-              echo "pg_restore failed with exit status $RESTORE_STATUS and unexpected errors"
-              cat restore.log
-              exit 1
-            fi
-            if ! grep -q -E '(^|[[:space:]])pg_restore: error:' restore.log; then
-              echo "pg_restore failed with exit status $RESTORE_STATUS but no error in log"
-              cat restore.log
-              exit 1
-            fi
-            echo "pg_restore exit $RESTORE_STATUS with only harmless 'schema public already exists' error, continuing"
-          fi
+          pg_restore \
+            $R \
+            --no-owner \
+            --exit-on-error \
+            -d restoretest \
+            prod.dump
 
-          if grep -E '(^|[[:space:]])pg_restore: error:' restore.log | grep -v 'schema "public" already exists'; then
-            echo "unexpected restore errors"
-            exit 1
-          fi
+          echo "PG RESTORE OK"
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -c 'SET search_path = "$user", public, extensions' -f scripts/backup-checks.sql > restored-checks.txt
           diff -u prod-checks.txt restored-checks.txt
           echo "RESTORE CHECK OK: restored schema metadata matches baseline"
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-core-checks.sql > restored-core.txt
           python3 scripts/compare-backup-core-checks.py prod-core.txt restored-core.txt
           echo "CORE CHECK OK: per-table row counts and SHA-256 checksums match baseline"
+
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest \
+            -c "SELECT e.extname, e.extversion, n.nspname
+                FROM pg_extension e
+                JOIN pg_namespace n ON n.oid = e.extnamespace
+                ORDER BY e.extname COLLATE \"C\"" \
+            > restored-extensions.txt
+
+          diff -u prod-extensions.txt restored-extensions.txt
+
+          echo "EXTENSION CHECK OK"
+
+          pg_dump \
+            $R \
+            --schema-only \
+            --no-owner \
+            --no-privileges \
+            -d restoretest \
+            -n public \
+            -n auth \
+            -f restored-schema.sql
+
+          # Same version-header normalization as the production dump.
+          sed -i '/^-- Dumped from database version/d; /^-- Dumped by pg_dump version/d' restored-schema.sql
+
+          diff -u prod-schema.sql restored-schema.sql
+
+          echo "SCHEMA DEFINITION CHECK OK"
+
           N=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest -c "select count(*) from public.order_refunds")
           echo "order_refunds rows in restored copy: $N"
           set +e
@@ -233,14 +284,16 @@ jobs:
           set -e
           echo "refund guard negative-control result captured"
           case "$OUT" in *refund_records_are_permanent*) echo "REFUND GUARD OK";; *) echo "refund guard missing"; exit 1;; esac
-      - name: Encrypt dump and both comparison baselines
+      - name: Encrypt dump, baselines, extensions, and metadata
         env:
           BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
         run: |
           set -euo pipefail
           umask 077
           D=$(date -u +%Y%m%d-%H%M)
-          tar -czf "orderly-prod-$D.bundle.tar.gz" prod.dump prod-checks.txt prod-core.txt
+          tar -czf "orderly-prod-$D.bundle.tar.gz" \
+            prod.dump prod-checks.txt prod-core.txt \
+            prod-extensions.txt backup-metadata.txt prod-schema.sql
 
           # Two recipients, always. The secondary recipient's private key is
           # RESTORE_AGE_KEY, the key the restore drill holds: a bundle
@@ -250,11 +303,11 @@ jobs:
           age -r "$BACKUP_AGE_RECIPIENT" -r "age1tm2zvwr0vt6x8jsm3e4zse2vh3qrwlxht495ylrufnt2lhtyk9aqd5trrr" \
             -o "orderly-prod-$D.bundle.tar.gz.age" "orderly-prod-$D.bundle.tar.gz"
           sha256sum "orderly-prod-$D.bundle.tar.gz.age" > "orderly-prod-$D.bundle.tar.gz.age.sha256"
-          shred -u prod.dump prod-checks.txt prod-core.txt "orderly-prod-$D.bundle.tar.gz" || rm -f prod.dump prod-checks.txt prod-core.txt "orderly-prod-$D.bundle.tar.gz"
+          shred -u prod.dump prod-checks.txt prod-core.txt prod-extensions.txt backup-metadata.txt prod-schema.sql "orderly-prod-$D.bundle.tar.gz" || rm -f prod.dump prod-checks.txt prod-core.txt prod-extensions.txt backup-metadata.txt prod-schema.sql "orderly-prod-$D.bundle.tar.gz"
           mkdir out
           mv orderly-prod-*.bundle.tar.gz.age orderly-prod-*.bundle.tar.gz.age.sha256 out/
       - name: Keep the encrypted copy (hourly 7 days, daily 30 days)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: orderly-prod-backup
           path: out/*

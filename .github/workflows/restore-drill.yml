@@ -1,6 +1,8 @@
 name: restore-drill
 # Weekly, plus manual. Proves the real encrypted backup opens with the owner's key and restores
 # into an isolated PostgreSQL 17 container. It never connects to production.
+# It drills the artifact of the latest successful scheduled db-backup run and requires the
+# snapshot to be under 60 minutes old, measured from snapshot_epoch in backup-metadata.txt.
 on:
   workflow_dispatch:
   schedule:
@@ -21,7 +23,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Stop early if the owner key is not set
         env:
           RESTORE_AGE_KEY: ${{ secrets.RESTORE_AGE_KEY }}
@@ -35,45 +37,54 @@ jobs:
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update >/dev/null
           sudo apt-get install -y postgresql-client-17 age >/dev/null
-      - name: Download newest encrypted backup
+      - name: Download artifact of latest successful scheduled backup
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ARTIFACT=$(gh api \
-            "repos/$GITHUB_REPOSITORY/actions/artifacts?name=orderly-prod-backup&per_page=100" \
-            --jq '[.artifacts[] | select(.expired == false)] |
-                  sort_by(.created_at) | last // empty')
 
-          test -n "$ARTIFACT" || {
-            echo "No non-expired backup artifact found"
+          RUNS=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/db-backup.yml/runs?event=schedule&per_page=100")
+
+          LATEST_RUN=$(printf '%s' "$RUNS" | jq -c '
+            [.workflow_runs[]]
+            | sort_by(.created_at)
+            | last // empty
+          ')
+
+          test -n "$LATEST_RUN" || {
+            echo "No scheduled db-backup run found"
             exit 1
           }
 
-          ID=$(printf '%s' "$ARTIFACT" | jq -r '.id')
-          CREATED=$(printf '%s' "$ARTIFACT" | jq -r '.created_at')
+          RUN_STATUS=$(printf '%s' "$LATEST_RUN" | jq -r '.status')
+          RUN_CONCLUSION=$(printf '%s' "$LATEST_RUN" | jq -r '.conclusion')
+          RUN_ID=$(printf '%s' "$LATEST_RUN" | jq -r '.id')
 
-          test -n "$ID" && test "$ID" != "null"
-          test -n "$CREATED" && test "$CREATED" != "null"
-
-          CREATED_EPOCH=$(date -u -d "$CREATED" +%s)
-          NOW_EPOCH=$(date -u +%s)
-          AGE_SECONDS=$((NOW_EPOCH - CREATED_EPOCH))
-
-          MAX_AGE_SECONDS=5400
-
-          if [ "$AGE_SECONDS" -lt 0 ] ||
-             [ "$AGE_SECONDS" -gt "$MAX_AGE_SECONDS" ]; then
-            echo "Backup artifact is outside the permitted age"
-            echo "Age seconds: $AGE_SECONDS"
-            echo "Maximum seconds: $MAX_AGE_SECONDS"
+          if [ "$RUN_STATUS" != "completed" ] || [ "$RUN_CONCLUSION" != "success" ]; then
+            echo "Latest scheduled backup run did not complete successfully"
             exit 1
           fi
 
-          echo "Selected backup age: $AGE_SECONDS seconds"
+          ARTIFACTS=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100")
+
+          ARTIFACT=$(printf '%s' "$ARTIFACTS" | jq -c '
+            [.artifacts[]
+              | select(.name == "orderly-prod-backup" and .expired == false)]
+            | sort_by(.created_at)
+            | last // empty
+          ')
+
+          test -n "$ARTIFACT" || {
+            echo "Latest scheduled run has no available backup artifact"
+            exit 1
+          }
+
+          ARTIFACT_ID=$(printf '%s' "$ARTIFACT" | jq -r '.id')
 
           gh api \
-            "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" \
+            "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" \
             > a.zip
 
           unzip -q a.zip -d art
@@ -92,6 +103,29 @@ jobs:
           test -s ../prod.dump
           test -s ../prod-checks.txt
           test -s ../prod-core.txt
+          test -s ../prod-extensions.txt
+          test -s ../backup-metadata.txt
+          test -s ../prod-schema.sql
+      - name: Validate snapshot age from backup metadata
+        run: |
+          set -euo pipefail
+          SNAPSHOT_EPOCH=$(sed -n 's/^snapshot_epoch=//p' backup-metadata.txt)
+
+          if [[ ! "$SNAPSHOT_EPOCH" =~ ^[0-9]+$ ]]; then
+            echo "Invalid snapshot timestamp in backup metadata"
+            exit 1
+          fi
+
+          NOW_EPOCH=$(date -u +%s)
+          AGE_SECONDS=$((NOW_EPOCH - SNAPSHOT_EPOCH))
+          MAX_AGE_SECONDS=3600
+
+          if [ "$AGE_SECONDS" -lt 0 ] || [ "$AGE_SECONDS" -gt "$MAX_AGE_SECONDS" ]; then
+            echo "Snapshot is outside the permitted recovery-point age"
+            exit 1
+          fi
+
+          echo "Snapshot age validation passed"
       - name: Restore, compare, and prove negative control
         env:
           PGPASSWORD: restore
@@ -109,31 +143,20 @@ jobs:
           psql $R -X -q -v ON_ERROR_STOP=1 -d restoretest -c "create schema extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists pg_trgm schema extensions;"
 
           START=$(date +%s)
-          set +e
-          pg_restore $R --no-owner -d restoretest prod.dump 2> restore.log
-          RESTORE_STATUS=$?
-          set -e
+          # The dump contains CREATE SCHEMA public, so drop the local one
+          # first and restore fail-fast instead of matching error text.
+          psql $R -X -q -v ON_ERROR_STOP=1 -d restoretest \
+            -c 'DROP SCHEMA public CASCADE'
+
+          pg_restore \
+            $R \
+            --no-owner \
+            --exit-on-error \
+            -d restoretest \
+            prod.dump
+
           echo "pg_restore took $(( $(date +%s) - START )) s"
-
-          if [ "$RESTORE_STATUS" -ne 0 ]; then
-            # Accept ONLY the harmless 'schema "public" already exists' error.
-            if grep -E '(^|[[:space:]])pg_restore: error:' restore.log | grep -v 'schema "public" already exists'; then
-              echo "pg_restore failed with exit status $RESTORE_STATUS and unexpected errors"
-              cat restore.log
-              exit 1
-            fi
-            if ! grep -q -E '(^|[[:space:]])pg_restore: error:' restore.log; then
-              echo "pg_restore failed with exit status $RESTORE_STATUS but no error in log"
-              cat restore.log
-              exit 1
-            fi
-            echo "pg_restore exit $RESTORE_STATUS with only harmless 'schema public already exists' error, continuing"
-          fi
-
-          if grep -E '(^|[[:space:]])pg_restore: error:' restore.log | grep -v 'schema "public" already exists'; then
-            echo "unexpected restore errors"
-            exit 1
-          fi
+          echo "PG RESTORE OK"
 
           # The audit_log sanitizer normalizes actor_email on INSERT.
           NON_NULL_ACTOR_EMAIL=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest \
@@ -151,6 +174,34 @@ jobs:
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest -f scripts/backup-core-checks.sql > restored-core.txt
           python3 scripts/compare-backup-core-checks.py prod-core.txt restored-core.txt
           echo "CORE CHECK OK: every restored table count and SHA-256 matches encrypted baseline"
+
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d restoretest \
+            -c "SELECT e.extname, e.extversion, n.nspname
+                FROM pg_extension e
+                JOIN pg_namespace n ON n.oid = e.extnamespace
+                ORDER BY e.extname COLLATE \"C\"" \
+            > restored-extensions.txt
+
+          diff -u prod-extensions.txt restored-extensions.txt
+
+          echo "EXTENSION CHECK OK"
+
+          pg_dump \
+            $R \
+            --schema-only \
+            --no-owner \
+            --no-privileges \
+            -d restoretest \
+            -n public \
+            -n auth \
+            -f restored-schema.sql
+
+          # Same version-header normalization as the production dump.
+          sed -i '/^-- Dumped from database version/d; /^-- Dumped by pg_dump version/d' restored-schema.sql
+
+          diff -u prod-schema.sql restored-schema.sql
+
+          echo "SCHEMA DEFINITION CHECK OK"
 
           # Negative controls run independently against the disposable restored database.
           HAS_SCHEMA_MIGRATIONS=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest \
@@ -182,7 +233,7 @@ jobs:
           python3 scripts/compare-backup-core-checks.py prod-core.txt schema-negative-control-core.txt > schema-negative-control-result.txt
           SCHEMA_COMPARE_STATUS=$?
           set -e
-          if [ "$SCHEMA_COMPARE_STATUS" -ne 1 ] || ! grep -Eq '^public\.schema_migrations \|.* \| FAIL$' schema-negative-control-result.txt; then
+          if [ "$SCHEMA_COMPARE_STATUS" -ne 1 ] || ! grep -Eq '^public\.schema_migrations \| FAIL$' schema-negative-control-result.txt; then
             echo "NEGATIVE CONTROL FAIL: schema_migrations tampering was not independently detected"
             cat schema-negative-control-result.txt
             exit 1
@@ -229,7 +280,7 @@ jobs:
             set -e
 
             if [ "$AUDIT_COMPARE_STATUS" -ne 1 ] ||
-               ! grep -Eq '^public\.audit_log \|.* \| FAIL$' \
+               ! grep -Eq '^public\.audit_log \| FAIL$' \
                  audit-negative-control-result.txt; then
               echo "NEGATIVE CONTROL FAIL: audit_log tampering was not detected"
               exit 1

@@ -28,7 +28,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install pg client 17 and age
         run: |
           sudo apt-get install -y curl ca-certificates gnupg lsb-release >/dev/null
@@ -79,34 +79,55 @@ jobs:
           sha256sum -c demo.dump.sha256
           R="-h localhost -U postgres"
           psql $R -q -d postgres -c "create database restoredb"
-          set +e
-          pg_restore $R --no-owner -d restoredb demo.dump 2> restore.log
-          RESTORE_STATUS=$?
-          set -e
+          # The dump contains CREATE SCHEMA public, so drop the local one
+          # first and restore fail-fast instead of matching error text.
+          psql $R -X -q -v ON_ERROR_STOP=1 -d restoredb \
+            -c 'DROP SCHEMA public CASCADE'
 
-          if [ "$RESTORE_STATUS" -ne 0 ]; then
-            # Accept ONLY the harmless 'schema "public" already exists' error.
-            if grep -E '(^|[[:space:]])pg_restore: error:' restore.log | grep -v 'schema "public" already exists'; then
-              echo "pg_restore failed with exit status $RESTORE_STATUS and unexpected errors"
-              cat restore.log
-              exit 1
-            fi
-            if ! grep -q -E '(^|[[:space:]])pg_restore: error:' restore.log; then
-              echo "pg_restore failed with exit status $RESTORE_STATUS but no error in log"
-              cat restore.log
-              exit 1
-            fi
-            echo "pg_restore exit $RESTORE_STATUS with only harmless 'schema public already exists' error, continuing"
-          fi
+          pg_restore \
+            $R \
+            --no-owner \
+            --exit-on-error \
+            -d restoredb \
+            demo.dump
 
-          if grep -E '(^|[[:space:]])pg_restore: error:' restore.log | grep -v 'schema "public" already exists'; then
-            echo "unexpected restore errors"
-            exit 1
-          fi
+          echo "PG RESTORE OK"
           psql $R -At -d restoredb -c "select 'orders', count(*), md5(string_agg(note, ',' order by id)) from public.orders_demo union all select 'refunds', count(*), md5(string_agg(amount::text, ',' order by id)) from public.refunds_demo" > restored-checks.txt
           cat restored-checks.txt
           diff src-checks.txt restored-checks.txt
           echo "DECRYPT AND RESTORE OK: restored copy matches the source (hash and row counts)"
+
+      - name: Invalid dump must fail closed
+        env:
+          PGPASSWORD: restore
+        run: |
+          set -euo pipefail
+
+          R="-h localhost -U postgres"
+
+          psql $R -X -q -v ON_ERROR_STOP=1 -d postgres \
+            -c "CREATE DATABASE invalid_restore_test"
+
+          printf '%s\n' "not a PostgreSQL custom archive" > invalid.dump
+
+          set +e
+          pg_restore \
+            $R \
+            --no-owner \
+            --exit-on-error \
+            -d invalid_restore_test \
+            invalid.dump \
+            2> invalid-restore.log
+
+          RC=$?
+          set -e
+
+          if [ "$RC" -eq 0 ]; then
+            echo "FAIL: invalid dump was accepted"
+            exit 1
+          fi
+
+          echo "INVALID DUMP REFUSED OK"
 
       - name: Comparator accepts good files and rejects bad ones
         run: |
@@ -159,30 +180,19 @@ jobs:
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d fixturedb -f scripts/backup-core-checks.sql > fixture-src-core.txt
           psql $R -q -d postgres -c "create database fixture_restored"
           psql $R -q -d fixture_restored -c "create schema extensions; create extension if not exists pgcrypto schema extensions;"
-          set +e
-          pg_restore $R --no-owner -d fixture_restored fixture.dump 2> fixture-restore.log
-          FIXTURE_RESTORE_STATUS=$?
-          set -e
+          # The dump contains CREATE SCHEMA public, so drop the local one
+          # first and restore fail-fast instead of matching error text.
+          psql $R -X -q -v ON_ERROR_STOP=1 -d fixture_restored \
+            -c 'DROP SCHEMA public CASCADE'
 
-          if [ "$FIXTURE_RESTORE_STATUS" -ne 0 ]; then
-            # Accept ONLY the harmless 'schema "public" already exists' error.
-            if grep -E '(^|[[:space:]])pg_restore: error:' fixture-restore.log | grep -v 'schema "public" already exists'; then
-              echo "pg_restore failed with exit status $FIXTURE_RESTORE_STATUS and unexpected errors"
-              cat fixture-restore.log
-              exit 1
-            fi
-            if ! grep -q -E '(^|[[:space:]])pg_restore: error:' fixture-restore.log; then
-              echo "pg_restore failed with exit status $FIXTURE_RESTORE_STATUS but no error in log"
-              cat fixture-restore.log
-              exit 1
-            fi
-            echo "pg_restore exit $FIXTURE_RESTORE_STATUS with only harmless 'schema public already exists' error, continuing"
-          fi
+          pg_restore \
+            $R \
+            --no-owner \
+            --exit-on-error \
+            -d fixture_restored \
+            fixture.dump
 
-          if grep -E '(^|[[:space:]])pg_restore: error:' fixture-restore.log | grep -v 'schema "public" already exists'; then
-            echo "unexpected restore errors"
-            exit 1
-          fi
+          echo "PG RESTORE OK"
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d fixture_restored -f scripts/backup-checks.sql > fixture-restored-checks.txt
           cat fixture-restored-checks.txt
           psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d fixture_restored -f scripts/backup-core-checks.sql > fixture-restored-core.txt
