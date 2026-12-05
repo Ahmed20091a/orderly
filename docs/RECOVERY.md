@@ -6,10 +6,9 @@ Written 2026-12-02 (v10.1.39). Plain steps, no secret values. The encrypted back
 
 The db-backup workflow schedules:
 - One daily run.
-- A run every 15 minutes (cron `*/15 * * * *`), with a guard step that skips the run when a
-  scheduled backup succeeded under 60 minutes ago, so a healthy hour produces exactly one real
-  backup and a dropped slot is picked up within 15 minutes.
-- Seven-day retention for artifacts from the frequent schedule.
+- A run at minute 23 of every hour (cron `23 * * * *`). Best-effort: GitHub sometimes fires it
+  late or skips a slot. There is no guard step.
+- Seven-day retention for hourly artifacts.
 - Thirty-day retention for daily and manual artifacts.
 
 The restore-drill workflow runs weekly and can also be started
@@ -33,12 +32,11 @@ yet established — the cron moved to `23 * * * *` in commit ce65bf49 at
 47471670377 succeeded 03:09:43Z-03:11:24Z, about 52 minutes late.
 Update 2026-12-05 04:30Z: the 03:23Z and 04:23Z slots produced no run at all — two scheduled
 fires in about five hours since the hourly cron was added. GitHub delays or drops scheduled
-slots; the schedule is best-effort. The workflow now fires every 15 minutes with a guard step
-(skip when a backup succeeded under 60 minutes ago), so a dropped slot is picked up within 15
-minutes. No recovery-point number is claimed: the 1-2 hour figure previously stated here is
-withdrawn. Each backup run now prints how many scheduled runs succeeded in the last 24 hours,
-so the cadence is visible in the log.
-`pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; runs from the frequent schedule keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts (note: `schema_md5` is a limited column-metadata fingerprint, not a full schema-definition fingerprint), and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`, which prints only table names with PASS/FAIL. The bundle also carries `prod-extensions.txt`, compared against the restored database in two parts (extensions on both sides must match exactly; Supabase-managed production-only extensions and the workflow-created restore-only `pg_trgm` are recorded as expected differences, anything else fails), and `prod-schema.sql`, diffed against a fresh schema-only dump of the restored database to prove policy, function, trigger, and index definitions match.
+slots; the schedule is best-effort. No recovery-point number is claimed: the 1-2 hour figure
+previously stated here is withdrawn. A 15-minute schedule with a guard step was drafted and is
+not deployed. Update 05:10Z: scheduled run 47478876976 (04:29:00Z) succeeded and the manual
+drill 47479942323 passed on its artifact.
+`pg_dump -n public -n auth` of the production database, age-encrypted, kept as a GitHub Actions artifact (workflow `db-backup`; hourly runs keep 7 days, daily and manual runs keep 30 days). Each run is verified by restoring into a clean Postgres 17 in CI and comparing `scripts/backup-checks.sql` with `prod-checks.txt` for schema shape and table counts (note: `schema_md5` is a limited column-metadata fingerprint, not a full schema-definition fingerprint), and `scripts/backup-core-checks.sql` with `prod-core.txt` for per-table row counts and SHA-256 checksums using `scripts/compare-backup-core-checks.py`, which prints only table names with PASS/FAIL. The bundle also carries `prod-extensions.txt`, compared against the restored database in two parts (extensions on both sides must match exactly; Supabase-managed production-only extensions and the workflow-created restore-only `pg_trgm` are recorded as expected differences, anything else fails), and `prod-schema.sql`, diffed against a fresh schema-only dump of the restored database to prove policy, function, trigger, and index definitions match.
 Included: all app tables (33) with RLS policies, functions, triggers, and `auth.users`, `auth.identities`, `auth.mfa_factors` (admin TOTP factor).
 NOT included: Supabase dashboard settings, role passwords, Storage objects, Edge secrets, Vercel and GitHub settings.
 

@@ -19,10 +19,15 @@ As of 2026-12-05 03:30Z (05:30 EET). All times in this section are UTC, with EET
   previously stated here is withdrawn (see the 04:30Z update below).
   Update 2026-12-05 04:30Z: the 03:23Z and 04:23Z slots produced no run at all — two
   scheduled fires in about five hours since the hourly cron was added. GitHub delays or
-  drops scheduled slots; the schedule is best-effort. The workflow now fires every 15
-  minutes with a guard step that skips the run when a backup succeeded under 60 minutes
-  ago, so a dropped slot is picked up within 15 minutes and a healthy hour still produces
-  exactly one real backup. The guard, not the cron, is what bounds the gap.
+  drops scheduled slots; the schedule is best-effort. The deployed workflow is the hourly
+  cron `23 * * * *` plus the daily `17 2 * * *`, with no guard step. A 15-minute schedule
+  with a guard step was drafted and NOT deployed: in the draft a guard-skipped run counts as
+  a success, so every slot after the first real backup would skip. Nothing in this
+  document should be read as describing it.
+  Update 2026-12-05 05:10Z: scheduled run 47478876976 (04:29:00Z, 6 minutes after its slot)
+  succeeded and made artifact 15915048407 (7-day retention). A manual drill, run 47479942323,
+  passed on it with an 11-minute snapshot age. That is one observed scheduled backup under
+  the deployed text, not continuous hourly execution.
 - Daily backup execution: OBSERVED. Run 47471670377, event `schedule`, started
   2026-12-05T03:09:43Z, finished 03:11:24Z, success. The daily slot landed about 52 minutes
   late. Its artifact `orderly-prod-backup` 15911981926 was created 03:11:20Z, 221,650 bytes,
@@ -123,9 +128,8 @@ Still missing for a certified DR position:
 1. PITR: unverified (see c). The intended recovery point is the newest successful artifact.
    In practice the schedule is best-effort: the one observed hourly run landed 51 minutes
    late and failed on the old text (run 47469960271, 02:51:24Z), and the 03:23Z and 04:23Z
-   slots produced no run at all. The workflow now fires every 15 minutes with a guard step
-   that skips the run when a backup succeeded under 60 minutes ago, so the guard bounds the
-   gap between real backups; no recovery-point number is claimed. If the schedule stops
+   slots produced no run at all. The deployed workflow is still the hourly cron plus the daily
+   cron, with no guard step; no recovery-point number is claimed. If the schedule stops
    entirely, the recovery point falls back to the newest available successful artifact,
    which may be the daily artifact and may be up to 24 hours old. The actual age of a drilled
    snapshot is measured from `snapshot_epoch`, recorded in `backup-metadata.txt` at capture
@@ -194,15 +198,15 @@ plan-level fact and is still not readable from the database, so treat it as owne
 dashboard or the Management API confirms it. The answer built for it is frequency and proof, not
 redundancy:
 
-- `db-backup` fires every 15 minutes (`cron: "*/15 * * * *"`) as well as daily (`cron:
-  "17 2 * * *"`), because GitHub delays or drops scheduled slots. A guard step at the top of
-  the job skips the run when a scheduled backup succeeded under 60 minutes ago, so a healthy
-  hour produces exactly one real backup and a dropped slot is picked up within 15 minutes.
+- `db-backup` fires at minute 23 of every hour (`cron: "23 * * * *"`) as well as daily
+  (`cron: "17 2 * * *"`). The schedule is best-effort: GitHub delays or drops scheduled
+  slots, and there is no guard step. A 15-minute schedule with a guard was drafted and is not
+  deployed.
   Both runs do exactly what the daily run already did: one exported repeatable-read snapshot,
   `pg_dump`, SHA-256 checks, age encryption to the owner recipient, upload. Each bundle also
   carries `prod-extensions.txt` (extension inventory), `backup-metadata.txt` (`snapshot_epoch`,
   source event/run/SHA), and `prod-schema.sql` (schema-only dump).
-- Retention is per run: artifacts from the frequent schedule are kept 7 days, the daily run
+- Retention is per run: artifacts from the hourly schedule are kept 7 days, the daily run
   and any manual run are kept 30 days. Same artifact name; `restore-drill` picks the artifact
   belonging to the latest scheduled run, which must be completed successfully and have an
   available, non-expired artifact — not simply the newest one by name.
@@ -221,7 +225,7 @@ redundancy:
   without anyone watching the Actions tab.
 
 Cost, estimated from the recorded run durations (dump 38 s, encrypt under 1 s, upload 2 s, whole job
-74 s): the guard step caps real backups at about one an hour, so at most 24 real backups plus one
+74 s): the hourly schedule gives at most 24 real backups plus one
 separate daily run would be approximately 31 minutes of runner time per day, or about 925 minutes
 in a 30-day month. This is an estimate of the configured schedule, not a measurement of future
 runs. Observed runs on 2026-12-05 as of 03:30Z: the daily run succeeded 03:09:43Z, the one hourly
@@ -229,12 +233,11 @@ run started 02:51:24Z and failed on the old text, and the new `23 * * * *` cron 
 Artifact storage at full cadence would be about 168 copies at 0.6 MB (~100 MB) plus 30 daily
 copies (~18 MB) against the 500 MB free allowance.
 
-What this buys: real backups happen about once an hour when slots fire (the guard skips any run
-sooner than 60 minutes after the last success), instead of the daily artifact being up to 24
+What this buys: real backups happen about once an hour when GitHub fires the slots, instead of the daily artifact being up to 24
 hours old, and the weekly drill proves the selected snapshot was under two hours old (120-minute
 snapshot-age gate measured from `snapshot_epoch`) instead of testing a day-old copy. What it
 does not buy yet: the schedule is best-effort and GitHub delays or drops slots, so no
-recovery-point number is claimed — each dropped slot stretches the gap by 15 minutes until the
+recovery-point number is claimed — each dropped slot stretches the gap by an hour until the
 next slot fires.
 
 What it does not buy, and must not be read as: the project is still one database instance with no
@@ -269,8 +272,9 @@ So the cadence in section g can run again. The scheduled runs observed since: th
 and failed on the pre-round-4 text. The hourly cron moved to `23 * * * *` in commit ce65bf49 at
 03:04Z; as of 03:30Z no run has fired under the new cron, so continuous hourly execution is not
 yet established. Update 2026-12-05 04:30Z: the 03:23Z and 04:23Z slots then produced no run at
-all, so the schedule was changed to every 15 minutes with a guard step (skip when a backup
-succeeded under 60 minutes ago). No recovery-point number is claimed anymore. The exposure that
+all. A 15-minute schedule with a guard step was drafted and not deployed (its guard would skip
+every slot after the first real backup). The deployed schedule is still the hourly cron
+`23 * * * *`. No recovery-point number is claimed anymore. The exposure that
 came with the fix: the workflows, their logs and the
 encrypted artifacts are public along with the repository. The workflow prints no secret and
 the artifact is age-encrypted, but the logs and the artifact are now readable by anyone.
