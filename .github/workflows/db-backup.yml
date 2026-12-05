@@ -1,13 +1,16 @@
 name: db-backup
 # Hourly and daily encrypted pg_dump. The free Supabase plan has no PITR and no managed backups,
-# so this workflow is the whole recovery position: hourly keeps the recovery point under an hour,
-# the daily run keeps a 30-day copy, and restore-drill proves the newest one opens.
+# so this workflow is the whole recovery position. The hourly schedule aims for a recovery
+# point under an hour, but GitHub drops or delays scheduled runs (observed: about one run a
+# day), so the real recovery point is about a day; the drill's 60-minute snapshot-age gate
+# proves the age of the snapshot it actually drills, not the schedule. The daily run keeps
+# a 30-day copy, and restore-drill proves the newest one opens.
 # BACKUP_DB_URL must use a direct/session-mode PostgreSQL connection on port 5432.
 # The production connection is read-only. No connection string or secret is printed.
 on:
   schedule:
     - cron: "17 2 * * *"
-    - cron: "0 * * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -252,7 +255,45 @@ jobs:
                 ORDER BY e.extname COLLATE \"C\"" \
             > restored-extensions.txt
 
-          diff -u prod-extensions.txt restored-extensions.txt
+          # Split the extension comparison. A bare postgres:17 container cannot
+          # hold Supabase-managed extensions, and the workflow creates pg_trgm
+          # locally, so a plain diff can never pass. Differences are recorded,
+          # not ignored: (a) extensions present on both sides must match exactly
+          # (name, version, schema); (b) anything present on one side only must
+          # be in the expected environmental set, or the run fails.
+          comm -12 <(cut -d'|' -f1 prod-extensions.txt | LC_ALL=C sort) \
+                   <(cut -d'|' -f1 restored-extensions.txt | LC_ALL=C sort) \
+            > common-extensions.txt
+
+          awk -F'|' 'NR==FNR { common[$1]=1; next } $1 in common' common-extensions.txt prod-extensions.txt > prod-common-extensions.txt
+          awk -F'|' 'NR==FNR { common[$1]=1; next } $1 in common' common-extensions.txt restored-extensions.txt > restored-common-extensions.txt
+
+          diff -u prod-common-extensions.txt restored-common-extensions.txt
+          echo "EXTENSION MATCH OK: extensions present on both sides match exactly (pgcrypto, plpgsql, and any other shared extension)"
+
+          awk -F'|' 'NR==FNR { common[$1]=1; next } !($1 in common)' common-extensions.txt prod-extensions.txt > prod-only-extensions.txt
+          awk -F'|' 'NR==FNR { common[$1]=1; next } !($1 in common)' common-extensions.txt restored-extensions.txt > restored-only-extensions.txt
+
+          echo "EXPECTED EXTENSION DIFFERENCES (recorded, not ignored):"
+          while IFS='|' read -r name version schema; do
+            case "$name" in
+              pg_stat_statements|supabase_vault|uuid-ossp)
+                echo "  production-only: $name $version ($schema) - Supabase-managed, not in bare postgres:17";;
+              *)
+                echo "UNEXPECTED EXTENSION DIFFERENCE: production-only $name is not in the expected set"
+                exit 1;;
+            esac
+          done < prod-only-extensions.txt
+
+          while IFS='|' read -r name version schema; do
+            case "$name" in
+              pg_trgm)
+                echo "  restore-only: $name $version ($schema) - created by the workflow in the local database";;
+              *)
+                echo "UNEXPECTED EXTENSION DIFFERENCE: restore-only $name is not in the expected set"
+                exit 1;;
+            esac
+          done < restored-only-extensions.txt
 
           echo "EXTENSION CHECK OK"
 
@@ -313,7 +354,7 @@ jobs:
           path: out/*
           # 168 hourly copies at ~0.6 MB is ~100 MB of the 500 MB free artifact storage;
           # the daily and any manual run keep 30 days.
-          retention-days: ${{ github.event.schedule == '0 * * * *' && 7 || 30 }}
+          retention-days: ${{ github.event.schedule == '23 * * * *' && 7 || 30 }}
           if-no-files-found: error
   alert:
     needs: backup
