@@ -56,22 +56,17 @@ def main():
     actual_names = set(actual)
     same_set = expected_names == actual_names
 
-    print("TABLE | EXPECTED COUNT | ACTUAL COUNT | HASH PREFIX (FAIL ONLY) | RESULT")
+    print("TABLE | EXPECTED COUNT | ACTUAL COUNT | RESULT")
     failed = not same_set
     for table in sorted(expected_names | actual_names):
         exp = expected.get(table)
         got = actual.get(table)
-        exp_count, exp_hash = exp if exp else ("MISSING", "MISSING")
-        got_count, got_hash = got if got else ("MISSING", "MISSING")
+        exp_count, _exp_hash = exp if exp else ("MISSING", "MISSING")
+        got_count, _got_hash = got if got else ("MISSING", "MISSING")
         passed = same_set and exp is not None and got is not None and exp == got
         result = "PASS" if passed else "FAIL"
         failed |= not passed
-        hash_note = (
-            f"expected={exp_hash[:12]} actual={got_hash[:12]}"
-            if not passed and exp_hash != "MISSING" and got_hash != "MISSING"
-            else ""
-        )
-        print(f"{table} | {exp_count} | {got_count} | {hash_note} | {result}")
+        print(f"{table} | {exp_count} | {got_count} | {result}")
 
     if not same_set:
         missing = sorted(expected_names - actual_names)

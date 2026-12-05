@@ -89,8 +89,11 @@ upload 2 s, whole job 74 s. Human steps (new project, auth settings, Vercel envs
 cost and are not timed anywhere.
 
 Still missing for a certified DR position:
-1. PITR: unverified (see c). Without it the recovery point is the last daily artifact, i.e. up to
-   24 hours of loss; with it, minutes. Nobody has stated the acceptable RPO.
+1. PITR: unverified (see c). With the configured hourly backup schedule operating, the intended
+   recovery point is the newest successful hourly artifact. If hourly execution stops, the
+   recovery point falls back to the newest available successful artifact, which may be the daily
+   artifact and may be up to 24 hours old. The actual RPO must be calculated from the creation time
+   of the newest successful artifact; the schedule alone does not prove it.
 2. Auth dashboard settings are hand-rebuilt from a checklist that lives in a doc, not in the
    backup. No export exists.
 3. Vercel and gateway secrets (Brevo SMTP, sealing key, cron secret) are re-entered by hand.
@@ -149,15 +152,17 @@ redundancy:
   SHA-256 checks, age encryption to the owner recipient, upload.
 - Retention is per run: hourly artifacts are kept 7 days, the daily run and any manual run are kept
   30 days. Same artifact name, so `restore-drill` always picks the newest one.
-- `restore-drill` now also runs weekly (`cron: "30 4 * * 0"`) and keeps its manual trigger. It opens
-  the newest artifact with the owner's key, so the copy it proves is at most an hour old.
+- `restore-drill` runs weekly (`cron: "30 4 * * 0"`) and can also be started manually. It selects
+  the newest non-expired artifact and rejects it if its age exceeds 90 minutes. This is a
+  maximum-age gate, not proof that every selected artifact is less than one hour old.
 - Both workflows open an issue when they fail, so a missed backup or a failed drill is visible
   without anyone watching the Actions tab.
 
-Cost, measured from the runs already on record (dump 38 s, encrypt under 1 s, upload 2 s, whole job
-74 s): 24 hourly runs a day is about 30 minutes of runner time a day, roughly 900 minutes a month of
-the 2000 free private-repo minutes. Artifact storage is about 168 hourly copies at 0.6 MB (~100 MB)
-plus 30 daily copies (~18 MB) against the 500 MB free allowance.
+Cost, estimated from the recorded run durations (dump 38 s, encrypt under 1 s, upload 2 s, whole job
+74 s): 24 hourly runs plus one separate daily run is approximately 31 minutes of runner time per day,
+or about 925 minutes in a 30-day month. This is an estimate, not a measurement of future runs.
+Artifact storage is about 168 hourly copies at 0.6 MB (~100 MB) plus 30 daily copies (~18 MB) against
+the 500 MB free allowance.
 
 What this buys: the recovery point drops from up to 24 hours to under an hour, and the weekly drill
 tests a copy that is under an hour old instead of a day old.
