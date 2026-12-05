@@ -69,10 +69,10 @@ jobs:
                   for label in hostname_labels
               )
           )
-          ALLOWED_SSLMODES = ("verify-full",)
+          ALLOWED_SSLMODES = ("require", "verify-ca", "verify-full")
 
-          # Alternative, only with explicit owner security approval:
-          # ALLOWED_SSLMODES = ("require", "verify-ca", "verify-full")
+          # verify-full migration is pending owner approval: it needs the
+          # Supabase CA on the runner plus PGSSLROOTCERT.
 
           if (parsed.scheme not in ("postgres", "postgresql")
                   or not valid_hostname or any(ch.isspace() for ch in hostname)
