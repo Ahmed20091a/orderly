@@ -203,8 +203,8 @@ jobs:
             -c "SELECT count(*) FROM public.audit_log")
 
           if [ "$AUDIT_ROWS" -eq 0 ]; then
-            echo "NEGATIVE CONTROL NOT RUN: audit_log is empty"
-            echo "Restore comparison still covers the empty table."
+            echo "NEGATIVE CONTROL FAIL: audit_log is empty; its tampering control cannot be tested"
+            exit 1
           else
             AUDIT_CHANGED=$(psql $R -X -qAt -v ON_ERROR_STOP=1 -d restoretest -c \
               "UPDATE public.audit_log
@@ -236,8 +236,8 @@ jobs:
             fi
 
             echo "AUDIT LOG NEGATIVE CONTROL OK"
+            echo "NEGATIVE CONTROL PASS: schema_migrations and audit_log tampering were independently detected"
           fi
-          echo "NEGATIVE CONTROL PASS: schema_migrations and audit_log tampering were independently detected"
 
   alert:
     needs: drill

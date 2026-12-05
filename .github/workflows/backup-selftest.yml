@@ -28,6 +28,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
+      - uses: actions/checkout@v4
       - name: Install pg client 17 and age
         run: |
           sudo apt-get install -y curl ca-certificates gnupg lsb-release >/dev/null
@@ -58,7 +59,7 @@ jobs:
           PUB=$(grep -o 'age1[0-9a-z]*' pub.txt | head -1)
           age -r "$PUB" -o demo.dump.age demo.dump
           age-keygen -o wrong.key 2>/dev/null
-          mv demo.dump demo.dump.orig
+          rm -f demo.dump
           ls -l demo.dump.age
       - name: Wrong key must be refused
         run: |
@@ -142,3 +143,48 @@ jobs:
           set +e; python3 scripts/compare-backup-core-checks.py cmp-exp.txt cmp-malformed.txt; RC=$?; set -e
           [ "$RC" -eq 2 ] || { echo "malformed row not rejected (rc=$RC)"; exit 1; }
           echo "COMPARATOR CHECKS OK: identical passes, all 6 bad inputs rejected with expected codes"
+
+      - name: Integration test runs the real backup scripts on a fixture
+        env:
+          PGPASSWORD: restore
+          PGOPTIONS: "-c TimeZone=UTC"
+        run: |
+          set -euo pipefail
+          R="-h localhost -U postgres"
+          psql $R -q -d postgres -c "create database fixturedb"
+          psql $R -q -d fixturedb -c "create schema extensions; create extension if not exists pgcrypto schema extensions;"
+          psql $R -q -d fixturedb -c "create table public.orders_demo(id serial primary key, note text); insert into public.orders_demo(note) select 'row ' || g from generate_series(1,5) g; create table public.refunds_demo(id serial primary key, amount numeric); insert into public.refunds_demo(amount) values (160.00), (25.50); create table public.order_refunds(id serial primary key, order_id integer, amount numeric, created_at timestamptz default now()); insert into public.order_refunds(order_id, amount) values (1, 10.00); create table public.audit_log(id serial primary key, action text, actor_id integer, target_type text, target_id integer, created_at timestamptz default now()); insert into public.audit_log(action, actor_id, target_type, target_id) values ('create', 1, 'order', 1), ('update', 2, 'order', 1);"
+          umask 077
+          pg_dump $R -Fc --no-owner -n public -f fixture.dump fixturedb
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d fixturedb -f scripts/backup-core-checks.sql > fixture-src-core.txt
+          psql $R -q -d postgres -c "create database fixture_restored"
+          psql $R -q -d fixture_restored -c "create schema extensions; create extension if not exists pgcrypto schema extensions;"
+          set +e
+          pg_restore $R --no-owner -d fixture_restored fixture.dump 2> fixture-restore.log
+          FIXTURE_RESTORE_STATUS=$?
+          set -e
+
+          if [ "$FIXTURE_RESTORE_STATUS" -ne 0 ]; then
+            # Accept ONLY the harmless 'schema "public" already exists' error.
+            if grep -E '(^|[[:space:]])pg_restore: error:' fixture-restore.log | grep -v 'schema "public" already exists'; then
+              echo "pg_restore failed with exit status $FIXTURE_RESTORE_STATUS and unexpected errors"
+              cat fixture-restore.log
+              exit 1
+            fi
+            if ! grep -q -E '(^|[[:space:]])pg_restore: error:' fixture-restore.log; then
+              echo "pg_restore failed with exit status $FIXTURE_RESTORE_STATUS but no error in log"
+              cat fixture-restore.log
+              exit 1
+            fi
+            echo "pg_restore exit $FIXTURE_RESTORE_STATUS with only harmless 'schema public already exists' error, continuing"
+          fi
+
+          if grep -E '(^|[[:space:]])pg_restore: error:' fixture-restore.log | grep -v 'schema "public" already exists'; then
+            echo "unexpected restore errors"
+            exit 1
+          fi
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d fixture_restored -f scripts/backup-checks.sql > fixture-restored-checks.txt
+          cat fixture-restored-checks.txt
+          psql $R -X -qAt -F'|' -v ON_ERROR_STOP=1 -d fixture_restored -f scripts/backup-core-checks.sql > fixture-restored-core.txt
+          python3 scripts/compare-backup-core-checks.py fixture-src-core.txt fixture-restored-core.txt
+          echo "INTEGRATION TEST OK: real backup-checks, backup-core-checks and comparator pass on a restored fixture"

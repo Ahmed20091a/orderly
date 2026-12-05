@@ -160,7 +160,10 @@ jobs:
           COMMIT;
           SQL
 
-          pg_dump --snapshot="$SNAPSHOT" \          # Read-only production extension inventory. Recorded for the
+          pg_dump --snapshot="$SNAPSHOT" \
+            -Fc --no-owner -n public -n auth -f prod.dump
+
+          # Read-only production extension inventory. Recorded for the
           # follow-up comparison with the local restore environment;
           # not bundled into the encrypted artifact in this round.
           psql -X -qAt -F'|' -v ON_ERROR_STOP=1 \
@@ -169,9 +172,6 @@ jobs:
                 JOIN pg_namespace n ON n.oid = e.extnamespace
                 ORDER BY extname COLLATE \"C\"" \
             > production-extensions.txt
-
-
-            -Fc --no-owner -n public -n auth -f prod.dump
 
           printf '%s\n' "COMMIT;" "\\q" >&"${SNAPSHOT_EXPORTER[1]}"
           wait "$SNAPSHOT_EXPORTER_PID"
