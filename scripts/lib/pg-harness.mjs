@@ -223,6 +223,15 @@ export async function freshDb(migrations = MIGRATIONS, { realSignup = false } = 
   await admin.query(`create database ${name} template template0 encoding 'UTF8' lc_collate 'C' lc_ctype 'C'`);
   createdDatabases.add(name);
   await admin.query(`alter database ${name} set search_path = "$user", public, extensions`);
+  // the hosted project has a login role that PostgREST uses; mirror it so tests can act
+  // from a real API session (session_user = authenticator) and not only from postgres
+  await admin.query(`
+    do $$ begin
+      if not exists (select 1 from pg_roles where rolname = 'authenticator') then
+        create role authenticator login password 'authenticator' noinherit;
+      end if;
+    end $$;
+    grant anon, authenticated, service_role to authenticator;`);
   await admin.end();
   const url = adminUrl.replace(/\/[^/]*$/, `/${name}`);
   const owner = new pg.Client({ connectionString: url });
@@ -242,9 +251,23 @@ export async function freshDb(migrations = MIGRATIONS, { realSignup = false } = 
   return { name, url, owner };
 }
 
+/** PostgREST in production logs in as authenticator and then runs SET ROLE authenticated.
+ *  Since 0146 the admin gate checks session_user, so a test connection that keeps
+ *  session_user = postgres is a direct session, not the API path. API clients therefore
+ *  connect as authenticator, exactly like the hosted project. */
+const gatewayCredentials = (url) => url.replace(/\/\/[^@]+@/, "//authenticator:authenticator@");
+
 export async function connect(url) {
-  const client = new pg.Client({ connectionString: url });
+  const client = new pg.Client({ connectionString: gatewayCredentials(url) });
   // a server shutdown after the checks must not surface as an unhandled error event
+  client.on("error", () => {});
+  await client.connect();
+  return client;
+}
+
+/** A direct session with full rights (session_user = postgres), for owner-level checks. */
+export async function connectOwner(url) {
+  const client = new pg.Client({ connectionString: url });
   client.on("error", () => {});
   await client.connect();
   return client;
