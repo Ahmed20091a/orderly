@@ -2,14 +2,20 @@
 
 Written 2026-12-06 as the review half of board item الأمان 14: separate password storage from the
 TOTP secrets, and write the rotation and recovery plan so one compromise does not hand over both.
-**Nothing in this file has been executed against a live account or a live credential.** Steps
-marked OWNER need Ahmed himself. No secret value appears in this file, and none may ever be added.
+**This file started as the plan, before anything ran.** Since 2026-12-06 the separation clears and one
+rotation have been executed; sections 2 and 4 record exactly what ran, by whom and how it was verified.
+Steps marked OWNER still need Ahmed himself. No secret value appears in this file, and none may ever be
+added.
 
 ## 1. What the vault holds (inventory, live listing 2026-12-06 02:46 EET)
 
-- 93 entries, every one of them site-limited: a fill on any site not on the entry types nothing and
-  asks the owner instead. Values are write-only. Listing returns names and which subfields exist,
-  never values.
+- 93 entries at the 02:46 read, every one of them site-limited: a fill on any site not on the entry
+  types nothing and asks the owner instead. Values are write-only. Listing returns names and which
+  subfields exist, never values.
+- The live listing at 03:18 returns 90. Tonight's work deleted no entry (it cleared two subfields and
+  created one entry), so the three-entry difference comes from a different read rather than from this
+  change, and the three entries are not identified. It is left as an open documentation gap instead of
+  being smoothed over.
 - Exactly two entries carry a TOTP seed next to a password:
 
   | Entry | Site | Subfields | Note |
