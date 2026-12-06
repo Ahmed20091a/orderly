@@ -48,6 +48,9 @@ stable
 security definer
 set search_path = public, pg_temp
 as $$
+declare
+  v_sid text := coalesce(auth.jwt() ->> 'session_id', '');
+  v_aal text := coalesce(auth.jwt() ->> 'aal', 'aal1');
 begin
   if not public.is_trusted_session() then
     raise exception 'forbidden';
@@ -55,11 +58,23 @@ begin
   if auth.uid() is null then
     raise exception 'not_authenticated';
   end if;
+  if v_sid !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then
+    raise exception 'not_authenticated';
+  end if;
+  if not exists (select 1 from auth.sessions where id = v_sid::uuid and user_id = auth.uid()) then
+    raise exception 'not_authenticated';
+  end if;
   if not public.is_admin() then
     raise exception 'forbidden';
   end if;
-  if coalesce(auth.jwt() ->> 'aal', 'aal1') <> 'aal2' then
-    raise exception 'mfa_required';
+  if v_aal <> 'aal2' then
+    if public.admin_totp_required() then
+      raise exception 'mfa_required';  -- authenticator enrolled and required: present aal2
+    end if;
+    if (select s.require_totp from public.admin_security s where s.id) then
+      raise exception 'totp_enrollment_required';  -- mandatory TOTP: enrol an authenticator first
+    end if;
+    raise exception 'mfa_required';  -- no emailed-code fallback any more: aal2 or nothing
   end if;
 end;
 $$;
@@ -78,7 +93,10 @@ as $$
   select jsonb_build_object(
     'admin', public.is_admin(),
     'aal', case when coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2' then 'aal2' else 'aal1' end,
-    'method', case when coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2' then 'totp' else 'none' end
+    'method', case when coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2' then 'totp' else 'none' end,
+    'jwt_aal', coalesce(auth.jwt() ->> 'aal', 'aal1'),
+    'totp_enforced', coalesce((select s.require_totp from public.admin_security s where s.id), false),
+    'totp_enrolled', exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.factor_type = 'totp' and f.status = 'verified')
   );
 $$;
 revoke all on function public.admin_access() from public, anon;
