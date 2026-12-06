@@ -190,7 +190,7 @@ paths back into the account that resets everything else.
 - **Admin MFA:** `update public.admin_security set require_totp = false` from the owner connection
   (docs/admin-mfa.md), then delete the lost factor from `auth.mfa_factors`. No API role can run it.
   It needs the Supabase owner credential, which lives in the vault, so a vault loss removes the way
-  back in unless Ahmed holds his own copy. That copy is the reason for the OWNER step below.
+  back in unless Ahmed holds his own copy. He opened the 06:29 copy link at 07:18 EET and holds that password, so this route survives a vault loss.
 - **Supabase project loss:** docs/RECOVERY.md and docs/DR-READINESS.md own the restore path.
 - **Vault loss:** there is no export. The order is Google first (it resets the rest), then Supabase
   owner password from the dashboard, then rotate every credential in section 3 and re-enter it.
