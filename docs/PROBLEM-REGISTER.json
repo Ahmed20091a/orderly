@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 05:55 EET (الأمان 14 اتقفل fixed: 2FA على GitHub Ahmed20091a اتفعّل، وأكواد الاسترداد في entry مستقل بالخزنة؛ تذكرة جيت هاب #5106007 لسه مفتوحة)",
+ "updated": "2026-12-06 06:15 EET(2026-12-06 06:15 EET: قرارات المالك على الأمان 14 مسجلة — نسخة باسورد الداتابيز تفضل في الخزنة، توكن quran-deploy يفضل شغال، تفويض جيت هاب يفضل مع 2FA؛ تذكرة #5106007 تأكيد مش شرط إغلاق)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -197,7 +197,7 @@
     [
      "fixed",
      "ضوابط وصول الـ vault وتدقيقها وخطة تدوير/استعادة (تجاور كلمة السر مع TOTP)",
-     "الأدلة جاهزة: docs/evidence/vault-controls-round3.md + لقطة تسجيل الدخول بالـ Authenticator (docs/evidence/shopify-login-sequence-round4.md) — خطة الفصل والتدوير/الاستعادة في docs/VAULT-ROTATION-RECOVERY.md — اتنفذ 2026-12-06: مسح TOTP من entry جوجل (السيد بقى على موبايل أحمد بس)، ومسح نسخة الأدمن الميتة، ومسح entry أكواد الاحتياطي من الخزنة بعد ما أحمد كتب الـ10 أكواد على ورق، وتدوير توكن Vercel (orderly-ops-20261206، scope orderly-eg، 90 يوم؛ القديم quran-deploy سايب بقرار أحمد). وخلصت 2026-12-06 05:53: 2FA اتفعّل على حساب GitHub Ahmed20091a — المالك فعّله من جهازه بعد ما فلو التسجيل عندنا قبل الكود أكتر من مرة وما فعّلش (تذكرة دعم جيت هاب #5106007 اتفتحت للتأكيد، ولسه مفتوحة ومحتاجة تتقفل)، وأكواد الاسترداد الـ16 اتخزنت في الخزنة في entry مستقل باسم GitHub Recovery Codes بعيد عن entry الباسورد. مفيش خطوة مفتوحة على البند."
+     "الأدلة جاهزة: docs/evidence/vault-controls-round3.md + لقطة تسجيل الدخول بالـ Authenticator (docs/evidence/shopify-login-sequence-round4.md) — خطة الفصل والتدوير/الاستعادة في docs/VAULT-ROTATION-RECOVERY.md — اتنفذ 2026-12-06: مسح TOTP من entry جوجل (السيد بقى على موبايل أحمد بس)، ومسح نسخة الأدمن الميتة، ومسح entry أكواد الاحتياطي من الخزنة بعد ما أحمد كتب الـ10 أكواد على ورق، وتدوير توكن Vercel (orderly-ops-20261206، scope orderly-eg، 90 يوم؛ القديم quran-deploy سايب بقرار أحمد). وخلصت 2026-12-06 05:53: 2FA اتفعّل على حساب GitHub Ahmed20091a — المالك فعّله من جهازه بعد ما فلو التسجيل عندنا قبل الكود أكتر من مرة وما فعّلش (تذكرة دعم جيت هاب #5106007 اتفتحت للتأكيد، ولسه مفتوحة ومحتاجة تتقفل)، وأكواد الاسترداد الـ16 اتخزنت في الخزنة في entry مستقل باسم GitHub Recovery Codes بعيد عن entry الباسورد. تذكرة دعم جيت هاب #5106007 اتفتحت للتأكيد بس، ومش شرط لإغلاق البند. البند متقفل على الشغل، واللي فاضل قرارات مالك مسجلة مش خطوات مفتوحة: نسخة باسورد الداتابيز تفضل في الخزنة كنسخة وحيدة بقراره (مش نسخة أوفلاين)، وتوكن quran-deploy القديم يفضل شغال بقراره، وتفويض جيت هاب (OAuth) يفضل بقراره مع 2FA مفعّل."
     ],
     [
      "fixed",

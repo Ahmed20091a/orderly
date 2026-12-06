@@ -137,7 +137,8 @@ Dates and facts only. No values, no partial values.
 Two rotations since 2026-12-03: the database password and the Vercel access token. The GitHub
 credential under this schedule is not a personal access token: it is the Instinct app's OAuth
 authorization on the account, so rotating it would mean revoking and reconnecting that grant, which
-needs the owner. Settled by the owner on 2026-12-06: the grant stays, and the account is protected
+needs the owner. The old team-wide Vercel token `quran-deploy` is likewise still live. Both are owner
+decisions of 2026-12-06, recorded here as decisions rather than as open steps: the grant stays, and the account is protected
 instead by two-factor, which he enabled on his own device at 05:53 after the enrollment flow started
 here would not complete without his authenticator code. The 16 recovery codes are stored in the vault
 in an entry of their own, "GitHub Recovery Codes", not in the entry that holds a password. A GitHub
@@ -149,7 +150,7 @@ request, not an open step in the plan.
 | Account or asset | Who can recover | Route | Where the material is |
 | --- | --- | --- | --- |
 | Google orderlyeg.app@gmail.com | Ahmed only | Google account recovery, phone plus backup codes | phone holds the seed; 10 backup codes exist on paper in Ahmed's hands, and the vault copy was deleted 2026-12-06 |
-| Supabase project and owner password | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, and an offline copy only Ahmed can keep |
+| Supabase project and the database password for the `postgres` role | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, which by his decision is the only copy |
 | Admin panel MFA (one admin, one factor, switch on) | Ahmed | break-glass SQL in docs/admin-mfa.md, owner connection only | owner credential, not in this repo |
 | Vercel | Ahmed | email sign-in on the Google mailbox | vault token for API reads only |
 | GitHub | Ahmed | email sign-in on the Google mailbox, token as the API path; two-factor on since 2026-12-06 05:53 | vault password entry, and the 16 recovery codes in the separate entry "GitHub Recovery Codes" |
@@ -194,14 +195,13 @@ should reopen.
 1. Closed 2026-12-06: the Google seed was cleared after he confirmed his phone holds it.
 2. Closed 2026-12-06: the Google backup codes exist on paper with him, and the vault copy is deleted
    by his instruction.
-3. Owner-held copy of the database credential. The password was rotated on 2026-12-06, the live value
-   is in the vault, and a one-time copy link for it was issued to Ahmed the same night and is valid
-   for 7 days. Whether he has saved his own copy cannot be verified from here: nothing in the system
-   records that he opened or kept it. The register row treats the item as closed on his word; this
-   document keeps the copy listed until he says he holds it.
+3. Closed 2026-12-06 by owner decision: the database password lives in the vault as its only copy.
+   He is not keeping a separate readable copy outside it. Recorded as an accepted decision, not as an
+   open step and not as a defect: the trade is that a vault loss takes this credential with it, and
+   the route back is the Supabase dashboard reset (section 6) with his Google account.
 4. Approval for any password rotation on a live account, with his MFA code at the time.
 5. Closed 2026-12-06 05:53: GitHub two-factor is on. The enrollment started from the browser stalled
    on the 6-digit code, so the owner completed it on his own device. The 16 recovery codes were
    captured and stored in the separate vault entry "GitHub Recovery Codes". GitHub support ticket
-   #5106007 is open only to confirm the enrollment on their side.
+   #5106007 is a provider confirmation request only and is not a condition for closing this item.
 6. Optional: connect 1Password if he wants Option B.
