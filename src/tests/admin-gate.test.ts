@@ -97,3 +97,42 @@ describe("admin MFA choke point (every admin mutation is gated)", () => {
     expect(layout).toContain("/admin/mfa?mode=verify");
   });
 });
+
+// /problems-new (the new problems board) is served by a route handler, not a page, so it must
+// carry the admin panel's own gate itself. These assertions are structural: the gate calls, the
+// redirect targets, and the order that puts the gate before the document is built.
+describe("/problems-new is admin-only", () => {
+  const route = read("src/app/problems-new/route.ts");
+
+  it("uses the same gate as the admin panel", () => {
+    expect(route).toContain("isAdminAction()");
+    expect(route).toContain("getSessionAction()");
+  });
+
+  it("sends a non-admin to the admin login and an aal1 admin to the MFA page", () => {
+    expect(route).toContain('"/admin/login"');
+    expect(route).toContain("/admin/mfa?mode=enroll");
+    expect(route).toContain("/admin/mfa?mode=verify");
+  });
+
+  it("checks access before it builds the response", () => {
+    expect(route.indexOf("isAdminAction()")).toBeLessThan(route.indexOf("new NextResponse("));
+  });
+
+  it("keeps the board out of public/ (nothing world-readable by path)", () => {
+    const publicFiles = walk("public").map((f) => f.toLowerCase());
+    expect(publicFiles.filter((f) => f.includes("problem") || f.includes("board"))).toEqual([]);
+    // it lives in content/ and the route reads it from there
+    expect(read("content/problems-board.html")).toContain("لوحة مشاكل Orderly");
+    expect(route).toContain('join(process.cwd(), "content", "problems-board.html")');
+  });
+
+  it("ships the board file with the function on Vercel", () => {
+    expect(read("next.config.ts")).toContain('outputFileTracingIncludes: { "/problems-new": ["./content/problems-board.html"] }');
+  });
+
+  it("is disallowed in robots.txt and marked noindex by the middleware", () => {
+    expect(read("src/app/robots.ts")).toContain('"/problems-new"');
+    expect(read("src/middleware.ts")).toContain("|problems-new");
+  });
+});

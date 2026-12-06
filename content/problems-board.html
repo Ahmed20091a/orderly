@@ -1,0 +1,48 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=1920"><title>لوحة مشاكل Orderly · الجديدة</title><style nonce="__CSP_NONCE__">
+*{box-sizing:border-box}body{margin:0;background:#0f1b1a;color:#e8f1ef;font-family:"Noto Sans Arabic","DejaVu Sans",sans-serif;width:1920px;height:1080px;overflow:hidden;padding:40px}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:20px}h1{margin:0;font-size:64px}.sub{color:#9fb6b1;font-size:28px;margin-top:10px}
+.stats{display:flex;gap:14px}.st{padding:14px 30px;border-radius:18px;font-size:34px;font-weight:700;text-align:center}.st small{display:block;font-size:22px;font-weight:400}
+.st.g{background:#15402f;color:#6ee7a8}.st.w{background:#12283a;color:#7dd3fc}.st.a{background:#463a12;color:#fbbf24}.st.r{background:#4a1d1d;color:#ff8a8a}
+.legend{color:#9fb6b1;font-size:24px;margin-bottom:24px}
+.cols{column-count:3;column-gap:26px}
+section{background:#162826;border-radius:20px;padding:18px 20px;margin-bottom:26px}
+h2{break-after:avoid;margin:0 0 12px;font-size:36px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2a4440;padding-bottom:8px}
+.cnt{font-size:24px;font-weight:600}.cnt .g{color:#6ee7a8}.cnt .a{color:#fbbf24}.cnt .r{color:#ff8a8a}.cnt .w{color:#7dd3fc}
+.it{break-inside:avoid;display:flex;gap:12px;align-items:flex-start;padding:11px 12px;border-radius:12px;margin-bottom:8px}
+.mk{flex:0 0 38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:23px}
+.it>div{flex:1;text-align:right}.no{display:inline-block;min-width:34px;text-align:center;background:#2a4440;color:#cfe3de;border-radius:9px;font-size:20px;font-weight:700;margin-left:8px;padding:1px 8px}.t{font-size:25px;line-height:1.5}.n{font-size:19px;color:#8fa8a3;margin-top:3px}
+.it.fixed .mk{background:#1f6b4a;color:#c9ffe3}.it.fixed .t{color:#cfe3de}
+.it.awaiting{background:#12283a}.it.awaiting .mk{background:#0369a1;color:#dff3ff}
+.it.partial{background:#2c2610}.it.partial .mk{background:#a8780b;color:#fff3cf}
+.it.open{background:#3a1717;border-right:5px solid #ff5d5d}.it.open .mk{background:#d63c3c;color:#fff}.it.open .t{font-weight:700;color:#ffd6d6}
+.it.accepted{background:#101f2c}.it.accepted .mk{background:#2b6cb0;color:#e6f2ff}.it.accepted .t{color:#dbe9f6}
+
+.sv{display:inline-block;margin-right:10px;padding:0 12px;border-radius:999px;background:#6ee7a8;color:#06281a;font-size:19px;font-weight:800;vertical-align:middle}
+.it.fixed{border-right:5px solid #6ee7a8;background:#173a2e}
+footer{color:#8fa8a3;font-size:22px;margin-top:10px}
+h1{font-size:52px!important}.stats .st{font-size:28px!important;padding:10px 20px!important}.st small{font-size:18px!important}.sub{font-size:22px!important}.legend{font-size:20px!important;margin-bottom:16px!important}.empty{background:#162826;border:2px dashed #2a4440;border-radius:20px;padding:60px;text-align:center;color:#8fa8a3;font-size:34px;line-height:1.8}.empty b{color:#cfe3de;font-size:40px}.t{font-size:22px!important}.n{font-size:17px!important}
+html{background:#0f1b1a}body{height:1080px;overflow:hidden}
+h1{font-size:52px!important}.stats .st{font-size:28px!important;padding:10px 20px!important}.st small{font-size:18px!important}.sub{font-size:22px!important}.legend{font-size:20px!important;margin-bottom:16px!important}.empty{background:#162826;border:2px dashed #2a4440;border-radius:20px;padding:60px;text-align:center;color:#8fa8a3;font-size:34px;line-height:1.8}.empty b{color:#cfe3de;font-size:40px}.t{font-size:22px!important}.n{font-size:17px!important}section .cols{column-count:3}</style><body>
+<header><div><h1>لوحة مشاكل Orderly · الجديدة</h1><div class="sub">آخر تحديث <bdi id="upd"></bdi> · <bdi id="cnt"></bdi> بند</div></div><div class="stats" id="stats"></div></header>
+<div class="legend">✓ اتصلّح · ⏳ مستني مراجعة · ◐ جزئي · ✗ مفتوح (أحمر) · 💳 مقبول بقرار المالك · القائمة مرقّمة</div>
+<div id="out"></div>
+<footer>أي مشكلة جديدة من دلوقتي بتتضاف هنا مش في اللوحة القديمة</footer>
+<script nonce="__CSP_NONCE__">
+/* ===== للإضافة: ضيف سطر واحد في المصفوفة تحت: ["الحالة","العنوان","ملاحظة"] =====
+   الحالة: fixed | awaiting | partial | open | accepted   (ورقم البند تلقائي) */
+var UPDATED="2026-12-06 02:20 EET";
+var ITEMS=[
+  // ["open","عنوان المشكلة","ملاحظة قصيرة"],
+];
+/* ========================================================================== */
+var SYM={fixed:["✓","اتصلّح ✓","g"],awaiting:["⏳","مستني مراجعة ⏳","w"],partial:["◐","جزئي ◐","a"],open:["✗","مفتوح ✗","r"],accepted:["💳","مقبول بقرار المالك - محتاج دفع","w"]};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var LAT=/[A-Za-z0-9][A-Za-z0-9 .\/_:+#%()&',-]*[A-Za-z0-9)#%]|[A-Za-z0-9]/g;
+function mix(t){var o="",p=0,m;LAT.lastIndex=0;while((m=LAT.exec(t))){o+=esc(t.slice(p,m.index))+'<bdi dir="ltr">'+esc(m[0])+'</bdi>';p=m.index+m[0].length}return o+esc(t.slice(p))}
+var tot={fixed:0,awaiting:0,partial:0,open:0,accepted:0},rows="";
+ITEMS.forEach(function(r,i){var st=SYM[r[0]]?r[0]:"open";tot[st]++;
+rows+='<div class="it '+st+'"><span class="mk">'+SYM[st][0]+'</span><div><div class="t"><span class="no">'+(i+1)+'</span> '+mix(r[1])+(st=="fixed"?'<span class="sv">✔ تم الحل</span>':'')+'</div><div class="n">'+mix(r[2]||"")+'</div></div></div>'});
+document.getElementById("upd").textContent=UPDATED;document.getElementById("cnt").textContent=ITEMS.length;
+document.getElementById("stats").innerHTML=["fixed","awaiting","partial","open","accepted"].map(function(k){return '<div class="st '+SYM[k][2]+'">'+tot[k]+'<small>'+SYM[k][1]+'</small></div>'}).join("");
+document.getElementById("out").innerHTML=ITEMS.length?'<section><h2>مشاكل جديدة<span class="cnt"><b class="g">'+tot.fixed+'✓</b> <b class="w">'+tot.awaiting+'⏳</b> <b class="a">'+tot.partial+'◐</b> <b class="r">'+tot.open+'✗</b> <b class="w">'+tot.accepted+'💳</b></span></h2><div class="cols">'+rows+'</div></section>':'<div class="empty"><b>مفيش مشاكل جديدة مسجّلة لسه</b><br>أي مشكلة جديدة بتتسجل هنا بدل اللوحة القديمة<br>بنفس الأعمدة والعلامات: ✓ اتصلّح · ⏳ مستني مراجعة · ◐ جزئي · ✗ مفتوح · 💳 مقبول</div>';
+</script></body></html>

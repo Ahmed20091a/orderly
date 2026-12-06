@@ -89,7 +89,7 @@ export async function middleware(request: NextRequest) {
   response.headers.set("content-security-policy", csp);
   response.headers.set("reporting-endpoints", 'csp="/api/csp-report"');
   response.headers.set("x-content-type-options", "nosniff");
-  if (/^\/(admin|dashboard|track|account|api|auth|reset-password|confirm-email)(\/|$)/.test(request.nextUrl.pathname)) {
+  if (/^\/(admin|dashboard|track|account|api|auth|reset-password|confirm-email|problems-new)(\/|$)/.test(request.nextUrl.pathname)) {
     response.headers.set("x-robots-tag", "noindex, nofollow, noarchive");
   }
   // links that carry a secret in the address never go out in the Referer header
