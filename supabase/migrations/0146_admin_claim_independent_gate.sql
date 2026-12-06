@@ -111,3 +111,7 @@ drop trigger if exists audit_log_trusted_write on public.audit_log;
 create trigger audit_log_trusted_write
 before insert on public.audit_log
 for each row execute function public.audit_log_trusted_write();
+
+insert into public.schema_migrations (version, name) values
+  ('0146', 'admin_claim_independent_gate')
+on conflict (version) do nothing;
