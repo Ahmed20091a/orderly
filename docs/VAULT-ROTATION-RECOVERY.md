@@ -1,0 +1,140 @@
+# Vault rotation and recovery plan (الأمان 14)
+
+Written 2026-12-06 as the review half of board item الأمان 14: separate password storage from the
+TOTP secrets, and write the rotation and recovery plan so one compromise does not hand over both.
+**Nothing in this file has been executed against a live account or a live credential.** Steps
+marked OWNER need Ahmed himself. No secret value appears in this file, and none may ever be added.
+
+## 1. What the vault holds (inventory, live listing 2026-12-06 02:46 EET)
+
+- 93 entries, every one of them site-limited: a fill on any site not on the entry types nothing and
+  asks the owner instead. Values are write-only. Listing returns names and which subfields exist,
+  never values.
+- Exactly two entries carry a TOTP seed next to a password:
+
+  | Entry | Site | Subfields | Note |
+  | --- | --- | --- | --- |
+  | Orderly Google (orderlyeg.app@gmail.com) | google.com | username, password, totp | Live seed: Google accepted a code from it at the 2026-12-03 17:00 enrollment (docs/evidence/vault-controls-round3.md) |
+  | Orderly admin login | orderly-eg.vercel.app | username, password, totp | The stored seed is **out of sync**: codes from it are refused, so the working factor lives elsewhere (the phone) |
+
+- Everything else is password-only, or a token stored as a login entry.
+- The larger exposure is not the TOTP pair. The same vault holds the platform credentials for the
+  whole stack: Supabase owner password, database password, GitHub token, Vercel token, CRON_SECRET,
+  GATEWAY_SEAL_KEY, ADMIN_CODE_PEPPER, the Paymob keys and the Brevo SMTP credentials. A vault
+  compromise is already full control of Orderly whether or not TOTP is split. Splitting TOTP still
+  matters, because it stops a leaked second factor from travelling with the password, but it is not
+  the main exposure and this plan does not pretend otherwise.
+
+## 2. Separating the TOTP seeds from the passwords
+
+What the vault can actually do: a login entry holds username, password and totp; entries can be
+created, updated and deleted; an empty string clears a subfield; a stored seed can never be read
+back, so a seed can only ever be re-entered from a fresh enrollment.
+
+- **Option A, codes live only on the owner's device (recommended).** The vault keeps passwords; the
+  authenticator seeds exist only in Ahmed's authenticator app. Execution is two single-field clears:
+  the stale totp on the admin entry, and the totp on the Google entry once Ahmed confirms his phone
+  holds the live seed. Cost, stated plainly: the agent can no longer complete an MFA sign-in
+  unattended. Google Cloud console work, and the blocked live-approval test (register, الأمان), then
+  need a code from Ahmed at that moment. Gmail SMTP is unaffected, it uses the app password.
+- **Option B, a second store.** Seeds in 1Password, passwords in the vault. 1Password is not
+  connected today (`vault onepassword-logins` returns not_connected, no grants), so this needs the
+  owner to connect it and approve logins, grants expire every 30 days, and 1Password fills sign-in
+  forms but cannot hand the agent a derived code, so unattended MFA is lost anyway. Same cost as A
+  plus a dependency. Only worth it if Ahmed already uses 1Password.
+- **Option C, no split.** Keep both in the vault and rely on rotation, the log and break-glass. This
+  is an accepted-risk answer and must be recorded as accepted risk, never as fixed.
+
+Recommended: A for the two entries, plus the rotation and recovery sections below for the rest.
+
+### Decision state
+
+Nothing has been cleared. Both clears touch a live credential and wait on two answers from Ahmed:
+
+1. Does the authenticator on his phone already hold the live seed for orderlyeg.app@gmail.com?
+   If yes, the vault copy is a duplicate and can be cleared. If no, he enrolls on his phone first.
+2. Google backup codes: he generates them himself (only the account owner can), then decides whether
+   they go into the vault or into an offline copy of his own. Keeping them in the same vault as the
+   password re-creates the co-location for the account that is the reset channel for everything else.
+
+## 3. Rotation schedule
+
+Rules that apply to every row:
+
+- One window. Rotate, update every consumer, deploy, verify, then revoke the old value. A half-landed
+  rotation is an outage or a silent fallback to the old secret.
+- Order inside the window: provider -> Vercel env -> redeploy -> `/api/health` 200 -> GitHub secret
+  (where used) -> vault last. The vault is write-only, so a value lost before it is saved means
+  another rotation.
+- Record the rotation in section 4 in the same commit as the change.
+- Anything that needs the owner's console session or his MFA code waits for him.
+
+| Credential | Where it lives | Cadence | Must change in the same window | Verified by |
+| --- | --- | --- | --- | --- |
+| Supabase owner password | vault | 180 days, or on any suspicion | local DB tooling, backup workflow secret, docs/RECOVERY.md note | `psql` connects, backup run goes green |
+| Database password | vault, Vercel env, GitHub secret `BACKUP_DB_URL` | 180 days | Vercel env, GitHub secret, vault, redeploy | `/api/health` 200 and one successful db-backup run |
+| GitHub fine-grained token | vault | 90 days | any script using it, vault | `git push` and one workflow run on the new token |
+| Vercel deploy token | vault | 90 days | vault | one deployment read through the API |
+| CRON_SECRET | vault, Vercel env | 90 days | Vercel env, the cron caller, vault, redeploy | scheduled job returns 200, not 401 |
+| GATEWAY_SEAL_KEY | vault, Vercel env | 90 days | reseal of stored gateway secrets, Vercel env, vault, redeploy | one gateway read through the resealed key |
+| ADMIN_CODE_PEPPER | vault, Vercel env | 180 days | Vercel env, vault, redeploy | admin emailed-code sign-in succeeds |
+| Google app password (SMTP) | vault, Vercel env | 180 days | Vercel env, vault, redeploy | a test signup code arrives |
+| Paymob keys | vault, Vercel env | on compromise only | Vercel env, vault, redeploy | sandbox payment path |
+| Third-party logins (Shopify, Brevo, TikTok, and the rest) | vault | 365 days, or on compromise | vault | next sign-in succeeds |
+
+## 4. Rotation log
+
+Dates and facts only. No values, no partial values.
+
+| Date | Credential | By | Verification | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-12-03 16:50 | GATEWAY_SEAL_KEY (fresh 64-char value) | agent, owner-approved | production env plus vault synced | docs/evidence/vault-controls-round3.md |
+| 2026-12-03 17:05 | test seller 3 password | agent | sign-in with the new value | docs/evidence/vault-controls-round3.md |
+| 2026-12-03 17:11 | Paymob gateway keys resealed | agent | gateway read | docs/evidence/vault-controls-round3.md |
+
+Nothing has been rotated since 2026-12-03. The first row of section 3 that is already overdue under
+this schedule is the GitHub token and the Vercel token, both last issued before that date.
+
+## 5. Recovery matrix
+
+| Account or asset | Who can recover | Route | Where the material is |
+| --- | --- | --- | --- |
+| Google orderlyeg.app@gmail.com | Ahmed only | Google account recovery, phone plus backup codes | phone; backup codes **not generated yet** (open register row) |
+| Supabase project and owner password | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, and an offline copy only Ahmed can keep |
+| Admin panel MFA (one admin, one factor, switch on) | Ahmed | break-glass SQL in docs/admin-mfa.md, owner connection only | owner credential, not in this repo |
+| Vercel | Ahmed | email sign-in on the Google mailbox | vault token for API reads only |
+| GitHub | Ahmed | email sign-in on the Google mailbox, token as the API path | vault |
+| Shopify, Paymob, Brevo, TikTok | Ahmed | each provider's own reset, most of them through the Google mailbox | vault passwords |
+| The vault itself | nobody | write-only by design, no export exists | recovery is a provider-side reset per account, Google first |
+| Instinct access | Ahmed | his own account recovery | outside this repo |
+
+The dependency that matters: Google is the reset channel for almost every other account, so Google
+recovery is the master key. Backup codes for it do not exist yet, which makes the phone the single
+recovery path for the master account.
+
+## 6. Break-glass
+
+- **Admin MFA:** `update public.admin_security set require_totp = false` from the owner connection
+  (docs/admin-mfa.md), then delete the lost factor from `auth.mfa_factors`. No API role can run it.
+  It needs the Supabase owner credential, which lives in the vault, so a vault loss removes the way
+  back in unless Ahmed holds his own copy. That copy is the reason for the OWNER step below.
+- **Supabase project loss:** docs/RECOVERY.md and docs/DR-READINESS.md own the restore path.
+- **Vault loss:** there is no export. The order is Google first (it resets the rest), then Supabase
+  owner password from the dashboard, then rotate every credential in section 3 and re-enter it.
+
+## 7. Rules for executing any step
+
+1. No lockout: never remove a factor or a field before its replacement is proven with a real
+   successful sign-in.
+2. Never clear a secret that cannot be tested. A stale copy is cleared only after the live path is
+   confirmed by the owner.
+3. Every change lands with its log line in the same commit.
+4. Any change to a live account needs the owner's word first, every time.
+
+## 8. Waiting on the owner
+
+1. The Google question in section 2, which decides whether the Google seed can be cleared.
+2. Google backup codes: generate them, and decide vault versus offline.
+3. An offline copy of the Supabase owner credential, held outside the vault.
+4. Approval for any password rotation on a live account, with his MFA code at the time.
+5. Optional: connect 1Password if he wants Option B.

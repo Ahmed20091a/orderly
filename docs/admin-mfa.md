@@ -53,17 +53,29 @@ Turning it on for an account whose authenticator is not at hand is a lockout, an
 The switch is a per-project row, it is reversible in one statement, and the break-glass path above needs only the
 database owner, so the decision belongs to the owner with the enrollment step already done, not to a default.
 
-## Owner decision (2026-12-01, confirmed by Ahmed through the main agent)
+## Owner decision (2026-12-01) and what actually happened
 
-Ahmed decided to skip admin MFA for now: he has no authenticator app, and it is his call.
-The `admin_security.require_totp` switch stays OFF. Accepted risk, disclosed to reviewers:
-the admin panel is protected by password (and the emailed code) only. The enrollment plan
-below stays on file unchanged for whenever he wants it; do not re-ask him.
+On 2026-12-01 Ahmed decided to skip admin MFA: he had no authenticator app, and it was his call.
 
-## Enrollment plan (proposed 2026-12-01, superseded by the owner decision above)
+That decision was superseded the next day. The factor was enrolled and the switch was turned on, and
+it has been on since 2026-12-02. Live check on 2026-12-06 02:46 EET:
 
-The reviewers asked for a dated stage for the switch. The switch itself stays off until
-Ahmed says otherwise; the code and database are ready for either answer today.
+- `public.admin_security.require_totp = true`
+- one verified TOTP factor in `auth.mfa_factors`
+- one row in `public.admins`
+
+Consequence, and the reason this section is written this way: one admin with one factor means losing
+that authenticator leaves nobody able to reach `/admin` until the break-glass statement above runs
+from the owner connection. Ahmed keeps his own copy of the Supabase owner credential outside the
+vault, so a vault loss does not also take away the way back in. See
+docs/VAULT-ROTATION-RECOVERY.md for the rotation schedule, the recovery matrix and the open owner
+steps.
+
+## Enrollment plan (proposed 2026-12-01, completed 2026-12-02)
+
+The reviewers asked for a dated stage for the switch. The stages below were planned for
+2026-12-03 to 2026-12-05 and were actually completed on 2026-12-02, owner first. They are kept
+here as the record of how it was done, not as a pending plan.
 
 - **Stage 1, by 2026-12-03:** Ahmed enrolls an authenticator on his admin account
   (`/admin/mfa?mode=enroll`, steps 1-3 above) and confirms one aal2 sign-in works.

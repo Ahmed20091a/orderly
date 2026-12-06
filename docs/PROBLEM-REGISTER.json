@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 02:39 EET (الأمان 14: الحالة accepted — قرار التخزين المنفصل والاستعادة مستني أحمد)",
+ "updated": "2026-12-06 02:50 EET (الأمان 14: خطة الفصل/التدوير/الاستعادة في docs/VAULT-ROTATION-RECOVERY.md — مستني إجابتين من أحمد قبل أي تغيير credential)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -197,7 +197,7 @@
     [
      "accepted",
      "ضوابط وصول الـ vault وتدقيقها وخطة تدوير/استعادة (تجاور كلمة السر مع TOTP)",
-     "الأدلة جاهزة: docs/evidence/vault-controls-round3.md + لقطة تسجيل الدخول بالـ Authenticator (docs/evidence/shopify-login-sequence-round4.md) — قرار التخزين المنفصل/الاستعادة متوقف على أحمد"
+     "الأدلة جاهزة: docs/evidence/vault-controls-round3.md + لقطة تسجيل الدخول بالـ Authenticator (docs/evidence/shopify-login-sequence-round4.md) — خطة الفصل والتدوير/الاستعادة اتكتبت 2026-12-06 في docs/VAULT-ROTATION-RECOVERY.md (مراجعة كاملة، مفيش أي credential اتغير) — مستني إجابتين من أحمد قبل أي مسح: (1) هل الأوثنتيكيتور على موبايله فيه السيد الحالي لحساب orderlyeg.app@gmail.com؟ (2) أكواد استرداد جوجل: يولّدها بنفسه ويقرر تخزينها في الـ vault ولا نسخة offline"
     ],
     [
      "fixed",
