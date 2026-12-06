@@ -53,9 +53,10 @@ Nothing has been cleared. Both clears touch a live credential and wait on two an
 
 1. Does the authenticator on his phone already hold the live seed for orderlyeg.app@gmail.com?
    If yes, the vault copy is a duplicate and can be cleared. If no, he enrolls on his phone first.
-2. Google backup codes: he generates them himself (only the account owner can), then decides whether
-   they go into the vault or into an offline copy of his own. Keeping them in the same vault as the
-   password re-creates the co-location for the account that is the reset channel for everything else.
+2. Google backup codes exist: 10 were created on 2026-12-05 and none is used yet, so the account is
+   recoverable without the phone. The open part is Ahmed keeping his own readable copy of them, and
+   whether that copy lives in the vault or offline. Keeping it in the same vault as the password
+   re-creates the co-location for the account that is the reset channel for everything else.
 
 ## 3. Rotation schedule
 
@@ -99,7 +100,7 @@ this schedule is the GitHub token and the Vercel token, both last issued before 
 
 | Account or asset | Who can recover | Route | Where the material is |
 | --- | --- | --- | --- |
-| Google orderlyeg.app@gmail.com | Ahmed only | Google account recovery, phone plus backup codes | phone; backup codes **not generated yet** (open register row) |
+| Google orderlyeg.app@gmail.com | Ahmed only | Google account recovery, phone plus backup codes | phone; 10 backup codes created 2026-12-05, none used yet. Open part: Ahmed's own readable copy |
 | Supabase project and owner password | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, and an offline copy only Ahmed can keep |
 | Admin panel MFA (one admin, one factor, switch on) | Ahmed | break-glass SQL in docs/admin-mfa.md, owner connection only | owner credential, not in this repo |
 | Vercel | Ahmed | email sign-in on the Google mailbox | vault token for API reads only |
@@ -109,8 +110,9 @@ this schedule is the GitHub token and the Vercel token, both last issued before 
 | Instinct access | Ahmed | his own account recovery | outside this repo |
 
 The dependency that matters: Google is the reset channel for almost every other account, so Google
-recovery is the master key. Backup codes for it do not exist yet, which makes the phone the single
-recovery path for the master account.
+recovery is the master key. Backup codes for it exist (10 created 2026-12-05, none used yet) but are
+stored in the vault, so a vault loss takes them and leaves the phone as the only path. Ahmed keeping
+his own readable copy is what closes that gap.
 
 ## 6. Break-glass
 
@@ -134,7 +136,8 @@ recovery path for the master account.
 ## 8. Waiting on the owner
 
 1. The Google question in section 2, which decides whether the Google seed can be cleared.
-2. Google backup codes: generate them, and decide vault versus offline.
+2. Google backup codes: they exist (10 created 2026-12-05, none used). What is open is Ahmed keeping
+   his own readable copy of them, in the vault or offline.
 3. An offline copy of the Supabase owner credential, held outside the vault.
 4. Approval for any password rotation on a live account, with his MFA code at the time.
 5. Optional: connect 1Password if he wants Option B.
