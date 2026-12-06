@@ -95,6 +95,25 @@ Rules that apply to every row:
 | Google app password (SMTP) | vault, Vercel env | 180 days | Vercel env, vault, redeploy | a test signup code arrives |
 | Paymob keys | vault, Vercel env | on compromise only | Vercel env, vault, redeploy | sandbox payment path |
 | Third-party logins (Shopify, Brevo, TikTok, and the rest) | vault | 365 days, or on compromise | vault | next sign-in succeeds |
+| Supabase anon key + service role key | Vercel env (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) | 180 days, or on any suspicion | Supabase API settings, then both Vercel envs, redeploy, and any local tooling that uses them | `/api/health` 200, one authenticated page, one admin action |
+| Brevo SMTP password (`SMTP_PASS`) | Vercel env (production only) | 180 days | Brevo dashboard, then Vercel env, redeploy | a test signup code arrives |
+| `RATE_LIMIT_SALT` | Vercel env, production and preview | 180 days | Vercel env both targets, redeploy | a rate-limited route still returns 429 at the limit |
+| VAPID keys (`VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`) | Vercel env | 365 days, or if the private key leaks | regenerate the pair, both envs, redeploy; every existing push subscription dies and users re-subscribe | a new push subscription receives one test notification |
+| Shopify Admin API tokens (dev store, seed app, PII store) | vault | 180 days | Shopify admin, then vault | one Admin API read per store |
+| Telegram bot token (codera bot) | vault | on compromise only | BotFather, then vault | the bot answers one command |
+| Gemini API key | vault | 180 days | AI Studio, then vault | one API call succeeds |
+
+Copy-link rule: a rotated value is write-only, so the one-time copy link the vault issues is the
+owner's only view of it, valid 7 days or until the next change. If nobody opens it in time the value is
+unreachable and the only recovery is to rotate again. Treat an unopened link as a second rotation
+pending, and never record a rotation as finished on the strength of the link alone.
+
+The production env names were audited on 2026-12-06 through the Vercel API, names only, no values:
+`ADMIN_CODE_PEPPER`, `CRON_SECRET`, `GATEWAY_SEAL_KEY`, `RATE_LIMIT_SALT`,
+`SUPABASE_SERVICE_ROLE_KEY`, `SMTP_PASS`, `VAPID_PRIVATE_KEY`, plus the public URL and key names. Two
+facts from that read worth keeping: `ADMIN_BOOTSTRAP_TOKEN` is not present in production, which is
+correct because it exists only to create the first admin, and `SMTP_*` is set for production only, so a
+preview deployment cannot send mail.
 
 Note added 2026-12-06: the database password is consumed by the GitHub secret `BACKUP_DB_URL`
 alone. The deployed app reaches Supabase through the API keys, and no app code reads a Postgres URL,
@@ -155,6 +174,14 @@ paths back into the account that resets everything else.
    confirmed by the owner.
 3. Every change lands with its log line in the same commit.
 4. Any change to a live account needs the owner's word first, every time.
+
+### Checking that the split still holds
+
+One read, no values, safe to run any time: `tools vault list`, then look for `totp` in each entry's
+`fields`. The split is intact when no entry reports it. On 2026-12-06 at 05:03 that read returned 89
+entries and zero with a totp subfield, with "Orderly Google (orderlyeg.app@gmail.com)" carrying username
+and password only. A new entry with a totp means somebody re-introduced the co-location and this item
+should reopen.
 
 ## 8. Waiting on the owner
 
