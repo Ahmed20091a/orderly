@@ -161,8 +161,9 @@ The GitHub OAuth grant was **revoked on 2026-12-06 at 06:51 EET** from the accou
 approved doing it himself rather than leaving it to him (his word: do the parts that needed his hand).
 The account stays protected by two-factor, which he enabled on his own device at 05:53 after the
 enrollment flow started here would not complete without his authenticator code. Re-authorizing the
-application is his call and needs nothing from this plan. The 16 recovery codes are stored in the vault
-in an entry of their own, "GitHub Recovery Codes", not in the entry that holds a password. A GitHub
+application is his call and needs nothing from this plan. The 16 recovery codes were held in a vault entry
+of their own, "GitHub Recovery Codes", separate from the entry that holds a password; the owner wrote all
+16 on paper himself and the entry was **deleted on 2026-12-06 at 07:17 EET**, so paper is now the only copy. A GitHub
 support ticket, #5106007, is open to confirm the enrollment on their side; it is a confirmation
 request, not an open step in the plan.
 
@@ -174,7 +175,7 @@ request, not an open step in the plan.
 | Supabase project and the database password for the `postgres` role | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, the only copy until he opens the 06:29 copy link (section 8, item 3) |
 | Admin panel MFA (one admin, one factor, switch on) | Ahmed | break-glass SQL in docs/admin-mfa.md, owner connection only | owner credential, not in this repo |
 | Vercel | Ahmed | email sign-in on the Google mailbox | vault token for API reads only |
-| GitHub | Ahmed | email sign-in on the Google mailbox, token as the API path; two-factor on since 2026-12-06 05:53 | vault password entry, and the 16 recovery codes in the separate entry "GitHub Recovery Codes", not yet on paper (section 8, item 5) |
+| GitHub | Ahmed | email sign-in on the Google mailbox, token as the API path; two-factor on since 2026-12-06 05:53 | vault password entry, and the 16 recovery codes on paper in Ahmed's hands; the vault copy was deleted 2026-12-06 07:17 |
 | Shopify, Paymob, Brevo, TikTok | Ahmed | each provider's own reset, most of them through the Google mailbox | vault passwords |
 | The vault itself | nobody | write-only by design, no export exists | recovery is a provider-side reset per account, Google first |
 | Instinct access | Ahmed | his own account recovery | outside this repo |
@@ -223,11 +224,11 @@ should reopen.
    dashboard reset (section 6) with his Google account. This stays open until he has the password
    somewhere he can read without the vault.
 4. Approval for any password rotation on a live account, with his MFA code at the time.
-5. PARTLY OPEN, owner step, 2026-12-06 05:53: GitHub two-factor is on. The enrollment started from the
-   browser stalled on the 6-digit code, so the owner completed it on his own device. The 16 recovery
-   codes are still inside the separate vault entry "GitHub Recovery Codes", not on paper: the vault is
-   write-only, so no agent can read them out, and the owner moves them by writing them down himself; the
-   entry is deleted the moment he has. Until then a vault loss takes the GitHub recovery codes with it.
-   GitHub support ticket #5106007 is a provider confirmation request only and is not a condition for
-   closing this item.
+5. Closed 2026-12-06: GitHub two-factor is on, and the recovery path is off the vault. The enrollment
+   started from the browser stalled on the 6-digit code, so the owner completed it on his own device at
+   05:53. The 16 recovery codes sat in the separate vault entry "GitHub Recovery Codes"; the vault is
+   write-only, so no agent could read them out, and the owner wrote all 16 on paper himself (his
+   confirmation at 07:17 EET). The entry was deleted at 07:17:47 EET in the same minute, and the vault
+   listing no longer holds it. Paper is now the only copy of those codes. GitHub support ticket #5106007
+   is a provider confirmation request only and is not a condition for closing this item.
 6. Optional: connect 1Password if he wants Option B.
