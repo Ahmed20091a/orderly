@@ -141,7 +141,9 @@ Dates and facts only. No values, no partial values.
 | 2026-12-06 03:05 | Database password (postgres role) | agent, owner-approved | `psql` connect as postgres on the session pooler; db-backup run 47591371067 green | this file, section 4 |
 | 2026-12-06 06:29 EET | Database password (postgres role), second rotation: new value generated inside the vault and never displayed; the vault issued its one-time copy link | agent, owner-approved | `psql` connect as postgres on the session pooler with the stored value at 06:35 EET; `BACKUP_DB_URL` GitHub secret updated 04:29:53Z; db-backup run 47608495436 green | this file, section 4 |
 | 2026-12-06 06:39 EET | Supabase account password (dashboard sign-in for ahmedahmed2009ar@gmail.com): replaced with a 24-character value generated inside the vault | agent, owner-approved | change accepted by Supabase from the signed-in session (redirect to the dashboard with `type=change`); the value is stored in the vault entry "Supabase login" | this file, section 4 |
-| 2026-12-06 04:29 EET | Vercel access token: new token `orderly-ops-20261206` (scope `orderly-eg`, 90 days) written to the vault entry "Vercel deploy token"; the old team-wide token `quran-deploy` kept live by owner decision | agent, owner-approved | project read 200, deployment list 200, single deployment read 200 | this file |
+| 2026-12-06 06:38 EET | Vercel token `quran-deploy` deleted (retired, not rotated) | agent, owner-approved | token list re-read without the row; the account returned `Removed Token successfully.`; grounds recorded above | this file, section 4 |
+| 2026-12-06 06:51 EET | Instinct GitHub OAuth grant revoked from the account settings | agent, owner-approved | the account page confirms `Instinct has been revoked from your account.`; re-authorizing the application is the owner's call later | this file, section 4 |
+| 2026-12-06 04:29 EET | Vercel access token: new token `orderly-ops-20261206` (scope `orderly-eg`, 90 days) written to the vault entry "Vercel deploy token"; the old team-wide token `quran-deploy` was still live at that moment and was retired at 06:38, row below | agent, owner-approved | project read 200, deployment list 200, single deployment read 200 | this file |
 
 Rotations since 2026-12-03: the database password (twice, 03:05 and 06:29 on 2026-12-06), the Vercel
 access token, and the Supabase account password. The GitHub credential under this schedule is not a
@@ -155,9 +157,11 @@ workflow in any of his GitHub repositories referenced a Vercel token, the only p
 (`quran-riwayat`) last deployed on 2026-11-28, and Orderly reads Vercel through the project-scoped
 90-day token `orderly-ops-20261206`. The deletion is recorded in section 4 with its evidence.
 
-The GitHub OAuth grant stays by owner decision of 2026-12-06, and the account is protected instead by
-two-factor, which he enabled on his own device at 05:53 after the enrollment flow started here would
-not complete without his authenticator code. The 16 recovery codes are stored in the vault
+The GitHub OAuth grant was **revoked on 2026-12-06 at 06:51 EET** from the account settings, after the owner
+approved doing it himself rather than leaving it to him (his word: do the parts that needed his hand).
+The account stays protected by two-factor, which he enabled on his own device at 05:53 after the
+enrollment flow started here would not complete without his authenticator code. Re-authorizing the
+application is his call and needs nothing from this plan. The 16 recovery codes are stored in the vault
 in an entry of their own, "GitHub Recovery Codes", not in the entry that holds a password. A GitHub
 support ticket, #5106007, is open to confirm the enrollment on their side; it is a confirmation
 request, not an open step in the plan.
