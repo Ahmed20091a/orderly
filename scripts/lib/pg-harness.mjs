@@ -89,6 +89,13 @@ const AUTH_STUBS = `
     select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid;
   $$;
   grant usage on schema auth to anon, authenticated, service_role;
+  -- the test harness bootstraps a session row and the claims helpers on the API
+  -- connection (PostgREST does this itself); the login role needs exactly that much
+  grant usage on schema auth to authenticator;
+  grant execute on function auth.jwt() to authenticator;
+  grant execute on function auth.uid() to authenticator;
+  grant insert on auth.sessions to authenticator;
+  grant select on auth.users to authenticator;
   grant execute on function auth.jwt() to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
   grant usage on schema public to anon, authenticated, service_role;
