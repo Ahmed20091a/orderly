@@ -28,7 +28,8 @@ added.
 
 - Everything else is password-only, or a token stored as a login entry.
 - The larger exposure is not the TOTP pair. The same vault holds the platform credentials for the
-  whole stack: Supabase owner password, database password, GitHub token, Vercel token, CRON_SECRET,
+  whole stack: the database password for the `postgres` role (the owner credential), GitHub token,
+  Vercel token, CRON_SECRET,
   GATEWAY_SEAL_KEY, ADMIN_CODE_PEPPER, the Paymob keys and the Brevo SMTP credentials. A vault
   compromise is already full control of Orderly whether or not TOTP is split. Splitting TOTP still
   matters, because it stops a leaked second factor from travelling with the password, but it is not
@@ -87,8 +88,7 @@ Rules that apply to every row:
 
 | Credential | Where it lives | Cadence | Must change in the same window | Verified by |
 | --- | --- | --- | --- | --- |
-| Supabase owner password | vault | 180 days, or on any suspicion | local DB tooling, backup workflow secret, docs/RECOVERY.md note | `psql` connects, backup run goes green |
-| Database password | vault, GitHub secret `BACKUP_DB_URL` | 180 days | GitHub secret `BACKUP_DB_URL`, vault (no Vercel env value to change, no redeploy) | `psql` connect as postgres, one successful db-backup run |
+| Database password for the `postgres` role (the same credential the Supabase dashboard reset issues, also called the owner password) | vault, GitHub secret `BACKUP_DB_URL` | 180 days, or on any suspicion | GitHub secret `BACKUP_DB_URL`, vault, docs/RECOVERY.md note (no Vercel env value to change, no redeploy) | `psql` connect as postgres, one successful db-backup run |
 | GitHub fine-grained token | vault | 90 days | any script using it, vault | `git push` and one workflow run on the new token |
 | Vercel deploy token | vault | 90 days | vault | one deployment read through the API |
 | CRON_SECRET | vault, Vercel env | 90 days | Vercel env, the cron caller, vault, redeploy | scheduled job returns 200, not 401 |
