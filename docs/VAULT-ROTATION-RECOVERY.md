@@ -95,7 +95,7 @@ Rules that apply to every row:
 | --- | --- | --- | --- | --- |
 | Database password for the `postgres` role (the same credential the Supabase dashboard reset issues, also called the owner password) | vault, GitHub secret `BACKUP_DB_URL` | 180 days, or on any suspicion | GitHub secret `BACKUP_DB_URL`, vault, docs/RECOVERY.md note (no Vercel env value to change, no redeploy) | `psql` connect as postgres, one successful db-backup run |
 | GitHub token held in the vault (used for pushes and API reads) | vault | 90 days | any script using it, vault | `git push` and one workflow read on the new token |
-| GitHub OAuth grant: the Instinct app's authorization on the account (not a token in the vault) | on the account | no rotation; revoking means re-authorizing the app | nothing to update, the owner re-authorizes | the app reads the repo after re-authorization. Owner decision 2026-12-06: keep the grant, protect the account with two-factor |
+| GitHub OAuth grant: the Instinct app's authorization on the account (not a token in the vault) | on the account | no rotation; revoking means re-authorizing the app | nothing to update, the owner re-authorizes | the app reads the repo after re-authorization. Revoked 2026-12-06 06:51 (section 4); re-authorizing is the owner's call, and the account keeps two-factor |
 | Vercel deploy token | vault | 90 days | vault | one deployment read through the API |
 | CRON_SECRET | vault, Vercel env | 90 days | Vercel env, the cron caller, vault, redeploy | scheduled job returns 200, not 401 |
 | GATEWAY_SEAL_KEY | vault, Vercel env | 90 days | reseal of stored gateway secrets, Vercel env, vault, redeploy | one gateway read through the resealed key |
