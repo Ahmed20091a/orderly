@@ -155,5 +155,6 @@ insert into public.schema_migrations (version, name) values
   ('0142', 'admin_totp_signin_audit'),
   ('0143', 'session_bundle'),
   ('0144', 'trusted_actor_all_audit_writers'),
-  ('0145', 'admin_audit_log_deleted_actor')
+  ('0145', 'admin_audit_log_deleted_actor'),
+  ('0146', 'admin_claim_independent_gate')
 on conflict (version) do nothing;
