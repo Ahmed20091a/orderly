@@ -13,8 +13,10 @@ added.
   types nothing and asks the owner instead. Values are write-only. Listing returns names and which
   subfields exist, never values.
 - The live listing at 03:18 returned 90. Between then and 05:03 one entry was deleted on the owner's
-  word (the Google backup-codes entry, section 2), and the 05:03 read returns 89 with zero entries
-  carrying a TOTP seed. The 93-to-90 difference in the two earlier reads is still unexplained and is
+  word (the Google backup-codes entry, section 2), and the 05:03 read returned 89 with zero entries
+  carrying a TOTP seed. The 06:00 read returns 90 again: the same night a separate entry, "GitHub
+  Recovery Codes", was created for the 16 codes issued when GitHub two-factor was turned on (section
+  4), so the count is back to 90 by a different composition and still zero entries carry a TOTP seed. The 93-to-90 difference in the two earlier reads is still unexplained and is
   kept as an open documentation gap rather than smoothed over.
 - At the 02:46 read exactly two entries carried a TOTP seed next to a password. Both were cleared the
   same night, so the vault now holds no authenticator seed at all:
@@ -132,11 +134,15 @@ Dates and facts only. No values, no partial values.
 | 2026-12-06 03:05 | Database password (postgres role) | agent, owner-approved | `psql` connect as postgres on the session pooler; db-backup run 47591371067 green | this file, section 4 |
 | 2026-12-06 04:29 EET | Vercel access token: new token `orderly-ops-20261206` (scope `orderly-eg`, 90 days) written to the vault entry "Vercel deploy token"; the old team-wide token `quran-deploy` kept live by owner decision | agent, owner-approved | project read 200, deployment list 200, single deployment read 200 | this file |
 
-Two rotations since 2026-12-03: the database password and the Vercel access token. The one still
-outstanding under this schedule is the GitHub credential, and it is not a personal access token: it is
-the Instinct app's OAuth authorization on the account, so rotating it means revoking and reconnecting
-that grant, which needs the owner. The current plan is to leave the grant alone and put two-factor on
-the GitHub account instead.
+Two rotations since 2026-12-03: the database password and the Vercel access token. The GitHub
+credential under this schedule is not a personal access token: it is the Instinct app's OAuth
+authorization on the account, so rotating it would mean revoking and reconnecting that grant, which
+needs the owner. Settled by the owner on 2026-12-06: the grant stays, and the account is protected
+instead by two-factor, which he enabled on his own device at 05:53 after the enrollment flow started
+here would not complete without his authenticator code. The 16 recovery codes are stored in the vault
+in an entry of their own, "GitHub Recovery Codes", not in the entry that holds a password. A GitHub
+support ticket, #5106007, is open to confirm the enrollment on their side; it is a confirmation
+request, not an open step in the plan.
 
 ## 5. Recovery matrix
 
@@ -146,7 +152,7 @@ the GitHub account instead.
 | Supabase project and owner password | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, and an offline copy only Ahmed can keep |
 | Admin panel MFA (one admin, one factor, switch on) | Ahmed | break-glass SQL in docs/admin-mfa.md, owner connection only | owner credential, not in this repo |
 | Vercel | Ahmed | email sign-in on the Google mailbox | vault token for API reads only |
-| GitHub | Ahmed | email sign-in on the Google mailbox, token as the API path | vault |
+| GitHub | Ahmed | email sign-in on the Google mailbox, token as the API path; two-factor on since 2026-12-06 05:53 | vault password entry, and the 16 recovery codes in the separate entry "GitHub Recovery Codes" |
 | Shopify, Paymob, Brevo, TikTok | Ahmed | each provider's own reset, most of them through the Google mailbox | vault passwords |
 | The vault itself | nobody | write-only by design, no export exists | recovery is a provider-side reset per account, Google first |
 | Instinct access | Ahmed | his own account recovery | outside this repo |
@@ -188,12 +194,14 @@ should reopen.
 1. Closed 2026-12-06: the Google seed was cleared after he confirmed his phone holds it.
 2. Closed 2026-12-06: the Google backup codes exist on paper with him, and the vault copy is deleted
    by his instruction.
-3. An offline copy of the database credential, held outside the vault. The password was rotated on
-   2026-12-06 and the live value is in the vault; what is open is Ahmed keeping his own readable copy
-   from the one-time copy link issued for it.
+3. Owner-held copy of the database credential. The password was rotated on 2026-12-06, the live value
+   is in the vault, and a one-time copy link for it was issued to Ahmed the same night and is valid
+   for 7 days. Whether he has saved his own copy cannot be verified from here: nothing in the system
+   records that he opened or kept it. The register row treats the item as closed on his word; this
+   document keeps the copy listed until he says he holds it.
 4. Approval for any password rotation on a live account, with his MFA code at the time.
-5. GitHub two-factor: the enrollment is the one live step still open. It is started from the browser,
-   the account is on GitHub's setup screen, and it waits on the 6-digit code from his authenticator
-   before anything is enabled. Recovery codes come after that code is accepted, and they get captured
-   before the final step.
+5. Closed 2026-12-06 05:53: GitHub two-factor is on. The enrollment started from the browser stalled
+   on the 6-digit code, so the owner completed it on his own device. The 16 recovery codes were
+   captured and stored in the separate vault entry "GitHub Recovery Codes". GitHub support ticket
+   #5106007 is open only to confirm the enrollment on their side.
 6. Optional: connect 1Password if he wants Option B.
