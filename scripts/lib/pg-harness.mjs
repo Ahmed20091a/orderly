@@ -94,8 +94,8 @@ const AUTH_STUBS = `
   grant usage on schema auth to authenticator;
   grant execute on function auth.jwt() to authenticator;
   grant execute on function auth.uid() to authenticator;
-  grant insert on auth.sessions to authenticator;
-  grant select on auth.users to authenticator;
+  grant select, insert on auth.sessions to authenticator, authenticated, service_role;
+  grant select on auth.users to authenticator, authenticated, service_role;
   grant execute on function auth.jwt() to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
   grant usage on schema public to anon, authenticated, service_role;
