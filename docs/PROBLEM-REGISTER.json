@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 00:45 EET (الأمان 12: اتقفل بقرار أحمد من غير مراجع خارجي مدفوع — الحالة fixed)",
+ "updated": "2026-12-06 02:39 EET (الأمان 14: الحالة accepted — قرار التخزين المنفصل والاستعادة مستني أحمد)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -195,7 +195,7 @@
      "اتعمل لايف على الإنتاج 17:40 (docs/evidence/rls-cross-seller/): قراءات بائع-لآخر كلها 0 صف، PATCH بلا أثر، RPCs رجعت order_not_found/forbidden. + تفريغ 41 سياسة RLS حرفيًا من الإنتاج (docs/evidence/rls-policies-prod.md) | أُغلق بقبول المراجعين — ChatGPT 99/100 و Gemini 98/100 (الجولة 8)"
     ],
     [
-     "partial",
+     "accepted",
      "ضوابط وصول الـ vault وتدقيقها وخطة تدوير/استعادة (تجاور كلمة السر مع TOTP)",
      "الأدلة جاهزة: docs/evidence/vault-controls-round3.md + لقطة تسجيل الدخول بالـ Authenticator (docs/evidence/shopify-login-sequence-round4.md) — قرار التخزين المنفصل/الاستعادة متوقف على أحمد"
     ],
