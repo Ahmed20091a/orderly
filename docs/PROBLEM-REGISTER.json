@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 02:57 EET (backup codes: الأكواد موجودة من 2026-12-05 — المفتوح نسخة مقروءة عند أحمد؛ الأمان 14: خطة الفصل/التدوير/الاستعادة في docs/VAULT-ROTATION-RECOVERY.md)",
+ "updated": "2026-12-06 05:04 EET (الأمان 14: مسح الـTOTP وأكواد الاحتياطي وتدوير توكن Vercel اتنفذوا؛ فاضل 2FA جيت هاب على كود أحمد)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -197,7 +197,7 @@
     [
      "accepted",
      "ضوابط وصول الـ vault وتدقيقها وخطة تدوير/استعادة (تجاور كلمة السر مع TOTP)",
-     "الأدلة جاهزة: docs/evidence/vault-controls-round3.md + لقطة تسجيل الدخول بالـ Authenticator (docs/evidence/shopify-login-sequence-round4.md) — خطة الفصل والتدوير/الاستعادة اتكتبت 2026-12-06 في docs/VAULT-ROTATION-RECOVERY.md (مراجعة كاملة، مفيش أي credential اتغير) — مستني إجابتين من أحمد قبل أي مسح: (1) هل الأوثنتيكيتور على موبايله فيه السيد الحالي لحساب orderlyeg.app@gmail.com؟ (2) أكواد استرداد جوجل: يولّدها بنفسه ويقرر تخزينها في الـ vault ولا نسخة offline"
+     "الأدلة جاهزة: docs/evidence/vault-controls-round3.md + لقطة تسجيل الدخول بالـ Authenticator (docs/evidence/shopify-login-sequence-round4.md) — خطة الفصل والتدوير/الاستعادة في docs/VAULT-ROTATION-RECOVERY.md — اتنفذ 2026-12-06: مسح TOTP من entry جوجل (السيد بقى على موبايل أحمد بس)، ومسح نسخة الأدمن الميتة، ومسح entry أكواد الاحتياطي من الخزنة بعد ما أحمد كتب الـ10 أكواد على ورق، وتدوير توكن Vercel (orderly-ops-20261206، scope orderly-eg، 90 يوم؛ القديم quran-deploy سايب بقرار أحمد). فاضل خطوة واحدة: 2FA على حساب GitHub Ahmed20091a — التسجيل بدأ وواقف على كود الـauthenticator من أحمد، وبعده تتصور أكواد الاسترداد"
     ],
     [
      "fixed",

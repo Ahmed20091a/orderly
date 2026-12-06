@@ -12,16 +12,17 @@ added.
 - 93 entries at the 02:46 read, every one of them site-limited: a fill on any site not on the entry
   types nothing and asks the owner instead. Values are write-only. Listing returns names and which
   subfields exist, never values.
-- The live listing at 03:18 returns 90. Tonight's work deleted no entry (it cleared two subfields and
-  created one entry), so the three-entry difference comes from a different read rather than from this
-  change, and the three entries are not identified. It is left as an open documentation gap instead of
-  being smoothed over.
-- Exactly two entries carry a TOTP seed next to a password:
+- The live listing at 03:18 returned 90. Between then and 05:03 one entry was deleted on the owner's
+  word (the Google backup-codes entry, section 2), and the 05:03 read returns 89 with zero entries
+  carrying a TOTP seed. The 93-to-90 difference in the two earlier reads is still unexplained and is
+  kept as an open documentation gap rather than smoothed over.
+- At the 02:46 read exactly two entries carried a TOTP seed next to a password. Both were cleared the
+  same night, so the vault now holds no authenticator seed at all:
 
-  | Entry | Site | Subfields | Note |
+  | Entry | Site | Was | Now |
   | --- | --- | --- | --- |
-  | Orderly Google (orderlyeg.app@gmail.com) | google.com | username, password, totp | Live seed: Google accepted a code from it at the 2026-12-03 17:00 enrollment (docs/evidence/vault-controls-round3.md) |
-  | Orderly admin login | orderly-eg.vercel.app | username, password, totp | The stored seed is **out of sync**: codes from it are refused, so the working factor lives elsewhere (the phone) |
+  | Orderly Google (orderlyeg.app@gmail.com) | google.com | username, password, totp (live seed from the 2026-12-03 17:00 enrollment) | username, password. Seed cleared 2026-12-06, lives only on Ahmed's phone |
+  | Orderly admin login | orderly-eg.vercel.app | username, password, totp (an out-of-sync copy that codes were refused from) | username, password. Dead copy cleared 2026-12-06 |
 
 - Everything else is password-only, or a token stored as a login entry.
 - The larger exposure is not the TOTP pair. The same vault holds the platform credentials for the
@@ -63,10 +64,11 @@ phone already holds the live seed for orderlyeg.app@gmail.com:
    prompt on his phone, or a backup code.
 2. The admin entry's dead seed is cleared too; the working factor there already lived on his phone.
 3. No entry in the vault carries a totp any more, verified against the live listing at 03:15.
-4. Google backup codes exist: 10 were created on 2026-12-05 and none is used yet, so the account is
-   recoverable without the phone. The open part is Ahmed keeping his own readable copy of them, and
-   whether that copy lives in the vault or offline. Keeping it in the same vault as the password
-   re-creates the co-location for the account that is the reset channel for everything else.
+4. The Google backup-codes entry is **deleted from the vault**, on Ahmed's instruction at 04:24 on
+   2026-12-06: 10 codes were created on 2026-12-05, none used, and he wrote them on paper himself. A
+   vault login entry holding those codes next to the account password was exactly the co-location
+   the reviewer objected to, so removing it is part of the split rather than housekeeping. The paper
+   copy is now the only copy, which is his word and cannot be verified from here.
 
 ## 3. Rotation schedule
 
@@ -121,7 +123,7 @@ the GitHub account instead.
 
 | Account or asset | Who can recover | Route | Where the material is |
 | --- | --- | --- | --- |
-| Google orderlyeg.app@gmail.com | Ahmed only | Google account recovery, phone plus backup codes | phone; 10 backup codes created 2026-12-05, none used yet. Open part: Ahmed's own readable copy |
+| Google orderlyeg.app@gmail.com | Ahmed only | Google account recovery, phone plus backup codes | phone holds the seed; 10 backup codes exist on paper in Ahmed's hands, and the vault copy was deleted 2026-12-06 |
 | Supabase project and owner password | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, and an offline copy only Ahmed can keep |
 | Admin panel MFA (one admin, one factor, switch on) | Ahmed | break-glass SQL in docs/admin-mfa.md, owner connection only | owner credential, not in this repo |
 | Vercel | Ahmed | email sign-in on the Google mailbox | vault token for API reads only |
@@ -131,9 +133,9 @@ the GitHub account instead.
 | Instinct access | Ahmed | his own account recovery | outside this repo |
 
 The dependency that matters: Google is the reset channel for almost every other account, so Google
-recovery is the master key. Backup codes for it exist (10 created 2026-12-05, none used yet) but are
-stored in the vault, so a vault loss takes them and leaves the phone as the only path. Ahmed keeping
-his own readable copy is what closes that gap.
+recovery is the master key. Its backup codes exist on paper in Ahmed's hands and no longer in the
+vault, so a vault loss no longer takes them: the phone plus the paper copy are two independent
+paths back into the account that resets everything else.
 
 ## 6. Break-glass
 
@@ -157,10 +159,14 @@ his own readable copy is what closes that gap.
 ## 8. Waiting on the owner
 
 1. Closed 2026-12-06: the Google seed was cleared after he confirmed his phone holds it.
-2. Google backup codes: they exist (10 created 2026-12-05, none used). What is open is Ahmed keeping
-   his own readable copy of them, in the vault or offline.
+2. Closed 2026-12-06: the Google backup codes exist on paper with him, and the vault copy is deleted
+   by his instruction.
 3. An offline copy of the database credential, held outside the vault. The password was rotated on
    2026-12-06 and the live value is in the vault; what is open is Ahmed keeping his own readable copy
    from the one-time copy link issued for it.
 4. Approval for any password rotation on a live account, with his MFA code at the time.
-5. Optional: connect 1Password if he wants Option B.
+5. GitHub two-factor: the enrollment is the one live step still open. It is started from the browser,
+   the account is on GitHub's setup screen, and it waits on the 6-digit code from his authenticator
+   before anything is enabled. Recovery codes come after that code is accepted, and they get captured
+   before the final step.
+6. Optional: connect 1Password if he wants Option B.
