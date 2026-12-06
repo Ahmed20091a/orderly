@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 02:50 EET (الأمان 14: خطة الفصل/التدوير/الاستعادة في docs/VAULT-ROTATION-RECOVERY.md — مستني إجابتين من أحمد قبل أي تغيير credential)",
+ "updated": "2026-12-06 02:57 EET (backup codes: الأكواد موجودة من 2026-12-05 — المفتوح نسخة مقروءة عند أحمد؛ الأمان 14: خطة الفصل/التدوير/الاستعادة في docs/VAULT-ROTATION-RECOVERY.md)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -232,7 +232,7 @@
     [
      "open",
      "أكواد استرداد احتياطية (backup codes) لحساب جوجل التجريبي",
-     "orderlyeg.app@gmail.com — وافق أحمد على التوليد 2026-12-03 22:33؛ التخزين في الـ vault فقط، مش مولّدة لسه المطلوب من أحمد: يولّد أكواد الاسترداد بنفسه من إعدادات حساب orderlyeg.app@gmail.com (صاحب الحساب بس هو اللي يقدر)، ويحطها في الـ vault."
+     "orderlyeg.app@gmail.com — وافق أحمد على التوليد 2026-12-03 22:33؛ الأكواد اتولدت 2026-12-05 (10 أكواد، ولا واحد استُخدم لحد دلوقتي) ومخزّنة في الـ vault. المطلوب من أحمد: نسخة مقروءة عنده هو (offline أو في الـ vault) — التوليد خلص."
     ],
     [
      "open",
