@@ -49,11 +49,15 @@ Recommended: A for the two entries, plus the rotation and recovery sections belo
 
 ### Decision state
 
-Nothing has been cleared. Both clears touch a live credential and wait on two answers from Ahmed:
+Both clears are done, on 2026-12-06 at 03:15, after Ahmed confirmed the authenticator on his
+phone already holds the live seed for orderlyeg.app@gmail.com:
 
-1. Does the authenticator on his phone already hold the live seed for orderlyeg.app@gmail.com?
-   If yes, the vault copy is a duplicate and can be cleared. If no, he enrolls on his phone first.
-2. Google backup codes exist: 10 were created on 2026-12-05 and none is used yet, so the account is
+1. The Google entry's totp field is cleared. His phone is now the only holder of that seed, so
+   unattended MFA for that account is gone by design: a sign-in needs his code, a tap on the Google
+   prompt on his phone, or a backup code.
+2. The admin entry's dead seed is cleared too; the working factor there already lived on his phone.
+3. No entry in the vault carries a totp any more, verified against the live listing at 03:15.
+4. Google backup codes exist: 10 were created on 2026-12-05 and none is used yet, so the account is
    recoverable without the phone. The open part is Ahmed keeping his own readable copy of them, and
    whether that copy lives in the vault or offline. Keeping it in the same vault as the password
    re-creates the co-location for the account that is the reset channel for everything else.
@@ -83,6 +87,11 @@ Rules that apply to every row:
 | Paymob keys | vault, Vercel env | on compromise only | Vercel env, vault, redeploy | sandbox payment path |
 | Third-party logins (Shopify, Brevo, TikTok, and the rest) | vault | 365 days, or on compromise | vault | next sign-in succeeds |
 
+Note added 2026-12-06: the database password is consumed by the GitHub secret `BACKUP_DB_URL`
+alone. The deployed app reaches Supabase through the API keys, and no app code reads a Postgres URL,
+so rotating the database password needs the vault and `BACKUP_DB_URL`, not a Vercel env change or a
+redeploy. `/api/health` stayed 200 through the 2026-12-06 rotation.
+
 ## 4. Rotation log
 
 Dates and facts only. No values, no partial values.
@@ -92,9 +101,11 @@ Dates and facts only. No values, no partial values.
 | 2026-12-03 16:50 | GATEWAY_SEAL_KEY (fresh 64-char value) | agent, owner-approved | production env plus vault synced | docs/evidence/vault-controls-round3.md |
 | 2026-12-03 17:05 | test seller 3 password | agent | sign-in with the new value | docs/evidence/vault-controls-round3.md |
 | 2026-12-03 17:11 | Paymob gateway keys resealed | agent | gateway read | docs/evidence/vault-controls-round3.md |
+| 2026-12-06 03:05 | Database password (postgres role) | agent, owner-approved | `psql` connect as postgres on the session pooler; db-backup run 47591371067 green | this file, section 4 |
 
-Nothing has been rotated since 2026-12-03. The first row of section 3 that is already overdue under
-this schedule is the GitHub token and the Vercel token, both last issued before that date.
+The database password is the only rotation since 2026-12-03. The first row of section 3 that is
+still overdue under this schedule is the GitHub token and the Vercel token, both last issued before
+that date.
 
 ## 5. Recovery matrix
 
@@ -135,9 +146,11 @@ his own readable copy is what closes that gap.
 
 ## 8. Waiting on the owner
 
-1. The Google question in section 2, which decides whether the Google seed can be cleared.
+1. Closed 2026-12-06: the Google seed was cleared after he confirmed his phone holds it.
 2. Google backup codes: they exist (10 created 2026-12-05, none used). What is open is Ahmed keeping
    his own readable copy of them, in the vault or offline.
-3. An offline copy of the Supabase owner credential, held outside the vault.
+3. An offline copy of the database credential, held outside the vault. The password was rotated on
+   2026-12-06 and the live value is in the vault; what is open is Ahmed keeping his own readable copy
+   from the one-time copy link issued for it.
 4. Approval for any password rotation on a live account, with his MFA code at the time.
 5. Optional: connect 1Password if he wants Option B.
