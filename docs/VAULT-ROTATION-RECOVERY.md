@@ -16,8 +16,13 @@ added.
   word (the Google backup-codes entry, section 2), and the 05:03 read returned 89 with zero entries
   carrying a TOTP seed. The 06:00 read returns 90 again: the same night a separate entry, "GitHub
   Recovery Codes", was created for the 16 codes issued when GitHub two-factor was turned on (section
-  4), so the count is back to 90 by a different composition and still zero entries carry a TOTP seed. The 93-to-90 difference in the two earlier reads is still unexplained and is
-  kept as an open documentation gap rather than smoothed over.
+  4), so the count is back to 90 by a different composition and still zero entries carry a TOTP seed.
+- The 93-to-90 difference between the 02:46 and 03:18 reads stays unexplained, permanently and by
+  choice: the vault keeps no creation or deletion log, so nothing recorded between those two reads
+  can be reconstructed from the outside, and inventing an explanation would be worse than the gap.
+  What is known is recorded above: no entry was deleted by this work before 05:03 (two subfields were
+  cleared and one entry was created), so the three-entry difference happened outside what this item
+  touched. It is an open documentation gap, not a hidden step.
 - At the 02:46 read exactly two entries carried a TOTP seed next to a password. Both were cleared the
   same night, so the vault now holds no authenticator seed at all:
 
@@ -89,7 +94,8 @@ Rules that apply to every row:
 | Credential | Where it lives | Cadence | Must change in the same window | Verified by |
 | --- | --- | --- | --- | --- |
 | Database password for the `postgres` role (the same credential the Supabase dashboard reset issues, also called the owner password) | vault, GitHub secret `BACKUP_DB_URL` | 180 days, or on any suspicion | GitHub secret `BACKUP_DB_URL`, vault, docs/RECOVERY.md note (no Vercel env value to change, no redeploy) | `psql` connect as postgres, one successful db-backup run |
-| GitHub fine-grained token | vault | 90 days | any script using it, vault | `git push` and one workflow run on the new token |
+| GitHub token held in the vault (used for pushes and API reads) | vault | 90 days | any script using it, vault | `git push` and one workflow read on the new token |
+| GitHub OAuth grant: the Instinct app's authorization on the account (not a token in the vault) | on the account | no rotation; revoking means re-authorizing the app | nothing to update, the owner re-authorizes | the app reads the repo after re-authorization. Owner decision 2026-12-06: keep the grant, protect the account with two-factor |
 | Vercel deploy token | vault | 90 days | vault | one deployment read through the API |
 | CRON_SECRET | vault, Vercel env | 90 days | Vercel env, the cron caller, vault, redeploy | scheduled job returns 200, not 401 |
 | GATEWAY_SEAL_KEY | vault, Vercel env | 90 days | reseal of stored gateway secrets, Vercel env, vault, redeploy | one gateway read through the resealed key |
