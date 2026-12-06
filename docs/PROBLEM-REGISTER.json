@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 05:04 EET (الأمان 14: مسح الـTOTP وأكواد الاحتياطي وتدوير توكن Vercel اتنفذوا؛ فاضل 2FA جيت هاب على كود أحمد)",
+ "updated": "2026-12-06 05:05 EET (backup codes: اتكتبوا على ورق واتمسحوا من الخزنة — خلص؛ الأمان 14: فاضل 2FA جيت هاب على كود أحمد)",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
@@ -232,7 +232,7 @@
     [
      "open",
      "أكواد استرداد احتياطية (backup codes) لحساب جوجل التجريبي",
-     "orderlyeg.app@gmail.com — وافق أحمد على التوليد 2026-12-03 22:33؛ الأكواد اتولدت 2026-12-05 (10 أكواد، ولا واحد استُخدم لحد دلوقتي) ومخزّنة في الـ vault. المطلوب من أحمد: نسخة مقروءة عنده هو (offline أو في الـ vault) — التوليد خلص."
+     "orderlyeg.app@gmail.com — وافق أحمد على التوليد 2026-12-03 22:33؛ الأكواد اتولدت 2026-12-05 (10 أكواد، ولا واحد استُخدم لحد دلوقتي)، وأحمد كتبهم على ورق بنفسه 2026-12-06، وentry الأكواد اتمسح من الخزنة بقراره عشان مايفضلش جنب الباسورد. المطلوب من أحمد: مفيش — خلص."
     ],
     [
      "open",
