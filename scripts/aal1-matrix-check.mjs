@@ -96,12 +96,12 @@ await verifyEmailCode(IDS.ADMIN, S_ADMIN, "a");
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
 let tk = await tickets();
 let oc = await newOrder();
-let blocked = [];
+let notRefused1 = [];
 for (const [name, [sql, params]] of Object.entries(CALLS(tk, "s1", oc))) {
   const err = await expectError(c, sql, params);
-  if (err && !(name === "admin_review_payment_exception" && err.includes("not_found"))) blocked.push(`${name}: ${err}`);
+  if (!(err ?? "").includes("mfa_required")) notRefused1.push(`${name}: ${err ?? "allowed"}`);
 }
-suite.check("switch off: an aal1 admin with a verified email code can use the admin surface", blocked.length === 0, blocked.join(" | "));
+suite.check("switch off: an aal1 admin with a verified email code is still refused with mfa_required on every admin RPC", notRefused1.length === 0, notRefused1.join(" | "));
 
 // ---- scenario 2: switch on + verified authenticator - aal1 is refused everywhere
 await o.query("insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values ($1, 'auth', 'totp', 'verified')", [IDS.ADMIN]);
@@ -165,7 +165,7 @@ await o.query("update public.admin_security set require_totp = false");
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
 await verifyEmailCode(IDS.ADMIN, S_ADMIN, "a");
 e = await expectError(c, "select public.help_list_tickets(5)");
-suite.check("break-glass: clearing require_totp lets the aal1 admin back in", e === null, e ?? "");
+suite.check("break-glass: clearing require_totp does not let an aal1 admin in (aal2 or nothing)", (e ?? "").includes("mfa_required"), e ?? "allowed");
 
 // ---- round 10: admin_totp_enrolled is aggregate-only by design, proven with two admins.
 // Its only caller is the daily cron digest (service role, no caller session, auth.uid() null);
