@@ -171,10 +171,10 @@ request, not an open step in the plan.
 | Account or asset | Who can recover | Route | Where the material is |
 | --- | --- | --- | --- |
 | Google orderlyeg.app@gmail.com | Ahmed only | Google account recovery, phone plus backup codes | phone holds the seed; 10 backup codes exist on paper in Ahmed's hands, and the vault copy was deleted 2026-12-06 |
-| Supabase project and the database password for the `postgres` role | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, which by his decision is the only copy |
+| Supabase project and the database password for the `postgres` role | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, the only copy until he opens the 06:29 copy link (section 8, item 3) |
 | Admin panel MFA (one admin, one factor, switch on) | Ahmed | break-glass SQL in docs/admin-mfa.md, owner connection only | owner credential, not in this repo |
 | Vercel | Ahmed | email sign-in on the Google mailbox | vault token for API reads only |
-| GitHub | Ahmed | email sign-in on the Google mailbox, token as the API path; two-factor on since 2026-12-06 05:53 | vault password entry, and the 16 recovery codes in the separate entry "GitHub Recovery Codes" |
+| GitHub | Ahmed | email sign-in on the Google mailbox, token as the API path; two-factor on since 2026-12-06 05:53 | vault password entry, and the 16 recovery codes in the separate entry "GitHub Recovery Codes", not yet on paper (section 8, item 5) |
 | Shopify, Paymob, Brevo, TikTok | Ahmed | each provider's own reset, most of them through the Google mailbox | vault passwords |
 | The vault itself | nobody | write-only by design, no export exists | recovery is a provider-side reset per account, Google first |
 | Instinct access | Ahmed | his own account recovery | outside this repo |
@@ -216,15 +216,18 @@ should reopen.
 1. Closed 2026-12-06: the Google seed was cleared after he confirmed his phone holds it.
 2. Closed 2026-12-06: the Google backup codes exist on paper with him, and the vault copy is deleted
    by his instruction.
-3. Closed 2026-12-06 by owner decision: the database password lives in the vault as its only copy, and he
-   keeps no separate readable copy outside it unless he wants one. Recorded as an accepted decision, not as
-   an open step and not as a defect: the trade is that a vault loss takes this credential with it, and the
-   route back is the Supabase dashboard reset (section 6) with his Google account. The second rotation of
-   06:29 EET issued a one-time copy link valid 7 days, so a readable copy is his to take with one tap; the
-   link is not the copy, and an unopened link still means the value is unreachable.
+3. OPEN, owner step, 2026-12-06: the database password lives in the vault as its only copy and there is
+   no readable copy outside it yet. The second rotation of 06:29 EET issued a one-time copy link valid 7
+   days (until 2026-12-13) and the link is not the copy: until the owner opens it, the value is reachable
+   only from the vault, and a vault loss takes this credential with it. The route back is the Supabase
+   dashboard reset (section 6) with his Google account. This stays open until he has the password
+   somewhere he can read without the vault.
 4. Approval for any password rotation on a live account, with his MFA code at the time.
-5. Closed 2026-12-06 05:53: GitHub two-factor is on. The enrollment started from the browser stalled
-   on the 6-digit code, so the owner completed it on his own device. The 16 recovery codes were
-   captured and stored in the separate vault entry "GitHub Recovery Codes". GitHub support ticket
-   #5106007 is a provider confirmation request only and is not a condition for closing this item.
+5. PARTLY OPEN, owner step, 2026-12-06 05:53: GitHub two-factor is on. The enrollment started from the
+   browser stalled on the 6-digit code, so the owner completed it on his own device. The 16 recovery
+   codes are still inside the separate vault entry "GitHub Recovery Codes", not on paper: the vault is
+   write-only, so no agent can read them out, and the owner moves them by writing them down himself; the
+   entry is deleted the moment he has. Until then a vault loss takes the GitHub recovery codes with it.
+   GitHub support ticket #5106007 is a provider confirmation request only and is not a condition for
+   closing this item.
 6. Optional: connect 1Password if he wants Option B.
