@@ -90,28 +90,6 @@ grant execute on function public.admin_access() to authenticated, service_role;
 revoke execute on function public.admin_email_verified() from authenticated;
 grant execute on function public.admin_email_verified() to service_role;
 
--- Audit rows may only be written from an API session. A direct owner session
--- could otherwise insert whatever audit line it wanted; the definer functions
--- that legitimately write audit rows still run with session_user =
--- 'authenticator' when the API calls them.
-create or replace function public.audit_log_trusted_write()
-returns trigger
-language plpgsql
-set search_path = pg_catalog, public, pg_temp
-as $$
-begin
-  if not public.is_trusted_session() then
-    raise exception 'audit_direct_write_forbidden';
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists audit_log_trusted_write on public.audit_log;
-create trigger audit_log_trusted_write
-before insert on public.audit_log
-for each row execute function public.audit_log_trusted_write();
-
 insert into public.schema_migrations (version, name) values
   ('0146', 'admin_claim_independent_gate')
 on conflict (version) do nothing;
