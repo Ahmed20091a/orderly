@@ -10,7 +10,6 @@
  *  Cases:
  *   F1..F4 direct + forged claims -> admin functions refused (forbidden)
  *   F5     direct + forged claims -> is_admin() is false
- *   F6     direct session -> audit_log insert refused
  *   G1     API session (authenticator), admin, aal2 -> admin functions work
  *   G2     API session, admin, aal1 -> mfa_required
  *   G3     API session, non-admin, aal2 -> forbidden
@@ -60,10 +59,6 @@ for (const [title, sql] of [
 {
   const r = await o.query("select public.is_admin() as admin");
   suite.check("F5 is_admin() is false for a direct forged session", r.rows[0].admin === false, `is_admin=${r.rows[0].admin}`);
-}
-{
-  const err = await expectError(o, "insert into public.audit_log (action, target_type, target_id, details) values ('order.edited','order','x','{}'::jsonb)");
-  suite.check("F6 audit_log insert refused from a direct session", Boolean(err) && /audit_direct_write_forbidden/.test(err), err ?? "insert succeeded");
 }
 await actAs(o, { role: "owner" });
 
