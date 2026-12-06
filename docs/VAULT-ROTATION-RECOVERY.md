@@ -75,15 +75,16 @@ Rules that apply to every row:
 - One window. Rotate, update every consumer, deploy, verify, then revoke the old value. A half-landed
   rotation is an outage or a silent fallback to the old secret.
 - Order inside the window: provider -> Vercel env -> redeploy -> `/api/health` 200 -> GitHub secret
-  (where used) -> vault last. The vault is write-only, so a value lost before it is saved means
-  another rotation.
+  (where used) -> vault last. A row whose value lives only in the vault and a GitHub secret skips
+  the Vercel env and redeploy steps entirely. The vault is write-only, so a value lost before it is
+  saved means another rotation.
 - Record the rotation in section 4 in the same commit as the change.
 - Anything that needs the owner's console session or his MFA code waits for him.
 
 | Credential | Where it lives | Cadence | Must change in the same window | Verified by |
 | --- | --- | --- | --- | --- |
 | Supabase owner password | vault | 180 days, or on any suspicion | local DB tooling, backup workflow secret, docs/RECOVERY.md note | `psql` connects, backup run goes green |
-| Database password | vault, Vercel env, GitHub secret `BACKUP_DB_URL` | 180 days | Vercel env, GitHub secret, vault, redeploy | `/api/health` 200 and one successful db-backup run |
+| Database password | vault, GitHub secret `BACKUP_DB_URL` | 180 days | GitHub secret `BACKUP_DB_URL`, vault (no Vercel env value to change, no redeploy) | `psql` connect as postgres, one successful db-backup run |
 | GitHub fine-grained token | vault | 90 days | any script using it, vault | `git push` and one workflow run on the new token |
 | Vercel deploy token | vault | 90 days | vault | one deployment read through the API |
 | CRON_SECRET | vault, Vercel env | 90 days | Vercel env, the cron caller, vault, redeploy | scheduled job returns 200, not 401 |
