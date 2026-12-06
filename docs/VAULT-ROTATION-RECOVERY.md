@@ -172,7 +172,7 @@ request, not an open step in the plan.
 | Account or asset | Who can recover | Route | Where the material is |
 | --- | --- | --- | --- |
 | Google orderlyeg.app@gmail.com | Ahmed only | Google account recovery, phone plus backup codes | phone holds the seed; 10 backup codes exist on paper in Ahmed's hands, and the vault copy was deleted 2026-12-06 |
-| Supabase project and the database password for the `postgres` role | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, the only copy until he opens the 06:29 copy link (section 8, item 3) |
+| Supabase project and the database password for the `postgres` role | Ahmed, or the agent with his approval | Supabase dashboard reset, or the owner SQL connection | vault, and a readable copy with the owner since he opened the 06:29 link at 07:18 |
 | Admin panel MFA (one admin, one factor, switch on) | Ahmed | break-glass SQL in docs/admin-mfa.md, owner connection only | owner credential, not in this repo |
 | Vercel | Ahmed | email sign-in on the Google mailbox | vault token for API reads only |
 | GitHub | Ahmed | email sign-in on the Google mailbox, token as the API path; two-factor on since 2026-12-06 05:53 | vault password entry, and the 16 recovery codes on paper in Ahmed's hands; the vault copy was deleted 2026-12-06 07:17 |
@@ -217,12 +217,10 @@ should reopen.
 1. Closed 2026-12-06: the Google seed was cleared after he confirmed his phone holds it.
 2. Closed 2026-12-06: the Google backup codes exist on paper with him, and the vault copy is deleted
    by his instruction.
-3. OPEN, owner step, 2026-12-06: the database password lives in the vault as its only copy and there is
-   no readable copy outside it yet. The second rotation of 06:29 EET issued a one-time copy link valid 7
-   days (until 2026-12-13) and the link is not the copy: until the owner opens it, the value is reachable
-   only from the vault, and a vault loss takes this credential with it. The route back is the Supabase
-   dashboard reset (section 6) with his Google account. This stays open until he has the password
-   somewhere he can read without the vault.
+3. Closed 2026-12-06: the database password is in the vault and the owner holds a readable copy outside
+   it. The second rotation of 06:29 EET issued a one-time copy link valid until 2026-12-13; the owner
+   opened it at 07:18 EET and took the password, so a vault loss no longer takes this credential with it.
+   The route back remains the Supabase dashboard reset (section 6) with his Google account.
 4. Approval for any password rotation on a live account, with his MFA code at the time.
 5. Closed 2026-12-06: GitHub two-factor is on, and the recovery path is off the vault. The enrollment
    started from the browser stalled on the 6-digit code, so the owner completed it on his own device at
