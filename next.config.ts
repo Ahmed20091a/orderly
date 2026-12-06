@@ -3,8 +3,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // /problems-new serves content/problems-board.html from disk; ship it with the function.
-  outputFileTracingIncludes: { "/problems-new": ["./content/problems-board.html"] },
   async rewrites() {
     return [{ source: "/.well-known/security.txt", destination: "/security-txt" }];
   },
