@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 07:25 EET: الأمان 14 — مفيش خطوات مالك مفتوحة: أكواد استرداد GitHub على ورق (07:17) وentry الخزنة اتمسح 07:17:47، ولينك نسخة باسورد الداتابيز اتفتح 07:18 والباسورد بقى عند أحمد برة الخزنة.",
+ "updated": "2026-12-06 14:28 EET: بند 18 (الأمان) اتقفل fixed — 100/100 APPROVED من ChatGPT وميوز على حزمة المراجعة المستند (PDF) وكل اللقطات مطابقة للريبو بالبكسل. وملاحظتين التتبع من ميوز اتنفذوا كقواعد للحزم الجاية: لقطات التسلسل لازم يبان فيها شريط العنوان، وحزم الأدلة لازم تذكر كوميتات الأدلة (f81cb0b و b9ae00c و 650f7ee و 9ead38c).",
  "version": "v10.1.54 + migration 0139 (commit 3e57324) ; docs/CI at 99391bc",
  "note": "fixed = done and verified; partial = reduced or proven only in code/CI; open = not done; accepted = the owner decided to accept it as a risk because closing it needs payment (not technically fixed). Source of truth for the problems board image.",
  "sections": [
