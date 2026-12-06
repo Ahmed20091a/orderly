@@ -109,10 +109,13 @@ Dates and facts only. No values, no partial values.
 | 2026-12-03 17:05 | test seller 3 password | agent | sign-in with the new value | docs/evidence/vault-controls-round3.md |
 | 2026-12-03 17:11 | Paymob gateway keys resealed | agent | gateway read | docs/evidence/vault-controls-round3.md |
 | 2026-12-06 03:05 | Database password (postgres role) | agent, owner-approved | `psql` connect as postgres on the session pooler; db-backup run 47591371067 green | this file, section 4 |
+| 2026-12-06 04:29 EET | Vercel access token: new token `orderly-ops-20261206` (scope `orderly-eg`, 90 days) written to the vault entry "Vercel deploy token"; the old team-wide token `quran-deploy` kept live by owner decision | agent, owner-approved | project read 200, deployment list 200, single deployment read 200 | this file |
 
-The database password is the only rotation since 2026-12-03. The first row of section 3 that is
-still overdue under this schedule is the GitHub token and the Vercel token, both last issued before
-that date.
+Two rotations since 2026-12-03: the database password and the Vercel access token. The one still
+outstanding under this schedule is the GitHub credential, and it is not a personal access token: it is
+the Instinct app's OAuth authorization on the account, so rotating it means revoking and reconnecting
+that grant, which needs the owner. The current plan is to leave the grant alone and put two-factor on
+the GitHub account instead.
 
 ## 5. Recovery matrix
 
