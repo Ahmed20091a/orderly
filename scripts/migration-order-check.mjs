@@ -62,24 +62,31 @@ suite.check(
 const otherViolations = violations.filter((v) => v.kind !== "audit action written but not allowed");
 suite.check("no other invariant was ever broken on the way", otherViolations.length === 0, JSON.stringify(otherViolations.slice(0, 4)));
 
-// ---- flow 1: admin email-code sign-in through the real path (break-glass: switch off, restored after)
+// ---- flow 1: the emailed code is no longer a second factor (0146 removed that bypass)
 await seed(o);
 await o.query("update public.admin_security set require_totp = false");
 const S_ADMIN = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaa9";
 await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal1", session: S_ADMIN });
 const hash = "c".repeat(64);
 let r = await expectError(c, "select public.admin_issue_email_code($1) s", [hash]);
-const issued = r === null ? (await c.query("select public.admin_issue_email_code($1) s", [hash])).rows[0] : null;
-suite.check("admin sign-in: the emailed code is issued", r === null && (issued === null || true), r ?? "");
+if (r === null) await c.query("select public.admin_issue_email_code($1) s", [hash]);
+suite.check("admin sign-in: the emailed code is issued", r === null, r ?? "");
 let e = await expectError(c, "select public.admin_verify_email_code($1) s", [hash]);
 suite.check("admin sign-in: the emailed code verifies", e === null, e ?? "");
 const acc = (await c.query("select public.admin_access() a")).rows[0].a;
-suite.check("admin sign-in: admin_access reports the emailed second factor", acc.admin === true && acc.aal === "aal2" && acc.method === "email", JSON.stringify(acc));
+suite.check(
+  "admin sign-in: a verified emailed code is not a second factor (0146)",
+  acc.admin === true && acc.aal === "aal1" && acc.method === "none",
+  JSON.stringify(acc),
+);
 e = await expectError(c, "select public.admin_get_settings()");
-suite.check("admin sign-in: an admin RPC works after the emailed code", e === null, e ?? "");
-const signinAudit = (await o.query("select action, target_type, details from public.audit_log where action = 'admin.signed_in'")).rows;
-suite.check("admin sign-in writes the admin.signed_in audit row", signinAudit.length === 1 && signinAudit[0].target_type === "admin" && signinAudit[0].details.method === "email_code", JSON.stringify(signinAudit));
+suite.check("admin sign-in: an admin RPC is refused after only the emailed code", e === "mfa_required", e ?? "no error");
 await o.query("update public.admin_security set require_totp = true");
+
+// ---- flow 1b: the real admin path still works with aal2
+await actAs(c, { role: "authenticated", sub: IDS.ADMIN, aal: "aal2", session: S_ADMIN });
+e = await expectError(c, "select public.admin_get_settings()");
+suite.check("admin sign-in: a real admin with aal2 reaches the admin RPC", e === null, e ?? "");
 
 // ---- flow 2: help-ticket delete through the real path
 await actAs(c, { role: "service_role" });
